@@ -22,6 +22,8 @@ from drivers import make_driver  # noqa: E402
 from mockweb import MockWeb  # noqa: E402
 
 SUITES = ['network', 'controls', 'redirects', 'wikipedia', 'backup', 'original', 'custom', 'addons', 'hostile', 'regex']
+# not in the default run: needs AXE_CORE_JS (a path to axe.min.js)
+OPTIONAL = ['a11y']
 # helper add-ons a suite needs loaded next to the extension
 HELPERS = {'addons': 'helpers/youtube-addon'}
 
@@ -37,6 +39,17 @@ def granted_copy(ext, scratch):
     return str(dest)
 
 
+def with_axe(ext, scratch):
+    """A copy of the extension with axe-core next to its pages (the pages load it with a script tag, as the extension's own policy requires)."""
+    src = os.environ.get('AXE_CORE_JS')
+    if not src:
+        raise SystemExit('the a11y suite needs AXE_CORE_JS, the path of axe.min.js')
+    dest = Path(tempfile.mkdtemp(prefix='pp-axe-', dir=scratch)) / 'ext'
+    shutil.copytree(ext, dest)
+    shutil.copy(src, dest / 'axe.min.js')
+    return str(dest)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--browser', required=True, choices=['chromium', 'firefox'])
@@ -48,6 +61,8 @@ def main():
     names = args.suite or SUITES
     scratch = os.environ.get('TMPDIR') or tempfile.gettempdir()
     mock = MockWeb()
+    if 'a11y' in names:
+        args.ext = with_axe(args.ext, scratch)
     if args.grant_optional:
         args.ext = granted_copy(args.ext, scratch)
     extras = [Path(__file__).resolve().parent / HELPERS[n] for n in names if n in HELPERS]

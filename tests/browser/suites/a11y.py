@@ -1,0 +1,70 @@
+"""axe-core on the popup and the Options page, in the states they can be in.
+
+Needs the path of an axe-core build in AXE_CORE_JS (test only, never shipped). run.py adds that file to a copy of the extension
+and the pages load it from there, so the extension's own content security policy still applies.
+"""
+import json
+import os
+
+from . import common as c
+
+FAIL_ON = ('critical', 'serious', 'moderate')
+
+PREP_OPTIONS = {
+    'Options as it opens': '',
+    'Options with the update note, the import report and an open custom-address row': '''
+      document.getElementById("update-note").hidden = false;
+      document.getElementById("update-note-list").textContent = "";
+      for (const t of ["No longer redirected: Instagram.", "Instances were replaced: Reddit: a is now b.", "Tracking parameters are now removed."]) {
+        const li = document.createElement("li"); li.textContent = t; document.getElementById("update-note-list").appendChild(li);
+      }
+      const box = document.getElementById("import-report"); box.hidden = false; box.textContent = "1 entry was skipped:";
+      const row = document.querySelector(".custom-input-container"); row.style.display = "block";''',
+    'Options with an error message': 'document.getElementById("message").textContent = "Could not save: nope"; document.getElementById("message").className = "message error";',
+}
+PREP_POPUP = {
+    'Popup as it opens': '',
+    'Popup with the update note, the tab box and an error': '''
+      document.getElementById("notice").hidden = false; document.getElementById("notice-text").textContent = "Privacy Please was updated. Tracking cleanup is on.";
+      document.getElementById("tab-box").hidden = false; document.getElementById("tab-text").textContent = "This tab was sent here from www.youtube.com.";
+      const e = document.getElementById("error"); e.hidden = false; e.textContent = "Could not save: nope";''',
+    'Popup with the master switch off': '''
+      document.getElementById("master-toggle").click();
+      for (let i = 0; i < 30 && !document.getElementById("sites-list").classList.contains("off"); i++) await new Promise((r) => setTimeout(r, 100));''',
+}
+
+
+def scan(tab, prep, ck, label):
+    res = tab.eval(f'''
+      {prep}
+      if (!window.axe) {{
+        await new Promise((resolve, reject) => {{
+          const s = document.createElement('script');
+          s.src = (globalThis.browser || chrome).runtime.getURL('axe.min.js');
+          s.onload = resolve; s.onerror = () => reject(new Error('axe did not load'));
+          document.head.appendChild(s);
+        }});
+      }}
+      const r = await axe.run(document, {{ resultTypes: ['violations'] }});
+      return {{ version: axe.version, violations: r.violations.map((v) => ({{ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => n.target.join(' ')).slice(0, 4) }})) }};''')
+    bad = [v for v in res['violations'] if v['impact'] in FAIL_ON]
+    minor = [v for v in res['violations'] if v['impact'] not in FAIL_ON]
+    for v in minor:
+        print(f'  note ({v["impact"]}): {v["id"]} {v["nodes"]}')
+    ck.eq([f'{v["id"]} ({v["impact"]}) {v["nodes"]}' for v in bad], [], f'{label}: no violation (axe {res["version"]})')
+
+
+def run(drv, mock, ck):
+    if not os.environ.get('AXE_CORE_JS'):
+        raise RuntimeError('set AXE_CORE_JS to the path of axe.min.js')
+    c.wait_ready(drv)
+    ck.section('Options')
+    for label, prep in PREP_OPTIONS.items():
+        opts = c.options(drv)
+        scan(opts, prep, ck, label)
+        opts.close()
+    ck.section('Popup')
+    for label, prep in PREP_POPUP.items():
+        pop = c.popup(drv)
+        scan(pop, prep, ck, label)
+        pop.close()

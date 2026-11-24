@@ -1,0 +1,20 @@
+# Tests
+
+| What | How |
+|---|---|
+| Unit tests (site table, rules, migration, import and export, hostile addresses, README and manifest checks) | `node --test "tests/unit/*.test.js"` |
+| Browser suites, Chromium | `python3 tests/browser/run.py --browser chromium --ext build/chrome` |
+| Browser suites, Firefox | `python3 tests/browser/run.py --browser firefox --ext build/firefox` |
+| Update from an older version | `python3 tests/browser/upgrade.py --browser firefox --from <1.0.0 package> --to build/firefox`, or `--browser chromium --from <unpacked 1.0.4> --to build/chrome` |
+| What a store update would ask the user | `python3 tests/browser/permissions.py --browser chromium`, or `--browser firefox --live-xpi <1.0.0 package>` |
+| Accessibility (axe-core) | `AXE_CORE_JS=<path to axe.min.js> python3 tests/browser/run.py --browser chromium --ext build/chrome --suite a11y` |
+
+Run `./build.sh` first: the browser tests load `build/<browser>`. Python needs `playwright` (with its Chromium) for Chromium and `selenium` with geckodriver and Firefox for Firefox; both run headless. Every request a browser makes goes through a local stand-in for the web (`tests/browser/mockweb.py`), so nothing leaves the machine and the tests can say which hosts were contacted.
+
+`--ext` accepts any build, so a suite can be run against an older one to see it fail. `--suite` picks suites (default: all but `a11y`). `--grant-optional` runs a copy whose optional Wikipedia permission is already granted, which is the state after the user agrees (Chromium cannot answer that prompt headless).
+
+The unit tests read `CORE_JS` if set, to run them against another copy of `core.js`.
+
+`tests/cases.json` (one link per service and what it must become) and `tests/fixtures/hostile.json` are shared by the unit tests and the browser suites. `tests/fixtures/live-1.0.0-redirectSettings.json` is what the published Firefox 1.0.0 wrote after its own Options page saved.
+
+`tests/browser/helpers/` holds two small extensions that only the tests load: one asks Chromium for its permission warnings, one stands in for add-ons that run on YouTube pages.
