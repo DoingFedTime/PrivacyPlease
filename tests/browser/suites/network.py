@@ -1,16 +1,9 @@
 """The extension pages never contact anyone on their own; requests happen only from a button."""
 import time
 
+from .common import wait_for
+
 QUIET_S = 6  # long enough for the old page's checks (they start within a second of loading)
-
-
-def wait_for(tab, body, seconds=15):
-    end = time.time() + seconds
-    while time.time() < end:
-        if tab.eval(body):
-            return True
-        time.sleep(0.2)
-    return False
 
 
 def run(drv, mock, ck):
