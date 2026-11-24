@@ -62,9 +62,18 @@ api.runtime.onInstalled.addListener(async (details) => {
   if (next && !notice) await setNotice(next);
 });
 
-/** What the popup and options page render: the settings plus the note, if there is one. */
-function view() {
-  return Object.assign(PP.describe(settings), { notice });
+/** Keys of the optional sites the user has granted the browser permission for. */
+async function grantedSites() {
+  const out = [];
+  for (const site of PP.SITES.filter((s) => s.optional)) {
+    try { if (await api.permissions.contains({ origins: PP.patternsFor(site) })) out.push(site.key); } catch (e) { /* not granted */ }
+  }
+  return out;
+}
+
+/** What the popup and options page render: the settings, which optional sites are usable, and the note if there is one. */
+async function view() {
+  return Object.assign(PP.describe(settings, await grantedSites()), { notice });
 }
 
 if (!HAS_DNR) {
@@ -83,8 +92,8 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== api.runtime.id || !message) return false;
   (async () => {
     await ready;
-    if (message.action === 'getSettings') return view();
-    if (message.action === 'dismissNotice') { await setNotice(null); return view(); }
+    if (message.action === 'getSettings') return await view();
+    if (message.action === 'dismissNotice') { await setNotice(null); return await view(); }
     let next;
     if (message.action === 'saveSettings') next = PP.applyChange(settings, message.data);
     else if (message.action === 'reset') next = PP.defaultSettings();
@@ -93,7 +102,7 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     await persist(next);
     settings = next;
     await applyRules();
-    return view();
+    return await view();
   })().then(
     (result) => sendResponse({ ok: true, result }),
     (err) => sendResponse({ ok: false, error: String(err && err.message ? err.message : err) })

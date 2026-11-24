@@ -58,7 +58,7 @@ function render(state) {
     name.textContent = site.label;
     const via = document.createElement('span');
     via.className = 'site-via';
-    via.textContent = site.frontend;
+    via.textContent = site.needsPermission ? site.frontend + ' (needs permission, see Options)' : site.frontend;
     li.append(label, name, via);
     sitesList.appendChild(li);
   }

@@ -94,3 +94,17 @@ def applied(tab, site, enabled, instance=None, master=None):
         return canon(want) === canon(have);
       }}
       return true;''')
+
+
+def wait_ready(drv, site='youtube.com'):
+    """Blocks until the extension has finished its first start (settings written, browser rules in place)."""
+    tab = options(drv)
+    end = time.time() + 15
+    while time.time() < end and not applied(tab, site, True):
+        time.sleep(0.2)
+    tab.close()
+
+
+def load_cases():
+    from pathlib import Path
+    return json.loads((Path(__file__).resolve().parents[2] / 'cases.json').read_text())['cases']

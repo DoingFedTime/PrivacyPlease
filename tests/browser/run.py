@@ -9,7 +9,9 @@ an older build to see it fail.
 """
 import argparse
 import importlib
+import json
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -19,7 +21,18 @@ from check import Check  # noqa: E402
 from drivers import make_driver  # noqa: E402
 from mockweb import MockWeb  # noqa: E402
 
-SUITES = ['network', 'controls']
+SUITES = ['network', 'controls', 'redirects', 'wikipedia']
+
+
+def granted_copy(ext, scratch):
+    """A copy of the extension with its optional host permissions moved into host_permissions. Chromium cannot accept the
+    permission prompt headless, so this is the state it ends in once the user has agreed."""
+    dest = Path(tempfile.mkdtemp(prefix='pp-granted-', dir=scratch)) / 'ext'
+    shutil.copytree(ext, dest)
+    manifest = json.loads((dest / 'manifest.json').read_text())
+    manifest['host_permissions'] += manifest.pop('optional_host_permissions', [])
+    (dest / 'manifest.json').write_text(json.dumps(manifest, indent=2))
+    return str(dest)
 
 
 def main():
@@ -27,10 +40,14 @@ def main():
     ap.add_argument('--browser', required=True, choices=['chromium', 'firefox'])
     ap.add_argument('--ext', required=True)
     ap.add_argument('--suite', nargs='*', default=None)
+    ap.add_argument('--grant-optional', action='store_true',
+                    help='run a copy whose optional host permissions are already granted (the state after the user agrees)')
     args = ap.parse_args()
     names = args.suite or SUITES
     scratch = os.environ.get('TMPDIR') or tempfile.gettempdir()
     mock = MockWeb()
+    if args.grant_optional:
+        args.ext = granted_copy(args.ext, scratch)
     drv = make_driver(args.browser, args.ext, mock, scratch)
     ck = Check(f'{args.browser} {Path(args.ext).resolve().parent.name}/{Path(args.ext).name}')
     try:

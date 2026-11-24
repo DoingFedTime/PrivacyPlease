@@ -54,10 +54,12 @@
     "*://www.quora.com/*",
     "*://stackoverflow.com/*",
     "*://www.stackoverflow.com/*",
-    "*://*.wikipedia.org/*",
     "*://tumblr.com/*",
     "*://*.tumblr.com/*",
     "*://twitch.tv/*",
     "*://www.twitch.tv/*"
+  ],
+  "optional_host_permissions": [
+    "*://*.wikipedia.org/*"
   ]
 }

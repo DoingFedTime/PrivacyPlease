@@ -143,6 +143,9 @@
     {
       key: 'wikipedia.org', label: 'Wikipedia', frontend: 'Wikiless',
       hosts: ['*.wikipedia.org'],
+      // Added after 1.0.x: asking for it at update time would make Chrome switch the extension off until the user agrees,
+      // so the browser permission is requested from a button in Options instead.
+      optional: true,
       track: '^https?://[a-z-]+\\.wikipedia\\.org/wiki/',
       trackParams: [],
       instances: ['https://wikiless.tiekoetter.com', 'https://wikiless.rawbit.ninja'],
@@ -176,11 +179,21 @@
 
   const SITE_BY_KEY = Object.fromEntries(SITES.map((s) => [s.key, s]));
 
-  /** Every host match pattern the extension needs (manifest host_permissions and the Firefox filter). */
+  const patternsOf = (sites) => sites.flatMap((s) => s.hosts.map((h) => '*://' + h + '/*'));
+
+  /** Every host match pattern the extension can act on (the Firefox request filter). */
   function matchPatterns() {
-    const out = [];
-    for (const s of SITES) for (const h of s.hosts) out.push('*://' + h + '/*');
-    return out;
+    return patternsOf(SITES);
+  }
+
+  /** The patterns every install gets: manifest host_permissions. */
+  function requiredPatterns() {
+    return patternsOf(SITES.filter((s) => !s.optional));
+  }
+
+  /** The patterns the user grants from a button: manifest optional_host_permissions. */
+  function optionalPatterns() {
+    return patternsOf(SITES.filter((s) => s.optional));
   }
 
   /** Accepts an https URL and returns "https://host[:port][/path]" without trailing slash; null if unusable. */
@@ -338,14 +351,19 @@
     });
   }
 
-  /** The shape the popup and options page render. */
-  function describe(settings) {
+  /**
+   * The shape the popup and options page render. `granted` lists the keys of optional sites the browser has granted access to;
+   * a site that needs permission and is not in it is reported with `needsPermission: true` and its patterns.
+   */
+  function describe(settings, granted) {
     const sites = {};
+    const given = Array.isArray(granted) ? granted : [];
     for (const s of SITES) {
       const cur = settings.siteSettings[s.key];
       sites[s.key] = {
         label: s.label, frontend: s.frontend, instances: s.instances.slice(),
-        enabled: cur.enabled, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice()
+        enabled: cur.enabled, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice(),
+        needsPermission: !!s.optional && !given.includes(s.key), permissionPatterns: s.optional ? patternsOf([s]) : []
       };
     }
     return { extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, sites };
@@ -388,7 +406,7 @@
   }
 
   const PP = {
-    SITES, MAX_CUSTOM, TRACKING_PARAMS, TRACK_CHUNK, matchPatterns, normalizeInstance, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
+    SITES, MAX_CUSTOM, TRACKING_PARAMS, TRACK_CHUNK, matchPatterns, normalizeInstance, patternsFor: (site) => patternsOf([site]), requiredPatterns, optionalPatterns, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
     redirectForSite, buildDnrRules, activeRules, stripParams, describe, applyChange
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = PP;

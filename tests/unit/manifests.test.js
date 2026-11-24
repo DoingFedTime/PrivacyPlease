@@ -27,7 +27,12 @@ test('no update address and no extra identity fields', () => {
   assert.equal(firefox.browser_specific_settings.gecko.id.includes('sambent'), false);
 });
 
-test('host permissions are exactly the hosts the site table redirects', () => {
-  assert.deepEqual([...chrome.host_permissions].sort(), PP.matchPatterns().sort());
-  assert.deepEqual([...firefox.host_permissions].sort(), PP.matchPatterns().sort());
+test('host permissions are exactly the hosts the site table needs, and Wikipedia is asked for from a button', () => {
+  for (const m of [chrome, firefox]) {
+    assert.deepEqual([...m.host_permissions].sort(), PP.requiredPatterns().sort());
+    assert.deepEqual([...m.optional_host_permissions].sort(), PP.optionalPatterns().sort());
+    assert.deepEqual(PP.optionalPatterns(), ['*://*.wikipedia.org/*']);
+    assert.equal(m.host_permissions.some((h) => h.includes('wikipedia')), false, 'an update must not add a warning');
+  }
+  assert.equal(PP.matchPatterns().length, PP.requiredPatterns().length + PP.optionalPatterns().length);
 });

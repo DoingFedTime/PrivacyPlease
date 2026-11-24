@@ -1,0 +1,177 @@
+{
+  "note": "Shared by the unit tests and the browser suites. {I} stands for the site's default instance. `to: null` means the link must be left alone. `optional: true` means the site needs the user's permission first (Wikipedia).",
+  "cases": [
+    {
+      "site": "youtube.com",
+      "from": "https://www.youtube.com/watch?v=abc123",
+      "to": "{I}/watch?v=abc123"
+    },
+    {
+      "site": "youtube.com",
+      "from": "https://youtube.com/watch?v=abc123&t=42&si=trk&feature=share",
+      "to": "{I}/watch?v=abc123&t=42"
+    },
+    {
+      "site": "youtube.com",
+      "from": "https://m.youtube.com/shorts/xyz",
+      "to": "{I}/shorts/xyz"
+    },
+    {
+      "site": "youtube.com",
+      "from": "https://www.youtube.com/@channel/videos",
+      "to": "{I}/@channel/videos"
+    },
+    {
+      "site": "youtube.com",
+      "from": "https://www.youtube.com/redirect?q=https%3A%2F%2Fexample.org%2F&event=video_description",
+      "to": null
+    },
+    {
+      "site": "music.youtube.com",
+      "from": "https://music.youtube.com/watch?v=abc&si=1",
+      "to": "{I}/watch?v=abc"
+    },
+    {
+      "site": "twitter.com",
+      "from": "https://twitter.com/jack/status/20?s=20&t=abc",
+      "to": "{I}/jack/status/20"
+    },
+    {
+      "site": "twitter.com",
+      "from": "https://mobile.twitter.com/jack",
+      "to": "{I}/jack"
+    },
+    {
+      "site": "twitter.com",
+      "from": "https://www.twitter.com/jack/with_replies",
+      "to": "{I}/jack/with_replies"
+    },
+    {
+      "site": "x.com",
+      "from": "https://x.com/jack/status/20",
+      "to": "{I}/jack/status/20"
+    },
+    {
+      "site": "x.com",
+      "from": "https://www.x.com/jack",
+      "to": "{I}/jack"
+    },
+    {
+      "site": "reddit.com",
+      "from": "https://www.reddit.com/r/privacy/?utm_source=share",
+      "to": "{I}/r/privacy/"
+    },
+    {
+      "site": "reddit.com",
+      "from": "https://old.reddit.com/r/privacy/comments/1/x/",
+      "to": "{I}/r/privacy/comments/1/x/"
+    },
+    {
+      "site": "reddit.com",
+      "from": "https://np.reddit.com/r/privacy",
+      "to": "{I}/r/privacy"
+    },
+    {
+      "site": "translate.google.com",
+      "from": "https://translate.google.com/?sl=en&tl=de&text=hello",
+      "to": "{I}/en/de/hello"
+    },
+    {
+      "site": "translate.google.com",
+      "from": "https://translate.google.com/?text=hi&sl=fr",
+      "to": "{I}/fr/en/hi"
+    },
+    {
+      "site": "translate.google.com",
+      "from": "https://translate.google.com/",
+      "to": "{I}/"
+    },
+    {
+      "site": "google.com",
+      "from": "https://www.google.com/search?q=cats&gclid=zzz",
+      "to": "{I}/search?q=cats"
+    },
+    {
+      "site": "google.com",
+      "from": "https://google.com/search?hl=en&q=a%20b",
+      "to": "{I}/search?q=a%20b"
+    },
+    {
+      "site": "google.com",
+      "from": "https://www.google.com/maps/place/Berlin",
+      "to": null
+    },
+    {
+      "site": "google.com",
+      "from": "https://www.google.com/",
+      "to": null
+    },
+    {
+      "site": "medium.com",
+      "from": "https://medium.com/@user/post-1?source=x",
+      "to": "{I}/@user/post-1"
+    },
+    {
+      "site": "medium.com",
+      "from": "https://www.medium.com/topics",
+      "to": "{I}/topics"
+    },
+    {
+      "site": "imgur.com",
+      "from": "https://imgur.com/gallery/abc",
+      "to": "{I}/gallery/abc"
+    },
+    {
+      "site": "imgur.com",
+      "from": "https://www.imgur.com/a/xyz",
+      "to": "{I}/a/xyz"
+    },
+    {
+      "site": "quora.com",
+      "from": "https://www.quora.com/What-is-privacy?share=1",
+      "to": "{I}/What-is-privacy"
+    },
+    {
+      "site": "stackoverflow.com",
+      "from": "https://stackoverflow.com/questions/12345/how-to",
+      "to": "{I}/questions/12345/how-to"
+    },
+    {
+      "site": "stackoverflow.com",
+      "from": "https://stackoverflow.com/users/1/someone",
+      "to": null
+    },
+    {
+      "site": "wikipedia.org",
+      "from": "https://en.wikipedia.org/wiki/Foo",
+      "to": "{I}/wiki/Foo?lang=en",
+      "optional": true
+    },
+    {
+      "site": "wikipedia.org",
+      "from": "https://de.m.wikipedia.org/wiki/Foo?x=1",
+      "to": "{I}/wiki/Foo?lang=de&x=1",
+      "optional": true
+    },
+    {
+      "site": "wikipedia.org",
+      "from": "https://en.wikipedia.org/w/index.php?title=Foo&action=edit",
+      "to": null
+    },
+    {
+      "site": "tumblr.com",
+      "from": "https://tumblr.com/dashboard",
+      "to": "{I}/dashboard"
+    },
+    {
+      "site": "tumblr.com",
+      "from": "https://blog.tumblr.com/post/1",
+      "to": "{I}/blog/post/1"
+    },
+    {
+      "site": "twitch.tv",
+      "from": "https://www.twitch.tv/somechannel",
+      "to": "{I}/somechannel"
+    }
+  ]
+}

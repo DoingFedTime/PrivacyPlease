@@ -80,6 +80,23 @@ function instanceLabel(url) {
   return url + (h.up ? ' (answers, ' + h.ms + ' ms)' : ' (not answering)');
 }
 
+/** "*://*.wikipedia.org/*" -> "wikipedia.org" */
+function domainsOf(patterns) {
+  return patterns.map((p) => p.replace('*://', '').replace('/*', '').replace(/^\*\./, '')).join(', ');
+}
+
+/** Asks the browser for access to an optional site. Runs straight from the click, as browsers require. */
+async function requestAccess(site) {
+  try {
+    const granted = await api.permissions.request({ origins: site.permissionPatterns });
+    if (!granted) return say('Access was not granted, so ' + site.label + ' links stay on ' + site.label + '.', true);
+    const fresh = await send('getSettings');
+    for (const [key, s] of Object.entries(state.sites)) s.needsPermission = fresh.sites[key].needsPermission; // keep unsaved edits
+    render();
+    say('Access to ' + domainsOf(site.permissionPatterns) + ' granted');
+  } catch (err) { say('Could not ask for access: ' + err.message, true); }
+}
+
 function siteCard(key, site) {
   const card = el('div', 'site-card');
   card.dataset.site = key;
@@ -99,6 +116,16 @@ function siteCard(key, site) {
   header.append(title, toggle);
 
   const body = el('div', 'site-body');
+  if (site.needsPermission) {
+    const row = el('div', 'permission-row');
+    row.appendChild(el('span', 'permission-text', 'Needs your permission to read ' + domainsOf(site.permissionPatterns) + ' addresses. Until you allow it, ' + site.label + ' links open normally.'));
+    const allow = el('button', 'allow-btn', 'Allow access');
+    allow.type = 'button';
+    allow.setAttribute('aria-label', 'Allow access to ' + domainsOf(site.permissionPatterns) + ' for ' + site.label);
+    allow.addEventListener('click', () => requestAccess(site));
+    row.appendChild(allow);
+    body.appendChild(row);
+  }
   const selector = el('div', 'instance-selector');
   const label = el('label', '', 'Preferred Instance:');
   const select = el('select', 'instance-select');

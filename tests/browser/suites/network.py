@@ -31,6 +31,9 @@ def run(drv, mock, ck):
     options.click('#save-btn')
     time.sleep(2)
     ck.eq(mock.hosts(drv.vendor_domains), [], 'Save: no host contacted')
+    options.click('.site-card .site-toggle')  # put the setting back for the suites that follow
+    options.click('#save-btn')
+    time.sleep(1)
 
     ck.section('The Check instances button is the only thing that makes requests')
     instances = options.eval('return PP.SITES.flatMap((s) => s.instances)')

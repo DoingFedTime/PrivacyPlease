@@ -63,3 +63,20 @@ test('an address no site redirects is accepted as a custom instance', () => {
   const next = PP.applyChange(PP.defaultSettings(), { sites: { 'twitter.com': { customInstances: ['https://nitter.example.org/path'], preferredInstance: 'https://nitter.example.org/path' } } });
   assert.equal(next.siteSettings['twitter.com'].preferredInstance, 'https://nitter.example.org/path');
 });
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { cases } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'cases.json'), 'utf8'));
+
+test('every case in cases.json goes where it says, with the default instance', () => {
+  const settings = PP.defaultSettings();
+  for (const c of cases) {
+    const site = PP.SITES.find((s) => s.key === c.site);
+    const want = c.to === null ? null : c.to.replace('{I}', site.instances[0]);
+    assert.equal(PP.computeRedirect(c.from, settings), want, c.from);
+  }
+});
+
+test('every site in the table has at least one case', () => {
+  for (const s of PP.SITES) assert.ok(cases.some((c) => c.site === s.key && c.to !== null), s.key);
+});

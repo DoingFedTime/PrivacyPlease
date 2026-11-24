@@ -50,6 +50,10 @@ class ChromiumTab:
         # the switches are visually hidden checkboxes behind a slider, so click the element itself
         self.eval(f'document.querySelector({json.dumps(sel)}).click()')
 
+    def press(self, sel):
+        """A real mouse click (counts as user input, which permission requests need)."""
+        self.page.locator(sel).first.click(timeout=10000)
+
     def fill(self, sel, text):
         self.page.fill(sel, text)
 
@@ -58,6 +62,10 @@ class ChromiumTab:
 
     def text(self, sel):
         return self.page.locator(sel).first.inner_text()
+
+    def pause(self, seconds):
+        """Waits while letting the browser connection deliver events (a plain sleep would not update `url`)."""
+        self.page.wait_for_timeout(int(seconds * 1000))
 
     def screenshot(self, path):
         self.page.screenshot(path=str(path))
@@ -152,6 +160,9 @@ class FirefoxTab:
     def click(self, sel):
         self.eval(f'document.querySelector({json.dumps(sel)}).click()')
 
+    def press(self, sel):
+        self._find(sel).click()
+
     def fill(self, sel, text):
         el = self._find(sel)
         el.clear()
@@ -163,6 +174,9 @@ class FirefoxTab:
 
     def text(self, sel):
         return self._find(sel).text
+
+    def pause(self, seconds):
+        time.sleep(seconds)
 
     def screenshot(self, path):
         self._go().save_screenshot(str(path))
