@@ -48,6 +48,17 @@
         </div>
       </div>
 
+      <div class="backup-settings">
+        <h2>Backup</h2>
+        <div class="backup-row">
+          <button id="export-btn" class="secondary-btn" type="button">Export settings</button>
+          <label for="import-file">Import settings from a file (Privacy Please or LibRedirect)</label>
+          <input type="file" id="import-file" accept=".json,application/json">
+        </div>
+        <p class="hint">Importing changes only what the file contains. From a LibRedirect file only the instance lists are used; your on and off choices stay as they are. Unusable addresses are skipped and listed below.</p>
+        <div id="import-report" class="import-report" role="status" aria-live="polite" hidden></div>
+      </div>
+
       <div class="site-settings">
         <h2>Site-Specific Settings</h2>
         <div id="sites-container"></div>

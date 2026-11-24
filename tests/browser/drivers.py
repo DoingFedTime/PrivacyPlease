@@ -63,6 +63,15 @@ class ChromiumTab:
     def text(self, sel):
         return self.page.locator(sel).first.inner_text()
 
+    def download_text(self, sel):
+        """Clicks `sel` and returns the text of the file the browser downloads."""
+        with self.page.expect_download(timeout=15000) as info:
+            self.press(sel)
+        return Path(info.value.path()).read_text()
+
+    def set_file(self, sel, path):
+        self.page.set_input_files(sel, str(path))
+
     def pause(self, seconds):
         """Waits while letting the browser connection deliver events (a plain sleep would not update `url`)."""
         self.page.wait_for_timeout(int(seconds * 1000))
@@ -175,6 +184,22 @@ class FirefoxTab:
     def text(self, sel):
         return self._find(sel).text
 
+    def download_text(self, sel):
+        folder = Path(self.drv.download_dir)
+        before = set(folder.iterdir())
+        self.press(sel)
+        end = time.time() + 15
+        while time.time() < end:
+            new = [f for f in folder.iterdir() if f not in before and not f.name.endswith('.part')]
+            if new:
+                time.sleep(0.3)
+                return new[0].read_text()
+            time.sleep(0.2)
+        raise RuntimeError('no download appeared')
+
+    def set_file(self, sel, path):
+        self._find(sel).send_keys(str(path))
+
     def pause(self, seconds):
         time.sleep(seconds)
 
@@ -231,6 +256,11 @@ class FirefoxDriver:
             'browser.discovery.enabled': False, 'extensions.htmlaboutaddons.recommendations.enabled': False,
         }
         for k, v in prefs.items():
+            opts.set_preference(k, v)
+        self.download_dir = tempfile.mkdtemp(prefix='pp-downloads-', dir=self.scratch)
+        for k, v in {'browser.download.folderList': 2, 'browser.download.dir': self.download_dir, 'browser.download.useDownloadDir': True,
+                     'browser.helperApps.neverAsk.saveToDisk': 'application/json,application/octet-stream',
+                     'browser.download.manager.showWhenStarting': False, 'browser.download.alwaysOpenPanel': False}.items():
             opts.set_preference(k, v)
         self.profile_dir = self.profile_dir or tempfile.mkdtemp(prefix='pp-firefox-', dir=self.scratch)
         opts.add_argument('-profile')

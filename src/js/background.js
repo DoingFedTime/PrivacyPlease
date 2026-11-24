@@ -93,16 +93,19 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
     await ready;
     if (message.action === 'getSettings') return await view();
+    if (message.action === 'exportSettings') return PP.exportSettings(settings, api.runtime.getManifest().version);
     if (message.action === 'dismissNotice') { await setNotice(null); return await view(); }
     let next;
+    let report = null;
     if (message.action === 'saveSettings') next = PP.applyChange(settings, message.data);
     else if (message.action === 'reset') next = PP.defaultSettings();
+    else if (message.action === 'importSettings') ({ settings: next, report } = PP.importSettings(settings, message.data));
     else throw new Error('Unknown action: ' + message.action);
     // Store first: if that fails (disk full) neither the rules nor what the UI shows change.
     await persist(next);
     settings = next;
     await applyRules();
-    return await view();
+    return report ? Object.assign(await view(), { report }) : await view();
   })().then(
     (result) => sendResponse({ ok: true, result }),
     (err) => sendResponse({ ok: false, error: String(err && err.message ? err.message : err) })

@@ -397,9 +397,118 @@
     return next;
   }
 
+  // ---- export and import -------------------------------------------------------------------------------------------
+
+  const EXPORT_APP = 'privacy-please';
+  const EXPORT_FORMAT = 1;
+  const MAX_IMPORT_SKIPPED = 50;
+
+  // LibRedirect keeps, per service, the chosen front end (options[service].frontend) and the instances the user picked
+  // (options[frontend], empty when the public list is used). Only services where it offers the same kind of front end map.
+  const LIBREDIRECT = {
+    'youtube.com': ['youtube', 'invidious'], 'twitter.com': ['twitter', 'nitter'], 'x.com': ['twitter', 'nitter'],
+    'reddit.com': ['reddit', 'redlib'], 'google.com': ['search', 'searxng'], 'medium.com': ['medium', 'scribe'],
+    'imgur.com': ['imgur', 'rimgo'], 'quora.com': ['quora', 'quetre'], 'stackoverflow.com': ['stackOverflow', 'anonymousOverflow'],
+    'wikipedia.org': ['wikipedia', 'wikiless'], 'tumblr.com': ['tumblr', 'priviblur'], 'twitch.tv': ['twitch', 'safetwitch']
+  };
+
+  const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const own = (o, k) => (isObject(o) && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
+  const clip = (v) => String(v).slice(0, 60);
+
+  /** The settings as a plain object for a backup file. */
+  function exportSettings(settings, version) {
+    const sites = {};
+    for (const s of SITES) {
+      const cur = settings.siteSettings[s.key];
+      sites[s.key] = { enabled: cur.enabled, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice() };
+    }
+    return { app: EXPORT_APP, format: EXPORT_FORMAT, version: version || '', extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, sites };
+  }
+
+  /** Adds `url` to `custom` if it is a usable address; returns a reason when it is not. */
+  function addCustom(site, custom, url) {
+    const n = normalizeInstance(url);
+    if (!n) return '"' + clip(url) + '" is not a usable HTTPS address';
+    const owner = loopOwner(n);
+    if (owner) return n + ' is a ' + owner.label + ' address that this extension redirects';
+    if (site.instances.indexOf(n) >= 0 || custom.indexOf(n) >= 0) return null;
+    if (custom.length >= MAX_CUSTOM) return n + ': at most ' + MAX_CUSTOM + ' custom instances per site';
+    custom.push(n);
+    return null;
+  }
+
+  function importOwn(next, data, report) {
+    if (typeof data.format !== 'number' || data.format > EXPORT_FORMAT) throw new Error('This file comes from a newer version of Privacy Please');
+    if (typeof data.extensionEnabled === 'boolean') { next.extensionEnabled = data.extensionEnabled; report.applied.push('master switch'); }
+    if (typeof data.stripTracking === 'boolean') { next.stripTracking = data.stripTracking; report.applied.push('tracking cleanup'); }
+    const sites = isObject(data.sites) ? data.sites : {};
+    for (const key of Object.keys(sites)) if (!SITE_BY_KEY[key]) report.skipped.push('unknown site "' + clip(key) + '"');
+    for (const site of SITES) {
+      const want = own(sites, site.key);
+      if (!isObject(want)) continue;
+      const cur = next.siteSettings[site.key];
+      if (typeof want.enabled === 'boolean') cur.enabled = want.enabled;
+      if (Array.isArray(want.customInstances)) {
+        const custom = [];
+        for (const c of want.customInstances) { const why = addCustom(site, custom, c); if (why) report.skipped.push(site.label + ': ' + why); }
+        cur.customInstances = custom;
+      }
+      const pick = typeof want.preferredInstance === 'string' ? normalizeInstance(want.preferredInstance) : null;
+      if (pick && site.instances.concat(cur.customInstances).indexOf(pick) >= 0) cur.preferredInstance = pick;
+      else if (want.preferredInstance !== undefined) report.skipped.push(site.label + ': the chosen instance is not in the list');
+      report.applied.push(site.label);
+    }
+  }
+
+  function importLibRedirect(next, data, report) {
+    let any = false;
+    for (const site of SITES) {
+      const map = LIBREDIRECT[site.key];
+      if (!map) continue;
+      const [service, frontend] = map;
+      const list = own(data, frontend);
+      if (!Array.isArray(list) || !list.length) continue;
+      const chosen = own(data, service);
+      if (isObject(chosen) && typeof chosen.frontend === 'string' && chosen.frontend !== frontend) {
+        report.skipped.push(site.label + ': LibRedirect uses ' + clip(chosen.frontend) + ', this extension uses ' + site.frontend);
+        continue;
+      }
+      any = true;
+      const cur = next.siteSettings[site.key];
+      const custom = cur.customInstances.slice();
+      let first = null;
+      for (const u of list) {
+        const n = normalizeInstance(u);
+        const why = addCustom(site, custom, u);
+        if (why) report.skipped.push(site.label + ': ' + why);
+        else if (n && first === null) first = n;
+      }
+      cur.customInstances = custom;
+      if (first && site.instances.concat(custom).indexOf(first) >= 0) cur.preferredInstance = first;
+      report.applied.push(site.label);
+    }
+    if (!any && !report.skipped.length) throw new Error('This LibRedirect file has no instances for the sites this extension handles');
+  }
+
+  /**
+   * Applies a settings file to `current`: this extension's own export, or a LibRedirect settings file. Unusable entries are
+   * skipped and listed, never applied; every address goes through normalizeInstance. Returns { settings, report }.
+   */
+  function importSettings(current, data) {
+    if (!isObject(data)) throw new Error('This is not a settings file');
+    const next = normalize(current);
+    const report = { applied: [], skipped: [] };
+    if (data.app === EXPORT_APP) importOwn(next, data, report);
+    else if (SITES.some((s) => LIBREDIRECT[s.key] && Array.isArray(own(data, LIBREDIRECT[s.key][1])))) importLibRedirect(next, data, report);
+    else throw new Error('This is not a Privacy Please or LibRedirect settings file');
+    report.skipped = report.skipped.slice(0, MAX_IMPORT_SKIPPED);
+    return { settings: normalize(next), report };
+  }
+
   const PP = {
     SITES, MAX_CUSTOM, TRACKING_PARAMS, TRACK_CHUNK, matchPatterns, normalizeInstance, patternsFor: (site) => patternsOf([site]), requiredPatterns, optionalPatterns, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
-    redirectForSite, buildDnrRules, activeRules, stripParams, describe, applyChange
+    redirectForSite, buildDnrRules, activeRules, stripParams, describe, applyChange, exportSettings, importSettings
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = PP;
   else root.PP = PP;

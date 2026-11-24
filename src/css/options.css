@@ -386,6 +386,43 @@ input:checked + .slider:before {
   font-size: 13px;
 }
 
+.backup-settings {
+  margin-bottom: 20px;
+}
+
+.backup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px;
+}
+
+.backup-settings .hint {
+  margin: 8px 0 0 0;
+  padding: 0 10px;
+  font-size: 12px;
+  color: #596668;
+}
+
+.import-report {
+  margin: 8px 10px 0;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background-color: #fef5e7;
+  color: #6e4a00;
+  font-size: 13px;
+}
+
+.import-report[hidden] {
+  display: none;
+}
+
+.import-report ul {
+  margin: 4px 0 0 18px;
+  padding: 0;
+}
+
 .health-row {
   margin-top: 6px;
   padding: 0 10px 10px;

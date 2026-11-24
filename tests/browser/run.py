@@ -21,7 +21,7 @@ from check import Check  # noqa: E402
 from drivers import make_driver  # noqa: E402
 from mockweb import MockWeb  # noqa: E402
 
-SUITES = ['network', 'controls', 'redirects', 'wikipedia']
+SUITES = ['network', 'controls', 'redirects', 'wikipedia', 'backup']
 
 
 def granted_copy(ext, scratch):

@@ -252,6 +252,54 @@ async function save() {
   } catch (err) { say('Could not save: ' + err.message, true); }
 }
 
+const MAX_IMPORT_BYTES = 1024 * 1024;
+
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** The settings as the background has them (not the unsaved edits on this page). */
+async function exportFile() {
+  try {
+    const data = await send('exportSettings');
+    download('privacy-please-settings.json', JSON.stringify(data, null, 2) + '\n');
+    say('Settings exported');
+  } catch (err) { say('Could not export: ' + err.message, true); }
+}
+
+function showImportReport(report) {
+  const box = document.getElementById('import-report');
+  box.textContent = '';
+  box.hidden = !report || !report.skipped.length;
+  if (box.hidden) return;
+  box.appendChild(el('div', '', report.skipped.length + ' entr' + (report.skipped.length === 1 ? 'y was' : 'ies were') + ' skipped:'));
+  const list = document.createElement('ul');
+  for (const line of report.skipped) list.appendChild(el('li', '', line));
+  box.appendChild(list);
+}
+
+async function importFile(file) {
+  showImportReport(null);
+  if (!file) return;
+  if (file.size > MAX_IMPORT_BYTES) return say('That file is too large to be a settings file', true);
+  let data;
+  try { data = JSON.parse(await file.text()); } catch (err) { return say('That file is not valid JSON', true); }
+  try {
+    const result = await send('importSettings', data);
+    state = result;
+    render();
+    showImportReport(result.report);
+    say('Imported ' + (result.report.applied.length ? result.report.applied.join(', ') : 'nothing') + (result.report.skipped.length ? ', ' + result.report.skipped.length + ' skipped' : ''), false, true);
+  } catch (err) { say('Could not import: ' + err.message, true); }
+}
+
 async function reset() {
   if (!confirm('Reset every site and instance to the defaults?')) return;
   try { state = await send('reset'); render(); say('Defaults restored'); } catch (err) { say('Could not reset: ' + err.message, true); }
@@ -279,6 +327,8 @@ fixBtn.addEventListener('click', () => {
 document.getElementById('update-note-dismiss').addEventListener('click', async () => {
   try { state = await send('dismissNotice'); render(); } catch (err) { say('Could not dismiss: ' + err.message, true); }
 });
+document.getElementById('export-btn').addEventListener('click', exportFile);
+document.getElementById('import-file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; importFile(f); });
 document.getElementById('save-btn').addEventListener('click', save);
 document.getElementById('reset-btn').addEventListener('click', reset);
 document.getElementById('version').textContent = 'v' + api.runtime.getManifest().version;

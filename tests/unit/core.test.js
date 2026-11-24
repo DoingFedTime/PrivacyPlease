@@ -80,3 +80,80 @@ test('every case in cases.json goes where it says, with the default instance', (
 test('every site in the table has at least one case', () => {
   for (const s of PP.SITES) assert.ok(cases.some((c) => c.site === s.key && c.to !== null), s.key);
 });
+
+// ---- export and import ----
+
+test('an export imports back to the same settings', () => {
+  const s = PP.defaultSettings();
+  s.extensionEnabled = false;
+  s.stripTracking = false;
+  s.siteSettings['youtube.com'].enabled = false;
+  s.siteSettings['reddit.com'].customInstances = ['https://red.example.org', 'https://red2.example.org/lib'];
+  s.siteSettings['reddit.com'].preferredInstance = 'https://red2.example.org/lib';
+  s.siteSettings['medium.com'].preferredInstance = s.siteSettings['medium.com'].preferredInstance === PP.SITES.find((x) => x.key === 'medium.com').instances[1]
+    ? PP.SITES.find((x) => x.key === 'medium.com').instances[0] : PP.SITES.find((x) => x.key === 'medium.com').instances[1];
+  const file = JSON.parse(JSON.stringify(PP.exportSettings(s, '1.1.0')));
+  const back = PP.importSettings(PP.defaultSettings(), file);
+  assert.deepEqual(back.settings, s);
+  assert.deepEqual(back.report.skipped, []);
+});
+
+test('import validates every address and reports what it skipped', () => {
+  const file = {
+    app: 'privacy-please', format: 1,
+    sites: {
+      'reddit.com': { customInstances: ['http://insecure.example', 'https://user:pw@host.example', 'https://ok.example.org', 'javascript:alert(1)', 'https://x.com', 5, null], preferredInstance: 'https://not-listed.example' },
+      'nope.example': { enabled: false }
+    }
+  };
+  const { settings, report } = PP.importSettings(PP.defaultSettings(), file);
+  assert.deepEqual(settings.siteSettings['reddit.com'].customInstances, ['https://ok.example.org']);
+  assert.equal(settings.siteSettings['reddit.com'].preferredInstance, PP.SITES.find((x) => x.key === 'reddit.com').instances[0]);
+  assert.ok(report.skipped.length >= 6, report.skipped.join(' | '));
+  assert.ok(report.skipped.some((l) => /unknown site/.test(l)));
+});
+
+test('import ignores prototype tricks and keys it does not know', () => {
+  const file = JSON.parse('{"app":"privacy-please","format":1,"__proto__":{"polluted":true},"sites":{"__proto__":{"enabled":false},"constructor":{"enabled":false},"youtube.com":{"enabled":false,"__proto__":{"x":1}}}}');
+  const { settings } = PP.importSettings(PP.defaultSettings(), file);
+  assert.equal(({}).polluted, undefined);
+  assert.equal(settings.siteSettings['youtube.com'].enabled, false);
+  assert.equal(Object.keys(settings.siteSettings).length, PP.SITES.length);
+});
+
+test('import refuses things that are not a settings file', () => {
+  for (const bad of [null, 7, 'text', [], {}, { app: 'something-else' }, { app: 'privacy-please' }, { app: 'privacy-please', format: 2 }]) {
+    assert.throws(() => PP.importSettings(PP.defaultSettings(), bad), /settings file|newer version|LibRedirect/, JSON.stringify(bad));
+  }
+});
+
+test('a LibRedirect export maps its instance lists onto our sites, address by address', () => {
+  const lib = {
+    theme: 'dark', version: '3.5.1',
+    youtube: { enabled: true, frontend: 'invidious' },
+    invidious: ['https://yewtu.be', 'https://inv.my-own.example', 'http://abc.onion', 'https://x.com'],
+    twitter: { enabled: false, frontend: 'nitter' },
+    nitter: ['https://nitter.my-own.example'],
+    reddit: { enabled: true, frontend: 'libreddit' },
+    redlib: ['https://redlib.my-own.example'],
+    search: { enabled: true, frontend: 'searxng' },
+    searxng: [], rimgo: ['https://rimgo.my-own.example/path']
+  };
+  const before = PP.defaultSettings();
+  before.siteSettings['youtube.com'].enabled = false;
+  const { settings, report } = PP.importSettings(before, lib);
+  const s = settings.siteSettings;
+  assert.equal(s['youtube.com'].preferredInstance, 'https://yewtu.be', 'the first usable address is chosen');
+  assert.deepEqual(s['youtube.com'].customInstances, ['https://inv.my-own.example']);
+  assert.equal(s['youtube.com'].enabled, false, 'on and off choices are not imported');
+  assert.deepEqual(s['twitter.com'].customInstances, ['https://nitter.my-own.example']);
+  assert.deepEqual(s['x.com'].customInstances, ['https://nitter.my-own.example']);
+  assert.deepEqual(s['reddit.com'].customInstances, [], 'a service where LibRedirect uses another front end is skipped');
+  assert.ok(report.skipped.some((l) => /Reddit: LibRedirect uses libreddit/.test(l)));
+  assert.deepEqual(s['imgur.com'].customInstances, ['https://rimgo.my-own.example/path']);
+  assert.ok(report.skipped.some((l) => /abc\.onion/.test(l)) && report.skipped.some((l) => /x\.com/.test(l)));
+});
+
+test('a LibRedirect file with nothing we handle is refused', () => {
+  assert.throws(() => PP.importSettings(PP.defaultSettings(), { piped: ['https://piped.example'], invidious: [] }), /no instances/);
+});
