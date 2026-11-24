@@ -157,3 +157,43 @@ test('a LibRedirect export maps its instance lists onto our sites, address by ad
 test('a LibRedirect file with nothing we handle is refused', () => {
   assert.throws(() => PP.importSettings(PP.defaultSettings(), { piped: ['https://piped.example'], invidious: [] }), /no instances/);
 });
+
+// ---- the way back ----
+
+test('the original of a redirected address redirects to that same address again', () => {
+  const settings = PP.defaultSettings();
+  for (const c of cases) {
+    if (c.to === null) continue;
+    const site = PP.SITES.find((s) => s.key === c.site);
+    const target = c.to.replace('{I}', site.instances[0]);
+    const original = PP.originalFor(target, settings);
+    assert.ok(original, 'no way back from ' + target);
+    assert.equal(PP.computeRedirect(original, settings), target, original + ' (from ' + target + ')');
+  }
+});
+
+test('the way back works for custom instances and instances with a path', () => {
+  const settings = PP.defaultSettings();
+  settings.siteSettings['reddit.com'].customInstances = ['https://red.example.org/lib'];
+  assert.equal(PP.originalFor('https://red.example.org/lib/r/privacy?x=1', settings), 'https://www.reddit.com/r/privacy?x=1');
+  assert.equal(PP.originalFor('https://red.example.org/other/r/privacy', settings), null);
+});
+
+test('there is no way back from an address that is not an instance, or that is not safe', () => {
+  const settings = PP.defaultSettings();
+  for (const url of ['https://example.org/', 'https://www.youtube.com/watch?v=1', 'http://yewtu.be/watch?v=1', 'https://user:pw@yewtu.be/watch?v=1', 'not a url', '', 'javascript:alert(1)']) {
+    assert.equal(PP.originalFor(url, settings), null, url);
+  }
+});
+
+test('the way back always ends on a host the extension acts on', () => {
+  const settings = PP.defaultSettings();
+  for (const site of PP.SITES) {
+    for (const rest of ['/', '//evil.example/x', '/%2F%2Fevil.example/', '/a/b?c=d&lang=../../x', '/@evil.example/p', '/en/de/%0d%0a']) {
+      const original = PP.originalFor(site.instances[0] + rest, settings);
+      if (original === null) continue;
+      const host = new URL(original).hostname;
+      assert.ok(PP.SITES.some((s) => s.hosts.some((h) => h.startsWith('*.') ? host === h.slice(2) || host.endsWith(h.slice(1)) : host === h)), original);
+    }
+  }
+});

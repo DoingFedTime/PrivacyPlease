@@ -126,6 +126,16 @@ class ChromiumDriver:
     def tab_count(self):
         return len(self.ctx.pages)
 
+    def find_tab(self, prefix, seconds=15):
+        """The open tab whose address starts with `prefix`, once there is one."""
+        end = time.time() + seconds
+        while time.time() < end:
+            for page in self.ctx.pages:
+                if page.url.startswith(prefix):
+                    return ChromiumTab(self, page)
+            self.ctx.pages[0].wait_for_timeout(200)
+        return None
+
     def stop(self):
         try:
             self.ctx.close()
@@ -300,6 +310,16 @@ class FirefoxDriver:
 
     def tab_count(self):
         return len(self.d.window_handles)
+
+    def find_tab(self, prefix, seconds=15):
+        end = time.time() + seconds
+        while time.time() < end:
+            for handle in self.d.window_handles:
+                self.d.switch_to.window(handle)
+                if self.d.current_url.startswith(prefix):
+                    return FirefoxTab(self, handle)
+            time.sleep(0.2)
+        return None
 
     def stop(self):
         self.d.quit()

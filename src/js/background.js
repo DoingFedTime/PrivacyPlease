@@ -76,16 +76,69 @@ async function view() {
   return Object.assign(PP.describe(settings, await grantedSites()), { notice });
 }
 
+// "Open the original" for one tab. Firefox decides per request, so it keeps a list of tabs to leave alone and remembers
+// the address each tab was sent from. Chrome adds a session rule for the tab (see openOriginal). Both are dropped when
+// the tab closes. Kept in storage.session so an unloaded background page does not forget them.
+const TAB_KEY = 'tabState';
+const tabState = { skip: [], originals: {} };
+const tabsLoaded = (async () => {
+  try {
+    const saved = (await api.storage.session.get(TAB_KEY))[TAB_KEY];
+    if (saved && Array.isArray(saved.skip) && saved.originals && typeof saved.originals === 'object') Object.assign(tabState, saved);
+  } catch (e) { /* no session storage: memory only */ }
+})();
+const saveTabs = () => api.storage.session.set({ [TAB_KEY]: tabState }).catch(() => {});
+const SESSION_RULE_BASE = 1000000;
+const sessionRuleId = (tabId) => SESSION_RULE_BASE + tabId;
+
 if (!HAS_DNR) {
   api.webRequest.onBeforeRequest.addListener(
     async (details) => {
       await ready;
+      await tabsLoaded;
+      if (tabState.skip.includes(details.tabId)) return {};
       const to = PP.computeRedirect(details.url, settings);
-      return to ? { redirectUrl: to } : {};
+      if (!to) return {};
+      if (details.tabId >= 0) { tabState.originals[details.tabId] = details.url; saveTabs(); }
+      return { redirectUrl: to };
     },
     { urls: PP.matchPatterns(), types: ['main_frame'] },
     ['blocking']
   );
+}
+
+async function releaseTab(tabId) {
+  await tabsLoaded;
+  tabState.skip = tabState.skip.filter((id) => id !== tabId);
+  delete tabState.originals[tabId];
+  saveTabs();
+  if (HAS_DNR) { try { await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: [sessionRuleId(tabId)] }); } catch (e) { /* none */ } }
+}
+api.tabs.onRemoved.addListener((tabId) => { releaseTab(tabId); });
+
+/** Where `tabId` came from: what Firefox saw when it redirected the tab, or (Chrome) rebuilt from the tab's address. */
+async function originalOf(tabId, url) {
+  await ready;
+  await tabsLoaded;
+  if (!HAS_DNR && tabState.originals[tabId]) return tabState.originals[tabId];
+  return typeof url === 'string' ? PP.originalFor(url, settings) : null;
+}
+
+/** Sends the tab to its original address and leaves that tab alone from now on, until it is closed. */
+async function openOriginal(tabId, url) {
+  const original = await originalOf(tabId, url);
+  if (!original) throw new Error('This tab was not sent here by Privacy Please');
+  if (HAS_DNR) {
+    await api.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [sessionRuleId(tabId)],
+      addRules: [{ id: sessionRuleId(tabId), priority: 1000000, action: { type: 'allow' }, condition: { tabIds: [tabId], resourceTypes: ['main_frame'] } }]
+    });
+  } else if (!tabState.skip.includes(tabId)) {
+    tabState.skip.push(tabId);
+    saveTabs();
+  }
+  await api.tabs.update(tabId, { url: original });
+  return original;
 }
 
 api.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -93,6 +146,12 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
     await ready;
     if (message.action === 'getSettings') return await view();
+    if (message.action === 'originalFor' || message.action === 'openOriginal') {
+      const { tabId, url } = message.data || {};
+      if (!Number.isInteger(tabId) || tabId < 0) throw new Error('Not a tab');
+      const address = typeof url === 'string' ? url : undefined;
+      return { url: message.action === 'originalFor' ? await originalOf(tabId, address) : await openOriginal(tabId, address) };
+    }
     if (message.action === 'exportSettings') return PP.exportSettings(settings, api.runtime.getManifest().version);
     if (message.action === 'dismissNotice') { await setNotice(null); return await view(); }
     let next;

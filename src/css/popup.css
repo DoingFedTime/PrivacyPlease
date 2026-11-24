@@ -148,6 +148,39 @@ h2 {
   cursor: pointer;
 }
 
+.tab-box {
+  margin: 0 0 15px 0;
+  padding: 10px;
+  border-radius: 5px;
+  background-color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  font-size: 12px;
+}
+
+.tab-box[hidden] {
+  display: none;
+}
+
+.tab-box p {
+  margin: 0 0 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.tab-box .tab-hint {
+  margin: 8px 0 0 0;
+  color: #596668;
+}
+
+#open-original {
+  background-color: #3498db;
+  color: white;
+  border: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
 .footer {
   display: flex;
   flex-direction: column;

@@ -397,6 +397,82 @@
     return next;
   }
 
+  // ---- the way back ---------------------------------------------------------------------------------------------------
+
+  const hostUrl = (host, rest) => 'https://' + host + rest;
+  const RESERVED_TUMBLR = new Set(['dashboard', 'explore', 'search', 'tagged', 'settings', 'login', 'register', 'likes', 'following', 'inbox', 'blog', 'about', 'policy', 'privacy']);
+
+  // How to rebuild the original address from what follows the instance. `rest` starts with "/".
+  const ORIGINAL = {
+    'youtube.com': (rest) => hostUrl('www.youtube.com', rest),
+    'music.youtube.com': (rest) => hostUrl('music.youtube.com', rest),
+    'twitter.com': (rest) => hostUrl('twitter.com', rest),
+    'x.com': (rest) => hostUrl('x.com', rest),
+    'reddit.com': (rest) => hostUrl('www.reddit.com', rest),
+    'medium.com': (rest) => hostUrl('medium.com', rest),
+    'imgur.com': (rest) => hostUrl('imgur.com', rest),
+    'quora.com': (rest) => hostUrl('www.quora.com', rest),
+    'stackoverflow.com': (rest) => hostUrl('stackoverflow.com', rest),
+    'twitch.tv': (rest) => hostUrl('www.twitch.tv', rest),
+    'translate.google.com': (rest) => {
+      const m = /^\/([^/?#]+)\/([^/?#]+)(?:\/([^?#]*))?/.exec(rest);
+      if (!m) return rest === '/' ? 'https://translate.google.com/' : null;
+      return 'https://translate.google.com/?sl=' + m[1] + '&tl=' + m[2] + (m[3] ? '&text=' + m[3] : '');
+    },
+    'google.com': (rest) => {
+      const u = new URL('https://x.invalid' + rest);
+      const q = u.searchParams.get('q');
+      return u.pathname === '/search' && q !== null ? 'https://www.google.com/search?q=' + encodeURIComponent(q) : null;
+    },
+    'wikipedia.org': (rest) => {
+      const u = new URL('https://x.invalid' + rest);
+      if (!u.pathname.startsWith('/wiki/')) return null;
+      const lang = u.searchParams.get('lang') || 'en';
+      if (!/^[a-z-]+$/.test(lang)) return null;
+      u.searchParams.delete('lang');
+      return 'https://' + lang + '.wikipedia.org' + u.pathname + u.search;
+    },
+    'tumblr.com': (rest) => {
+      const m = /^\/([^/?#]+)(\/[^]*)?$/.exec(rest);
+      if (!m) return hostUrl('www.tumblr.com', rest);
+      if (RESERVED_TUMBLR.has(m[1]) || !/^[a-z0-9-]+$/.test(m[1])) return hostUrl('www.tumblr.com', rest);
+      return 'https://' + m[1] + '.tumblr.com' + (m[2] || '/');
+    }
+  };
+
+  /**
+   * The address a tab was sent from, rebuilt from the front end address it is on, or null if `url` is not one of this
+   * extension's instances. Used to offer "open the original": the browser does not say where a redirected tab came from.
+   * Whatever it returns is re-checked: it must be an https address on a host this extension acts on.
+   */
+  function originalFor(url, settings) {
+    let u;
+    try { u = new URL(url); } catch (e) { return null; }
+    if (u.protocol !== 'https:' || u.username || u.password) return null;
+    for (const site of SITES) {
+      const cur = settings.siteSettings[site.key];
+      for (const base of new Set(site.instances.concat(cur.customInstances))) {
+        const b = new URL(base);
+        if (u.origin !== b.origin) continue;
+        const prefix = b.pathname.replace(/\/+$/, '');
+        if (prefix && u.pathname !== prefix && !u.pathname.startsWith(prefix + '/')) continue;
+        const rest = (u.pathname.slice(prefix.length) || '/') + u.search;
+        let out;
+        try { out = ORIGINAL[site.key](rest); } catch (e) { out = null; }
+        if (!out) continue;
+        try {
+          const o = new URL(out);
+          if (o.protocol === 'https:' && !o.username && SITES.some((s) => s.hosts.some((h) => matchesHost(h, o.hostname)))) return o.href;
+        } catch (e) { /* not a usable address */ }
+      }
+    }
+    return null;
+  }
+
+  function matchesHost(pattern, host) {
+    return pattern.startsWith('*.') ? host === pattern.slice(2) || host.endsWith(pattern.slice(1)) : host === pattern;
+  }
+
   // ---- export and import -------------------------------------------------------------------------------------------
 
   const EXPORT_APP = 'privacy-please';
@@ -508,7 +584,7 @@
 
   const PP = {
     SITES, MAX_CUSTOM, TRACKING_PARAMS, TRACK_CHUNK, matchPatterns, normalizeInstance, patternsFor: (site) => patternsOf([site]), requiredPatterns, optionalPatterns, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
-    redirectForSite, buildDnrRules, activeRules, stripParams, describe, applyChange, exportSettings, importSettings
+    redirectForSite, buildDnrRules, activeRules, stripParams, describe, applyChange, originalFor, exportSettings, importSettings
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = PP;
   else root.PP = PP;
