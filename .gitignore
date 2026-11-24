@@ -3,3 +3,7 @@ node_modules/
 *.xpi
 *.mp4
 _metadata/
+/build/
+/dist/
+__pycache__/
+/tests/out/

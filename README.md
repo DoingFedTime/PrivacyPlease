@@ -63,7 +63,7 @@ The extension supports multiple frontends for each service. You can pick your pr
 
 Install it from [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/privacy-please/).
 
-To run it from source, clone this repository, open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on…" and select `firefox/privacy-please-firefox/manifest.json`.
+To run it from source, clone this repository, run `./build.sh`, open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on…" and select `build/firefox/manifest.json`.
 
 ---
 
@@ -71,7 +71,7 @@ To run it from source, clone this repository, open `about:debugging#/runtime/thi
 
 Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/privacy-please/pelceacokglomngpmedefbnlmmmpnlea).
 
-To run it from source, clone this repository, open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and select the `chrome/privacy-please-chrome` folder.
+To run it from source, clone this repository, run `./build.sh`, open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and select the `build/chrome` folder.
 
 ---
 
@@ -99,7 +99,7 @@ Instead of patching the surveillance model, this extension replaces it at the so
 
 ## 🧪 Development
 
-Chrome reads its redirect rules from `chrome/privacy-please-chrome/rules.json` (declarativeNetRequest). The per-site defaults and instance lists are in `js/background.js` in each extension. Firefox does the redirecting in `firefox/privacy-please-firefox/js/background.js`, so rules and instances are in the same file there. After editing, reload the extension from `chrome://extensions` or `about:debugging`.
+The code for both browsers is in `src/`. Only the manifests differ, and they are in `manifests/`. `core.js` holds the site table and every redirect decision; Chrome turns it into declarativeNetRequest rules, Firefox answers each request from it. `./build.sh` writes the two unpacked extensions to `build/` and reproducible zips to `dist/`.
 
 ---
 
