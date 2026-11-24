@@ -21,7 +21,9 @@ from check import Check  # noqa: E402
 from drivers import make_driver  # noqa: E402
 from mockweb import MockWeb  # noqa: E402
 
-SUITES = ['network', 'controls', 'redirects', 'wikipedia', 'backup', 'original', 'custom']
+SUITES = ['network', 'controls', 'redirects', 'wikipedia', 'backup', 'original', 'custom', 'addons']
+# helper add-ons a suite needs loaded next to the extension
+HELPERS = {'addons': 'helpers/youtube-addon'}
 
 
 def granted_copy(ext, scratch):
@@ -48,7 +50,8 @@ def main():
     mock = MockWeb()
     if args.grant_optional:
         args.ext = granted_copy(args.ext, scratch)
-    drv = make_driver(args.browser, args.ext, mock, scratch)
+    extras = [Path(__file__).resolve().parent / HELPERS[n] for n in names if n in HELPERS]
+    drv = make_driver(args.browser, args.ext, mock, scratch, extras=extras)
     ck = Check(f'{args.browser} {Path(args.ext).resolve().parent.name}/{Path(args.ext).name}')
     try:
         drv.start()

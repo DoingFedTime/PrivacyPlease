@@ -89,9 +89,10 @@ class ChromiumDriver:
     # Suites ignore these vendor domains and nothing else.
     vendor_domains = ('google.com', 'googleapis.com', 'gstatic.com')
 
-    def __init__(self, ext_dir, mock, scratch, profile=None):
+    def __init__(self, ext_dir, mock, scratch, profile=None, extras=()):
         self.ext_dir, self.mock, self.scratch = str(Path(ext_dir).resolve()), mock, scratch
         self.profile = profile
+        self.extras = [str(Path(e).resolve()) for e in extras]
         self.ext_id = None
 
     def start(self):
@@ -99,7 +100,7 @@ class ChromiumDriver:
         self.pw = sync_playwright().start()
         profile = self.profile or tempfile.mkdtemp(prefix='pp-chromium-', dir=self.scratch)
         args = [
-            f'--disable-extensions-except={self.ext_dir}', f'--load-extension={self.ext_dir}',
+            '--disable-extensions-except=' + ','.join([self.ext_dir] + self.extras), '--load-extension=' + ','.join([self.ext_dir] + self.extras),
             f'--proxy-server=http://127.0.0.1:{self.mock.port}', '--proxy-bypass-list=<-loopback>',
             '--ignore-certificate-errors', '--disable-background-networking', '--disable-component-update',
             '--disable-sync', '--no-first-run', '--no-default-browser-check', '--disable-default-apps',
@@ -226,8 +227,9 @@ class FirefoxDriver:
     name = 'firefox'
     vendor_domains = ('mozilla.com', 'mozilla.org', 'mozilla.net', 'firefox.com')
 
-    def __init__(self, ext_dir, mock, scratch, profile=None):
+    def __init__(self, ext_dir, mock, scratch, profile=None, extras=()):
         self.ext_dir, self.mock, self.scratch = str(Path(ext_dir).resolve()), mock, scratch
+        self.extras = [str(Path(e).resolve()) for e in extras]
         self.profile_dir = profile
         self.gecko_id = _manifest(ext_dir)['browser_specific_settings']['gecko']['id']
         self.origin = f'moz-extension://{EXT_UUID}'
@@ -278,6 +280,8 @@ class FirefoxDriver:
         service = Service(os.environ.get('GECKODRIVER') or None, service_args=['--allow-system-access'])
         self.d = webdriver.Firefox(options=opts, service=service)
         self.d.install_addon(self.ext_dir, temporary=True)
+        for extra in self.extras:
+            self.d.install_addon(extra, temporary=True)
         self.first = self.d.current_window_handle
 
     def tab(self, url=None):
@@ -325,5 +329,5 @@ class FirefoxDriver:
         self.d.quit()
 
 
-def make_driver(browser, ext_dir, mock, scratch, profile=None):
-    return {'chromium': ChromiumDriver, 'firefox': FirefoxDriver}[browser](ext_dir, mock, scratch, profile)
+def make_driver(browser, ext_dir, mock, scratch, profile=None, extras=()):
+    return {'chromium': ChromiumDriver, 'firefox': FirefoxDriver}[browser](ext_dir, mock, scratch, profile, extras)

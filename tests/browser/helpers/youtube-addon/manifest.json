@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube page add-on (test stand-in, not shipped)",
+  "version": "1.0",
+  "browser_specific_settings": { "gecko": { "id": "youtube-standin@example.invalid" } },
+  "host_permissions": ["*://www.youtube.com/*"],
+  "content_scripts": [
+    { "matches": ["*://www.youtube.com/*"], "js": ["content.js"], "run_at": "document_end" }
+  ]
+}
