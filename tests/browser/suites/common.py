@@ -20,6 +20,8 @@ def visit(drv, url, wait=True):
     tab = drv.tab()
     tab.goto(url)
     final = tab.url
+    if final == 'about:blank':
+        print('  note: no navigation committed for', url, '-', getattr(tab, 'last_error', 'no error')[:300].replace('\n', ' '))
     tab.close()
     return final
 

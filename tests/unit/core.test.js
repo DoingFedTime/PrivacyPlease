@@ -197,3 +197,25 @@ test('the way back always ends on a host the extension acts on', () => {
     }
   }
 });
+
+// ---- custom instances for every service ----
+
+test('every service accepts a custom instance and sends its links there', () => {
+  const custom = (key) => 'https://my.' + key.replace(/\./g, '-') + '.example.org';
+  const change = {};
+  for (const s of PP.SITES) change[s.key] = { customInstances: [custom(s.key)], preferredInstance: custom(s.key) };
+  const settings = PP.applyChange(PP.defaultSettings(), { sites: change });
+  for (const c of cases) {
+    if (c.to === null) continue;
+    const want = c.to.replace('{I}', custom(c.site));
+    assert.equal(PP.computeRedirect(c.from, settings), want, c.from);
+  }
+  // the browser rules for Chrome point at the same place
+  const rules = PP.buildDnrRules(settings).filter((r) => r.action.type === 'redirect' && r.action.redirect.regexSubstitution);
+  for (const s of PP.SITES) assert.ok(rules.some((r) => r.action.redirect.regexSubstitution.startsWith(custom(s.key))), s.key);
+});
+
+test('a custom instance can carry a path, and a trailing slash is dropped', () => {
+  const next = PP.applyChange(PP.defaultSettings(), { sites: { 'reddit.com': { customInstances: ['https://example.org/redlib/'], preferredInstance: 'https://example.org/redlib' } } });
+  assert.equal(PP.computeRedirect('https://www.reddit.com/r/privacy', next), 'https://example.org/redlib/r/privacy');
+});
