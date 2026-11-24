@@ -6,7 +6,7 @@
   "minimum_chrome_version": "110",
   "permissions": [
     "storage",
-    "declarativeNetRequest"
+    "declarativeNetRequestWithHostAccess"
   ],
   "background": {
     "service_worker": "js/background.js"

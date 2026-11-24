@@ -69,12 +69,17 @@ def chromium(args, ck):
 
         new_warn = warnings(new)
         print(f'new {new["version"]}: {new_warn}')
+        ck.ok('Block content on any page' not in new_warn, 'the "Block content on any page" warning is gone')
         for version, old in baselines:
             old_warn = warnings(old)
             ck.section(f'Chrome update from {version}')
             print(f'  {version} warnings: {old_warn}')
             ck.eq([w for w in new_warn if w not in old_warn], [], f'the update adds no permission warning over {version}')
-            ck.eq(sorted(set(new.get('permissions', [])) - set(old.get('permissions', []))), [], f'no new API permission over {version}')
+            for perm in sorted(set(new.get('permissions', [])) - set(old.get('permissions', []))):
+                # a permission with a different name is only a problem if it carries a warning of its own
+                alone = warnings({'manifest_version': 3, 'name': 'x', 'version': '1', 'permissions': [perm]})
+                print(f'  new API permission over {version}: {perm}, warnings {alone}')
+                ck.eq(alone, [], f'the new API permission {perm} shows no warning')
             added = uncovered(old.get('host_permissions', []), new.get('host_permissions', []))
             print(f'  hosts {version} does not cover: {added or "none"}')
             if version == '1.0.4':

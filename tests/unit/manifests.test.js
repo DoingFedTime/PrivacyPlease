@@ -36,3 +36,8 @@ test('host permissions are exactly the hosts the site table needs, and Wikipedia
   }
   assert.equal(PP.matchPatterns().length, PP.requiredPatterns().length + PP.optionalPatterns().length);
 });
+
+test('Chrome asks only for what the redirects need', () => {
+  assert.deepEqual([...chrome.permissions].sort(), ['declarativeNetRequestWithHostAccess', 'storage']);
+  assert.deepEqual([...firefox.permissions].sort(), ['storage', 'webRequest', 'webRequestBlocking']);
+});
