@@ -33,7 +33,7 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "privacy-please@sambent.com",
+      "id": "privacy-redirect@example.com",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": [

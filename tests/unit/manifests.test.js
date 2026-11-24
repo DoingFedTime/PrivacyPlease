@@ -1,0 +1,33 @@
+'use strict';
+// The two manifests and the code must agree on what the extension is and what it may touch.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const PP = require('../../src/js/core.js');
+
+const read = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'manifests', name), 'utf8'));
+const chrome = read('chrome.json');
+const firefox = read('firefox.json');
+
+// The id of the listing that real users have installed. A different id would never receive the update.
+const LIVE_FIREFOX_ID = 'privacy-redirect@example.com';
+
+test('the Firefox id is the one of the published listing', () => {
+  assert.equal(firefox.browser_specific_settings.gecko.id, LIVE_FIREFOX_ID);
+});
+
+test('both manifests carry the same name and version', () => {
+  assert.equal(chrome.name, firefox.name);
+  assert.equal(chrome.version, firefox.version);
+});
+
+test('no update address and no extra identity fields', () => {
+  assert.equal(firefox.browser_specific_settings.gecko.update_url, undefined);
+  assert.equal(firefox.browser_specific_settings.gecko.id.includes('sambent'), false);
+});
+
+test('host permissions are exactly the hosts the site table redirects', () => {
+  assert.deepEqual([...chrome.host_permissions].sort(), PP.matchPatterns().sort());
+  assert.deepEqual([...firefox.host_permissions].sort(), PP.matchPatterns().sort());
+});
