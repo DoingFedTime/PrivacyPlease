@@ -93,7 +93,7 @@
       key: 'translate.google.com', label: 'Google Translate', frontend: 'Lingva',
       hosts: ['translate.google.com'],
       instances: ['https://lingva.ml', 'https://lingva.lunar.icu'],
-      track: '^https?://translate\\.google\\.com',
+      track: '^https?://translate\\.google\\.com/',
       trackParams: [],
       rules: translateRules()
     },
@@ -257,9 +257,16 @@
     return null;
   }
 
-  /** A custom instance that the same site's rules would send somewhere else would bounce forever. */
-  function wouldLoop(site, instance) {
-    return redirectForSite(site, instance + '/', 'https://loop.invalid') !== null;
+  /**
+   * The site whose redirect rules would send `instance` somewhere else, or null. An address that any site's rules redirect
+   * cannot be an instance: it would bounce between the two sites, or through a chain, instead of reaching a front end.
+   */
+  function loopOwner(instance) {
+    return SITES.find((s) => redirectForSite(s, instance + '/', 'https://loop.invalid') !== null) || null;
+  }
+
+  function loopMessage(instance, owner) {
+    return instance + ' is a ' + owner.label + ' address that this extension redirects, so it cannot be used as an instance';
   }
 
   function defaultSettings() {
@@ -283,7 +290,7 @@
       const custom = [];
       for (const c of Array.isArray(prev.customInstances) ? prev.customInstances : []) {
         const n = normalizeInstance(c);
-        if (n && !wouldLoop(s, n) && s.instances.indexOf(n) < 0 && custom.indexOf(n) < 0 && custom.length < MAX_CUSTOM) custom.push(n);
+        if (n && !loopOwner(n) && s.instances.indexOf(n) < 0 && custom.indexOf(n) < 0 && custom.length < MAX_CUSTOM) custom.push(n);
       }
       cur.customInstances = custom;
       // An old default that is no longer offered falls back to the new default instead of a dead host.
@@ -361,7 +368,8 @@
         for (const c of want.customInstances) {
           const n = normalizeInstance(c);
           if (!n) throw new Error('Not a usable HTTPS address: ' + c);
-          if (wouldLoop(site, n)) throw new Error(n + ' is a ' + site.label + ' address and would redirect to itself');
+          const owner = loopOwner(n);
+          if (owner) throw new Error(loopMessage(n, owner));
           if (site.instances.indexOf(n) < 0 && custom.indexOf(n) < 0) custom.push(n);
         }
         if (custom.length > MAX_CUSTOM) throw new Error('At most ' + MAX_CUSTOM + ' custom instances per site');
@@ -380,7 +388,7 @@
   }
 
   const PP = {
-    SITES, MAX_CUSTOM, TRACKING_PARAMS, TRACK_CHUNK, matchPatterns, normalizeInstance, wouldLoop, defaultSettings, normalize, computeRedirect,
+    SITES, MAX_CUSTOM, TRACKING_PARAMS, TRACK_CHUNK, matchPatterns, normalizeInstance, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
     redirectForSite, buildDnrRules, activeRules, stripParams, describe, applyChange
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = PP;

@@ -154,9 +154,9 @@ function siteCard(key, site) {
   urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add.click(); } });
   add.addEventListener('click', () => {
     const url = PP.normalizeInstance(urlInput.value);
-    const def = PP.SITES.find((s) => s.key === key);
     if (!url) return say('Enter a full HTTPS address, for example https://your-instance.example', true);
-    if (PP.wouldLoop(def, url)) return say(url + ' is a ' + site.label + ' address and would redirect to itself', true);
+    const owner = PP.loopOwner(url);
+    if (owner) return say(PP.loopMessage(url, owner), true);
     if (site.instances.includes(url) || site.customInstances.includes(url)) return say('That instance is already in the list', true);
     site.customInstances.push(url);
     site.preferredInstance = url;
