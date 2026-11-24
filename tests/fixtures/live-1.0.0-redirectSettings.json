@@ -1,0 +1,58 @@
+{
+  "facebook.com": {
+    "enabled": true,
+    "preferredInstance": "https://m.facebook.com"
+  },
+  "google.com": {
+    "enabled": true,
+    "preferredInstance": "https://search.disroot.org"
+  },
+  "imdb.com": {
+    "enabled": true,
+    "preferredInstance": "https://libremdb.iket.me"
+  },
+  "imgur.com": {
+    "enabled": true,
+    "preferredInstance": "https://rimgo.bus-hit.me"
+  },
+  "instagram.com": {
+    "enabled": false,
+    "preferredInstance": "https://proxigram.herokuapp.com"
+  },
+  "medium.com": {
+    "enabled": true,
+    "preferredInstance": "https://scribe.rip"
+  },
+  "music.youtube.com": {
+    "enabled": true,
+    "preferredInstance": "https://beatbump.ml"
+  },
+  "quora.com": {
+    "enabled": true,
+    "preferredInstance": "https://quetre.iket.me"
+  },
+  "reddit.com": {
+    "enabled": true,
+    "preferredInstance": "https://teddit.net"
+  },
+  "tiktok.com": {
+    "enabled": true,
+    "preferredInstance": "https://proxitok.herokuapp.com"
+  },
+  "translate.google.com": {
+    "enabled": true,
+    "preferredInstance": "https://lingva.ml"
+  },
+  "twitter.com": {
+    "enabled": true,
+    "preferredInstance": "https://nitter.fdn.fr"
+  },
+  "x.com": {
+    "enabled": true,
+    "preferredInstance": "https://nitter.net"
+  },
+  "youtube.com": {
+    "enabled": false,
+    "preferredInstance": "https://yewtu.be"
+  }
+}

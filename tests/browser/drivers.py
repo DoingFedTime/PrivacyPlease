@@ -8,14 +8,19 @@ import json
 import os
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 FIREFOX_BIN = os.environ.get('FIREFOX_BIN', '/usr/bin/firefox')
 EXT_UUID = '5b1c4d2e-7a3f-4c1b-9e0d-1f2a3b4c5d6e'
 
 
-def _manifest(ext_dir):
-    return json.loads((Path(ext_dir) / 'manifest.json').read_text())
+def _manifest(ext):
+    p = Path(ext)
+    if p.is_file():  # a packed add-on (.xpi or .zip)
+        with zipfile.ZipFile(p) as z:
+            return json.loads(z.read('manifest.json'))
+    return json.loads((p / 'manifest.json').read_text())
 
 
 def wrap_body(body):
@@ -67,14 +72,15 @@ class ChromiumDriver:
     # Suites ignore these vendor domains and nothing else.
     vendor_domains = ('google.com', 'googleapis.com', 'gstatic.com')
 
-    def __init__(self, ext_dir, mock, scratch):
+    def __init__(self, ext_dir, mock, scratch, profile=None):
         self.ext_dir, self.mock, self.scratch = str(Path(ext_dir).resolve()), mock, scratch
+        self.profile = profile
         self.ext_id = None
 
     def start(self):
         from playwright.sync_api import sync_playwright
         self.pw = sync_playwright().start()
-        profile = tempfile.mkdtemp(prefix='pp-chromium-', dir=self.scratch)
+        profile = self.profile or tempfile.mkdtemp(prefix='pp-chromium-', dir=self.scratch)
         args = [
             f'--disable-extensions-except={self.ext_dir}', f'--load-extension={self.ext_dir}',
             f'--proxy-server=http://127.0.0.1:{self.mock.port}', '--proxy-bypass-list=<-loopback>',
@@ -168,8 +174,9 @@ class FirefoxDriver:
     name = 'firefox'
     vendor_domains = ('mozilla.com', 'mozilla.org', 'mozilla.net', 'firefox.com')
 
-    def __init__(self, ext_dir, mock, scratch):
+    def __init__(self, ext_dir, mock, scratch, profile=None):
         self.ext_dir, self.mock, self.scratch = str(Path(ext_dir).resolve()), mock, scratch
+        self.profile_dir = profile
         self.gecko_id = _manifest(ext_dir)['browser_specific_settings']['gecko']['id']
         self.origin = f'moz-extension://{EXT_UUID}'
 
@@ -208,7 +215,7 @@ class FirefoxDriver:
         }
         for k, v in prefs.items():
             opts.set_preference(k, v)
-        self.profile_dir = tempfile.mkdtemp(prefix='pp-firefox-', dir=self.scratch)
+        self.profile_dir = self.profile_dir or tempfile.mkdtemp(prefix='pp-firefox-', dir=self.scratch)
         opts.add_argument('-profile')
         opts.add_argument(self.profile_dir)
         service = Service(os.environ.get('GECKODRIVER') or None, service_args=['--allow-system-access'])
@@ -248,5 +255,5 @@ class FirefoxDriver:
         self.d.quit()
 
 
-def make_driver(browser, ext_dir, mock, scratch):
-    return {'chromium': ChromiumDriver, 'firefox': FirefoxDriver}[browser](ext_dir, mock, scratch)
+def make_driver(browser, ext_dir, mock, scratch, profile=None):
+    return {'chromium': ChromiumDriver, 'firefox': FirefoxDriver}[browser](ext_dir, mock, scratch, profile)

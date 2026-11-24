@@ -3,12 +3,13 @@
  *   Firefox: event page; answers webRequest blocking redirects from the same settings.
  * All redirect decisions live in core.js. */
 'use strict';
-if (typeof importScripts === 'function' && typeof PP === 'undefined') importScripts('core.js');
+if (typeof importScripts === 'function' && typeof PP === 'undefined') importScripts('core.js', 'migrate.js');
 
 const api = globalThis.browser || globalThis.chrome;
 const HAS_DNR = !!(api.declarativeNetRequest && api.declarativeNetRequest.updateDynamicRules);
 
 const KEYS = ['extensionEnabled', 'stripTracking', 'siteSettings'];
+const LEGACY_KEYS = ['redirectSettings', 'extensionEnabled', 'siteSettings'];
 let settings = PP.defaultSettings();
 
 async function persist(next) {
@@ -25,11 +26,14 @@ async function applyRules() {
 }
 
 const ready = (async () => {
-  let stored = await api.storage.local.get(KEYS);
+  const stored = await api.storage.local.get(KEYS);
   if (!stored.siteSettings && stored.extensionEnabled === undefined) {
-    // Versions before 1.1 kept their settings in storage.sync. Take them over once; settings now stay on this device.
-    try { stored = await api.storage.sync.get(KEYS); } catch (e) { stored = {}; }
-    settings = PP.normalize(stored);
+    // First start of this version. Versions before 1.1 kept their settings in storage.sync (Chrome: extensionEnabled and
+    // siteSettings, Firefox: redirectSettings). Take them over once; settings now stay on this device.
+    let legacy = {};
+    try { legacy = await api.storage.sync.get(LEGACY_KEYS); } catch (e) { legacy = {}; }
+    const migrated = PPMigrate.fromLegacy(legacy, HAS_DNR ? 'chrome' : 'firefox');
+    settings = migrated.found ? migrated.settings : PP.defaultSettings();
     await persist(settings);
   } else {
     settings = PP.normalize(stored);

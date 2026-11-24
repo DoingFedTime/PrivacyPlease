@@ -11,6 +11,7 @@
   "background": {
     "scripts": [
       "js/core.js",
+      "js/migrate.js",
       "js/background.js"
     ]
   },
