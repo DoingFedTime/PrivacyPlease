@@ -4,7 +4,7 @@
   python3 tests/browser/run.py --browser chromium|firefox --ext build/chrome|build/firefox [--suite name ...]
 
 Needs: python3 with playwright (Chromium) or selenium and geckodriver (Firefox), and openssl. Headless; every request
-the browser makes goes to the local MockWeb proxy. EXT_DIR points at any build, so the same suite can be run against
+the browser makes goes to the local MockWeb proxy. --ext accepts any build, so the same suite can be run against
 an older build to see it fail.
 """
 import argparse
@@ -26,6 +26,16 @@ SUITES = ['network', 'controls', 'redirects', 'wikipedia', 'backup', 'original',
 OPTIONAL = ['a11y']
 # helper add-ons a suite needs loaded next to the extension
 HELPERS = {'addons': 'helpers/youtube-addon'}
+
+
+def fresh_settings(drv):
+    """Puts the extension back to its defaults, so that what one suite changes does not leak into the next."""
+    tab = drv.ext_tab('html/options.html')
+    try:
+        tab.eval('''if (typeof PP === 'undefined') return null;  // an older page that does not know the message
+          return await (globalThis.browser || chrome).runtime.sendMessage({ action: 'reset' });''')
+    finally:
+        tab.close()
 
 
 def granted_copy(ext, scratch):
@@ -72,6 +82,7 @@ def main():
         drv.start()
         for n in names:
             mod = importlib.import_module('suites.' + n)
+            fresh_settings(drv)
             mod.run(drv, mock, ck)
     finally:
         try:

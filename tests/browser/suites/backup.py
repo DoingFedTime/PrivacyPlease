@@ -78,4 +78,5 @@ def run(drv, mock, ck):
         opts.set_file('#import-file', f)
         ck.ok(c.wait_for(opts, f'return document.getElementById("message").textContent.includes({json.dumps(expect)})', 10), f'{name}: the page says why')
         ck.eq(state(opts), before, f'{name}: nothing changed')
+    opts.eval('return await (globalThis.browser || chrome).runtime.sendMessage({ action: "reset" })')  # leave the defaults for the next suite
     opts.close()
