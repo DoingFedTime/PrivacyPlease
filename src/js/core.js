@@ -8,6 +8,7 @@
   'use strict';
 
   const MAX_CUSTOM = 10;       // custom instances per site
+  const MAX_IMPORT_ENTRIES = 100; // addresses read per site from an imported file
   const MAX_INSTANCE_LEN = 200;
   // Query parameters that only exist to follow you around. Removed on redirect when "remove tracking" is on.
   // Values that matter to the page (YouTube v= and t=, search q=) are never in this list.
@@ -28,7 +29,9 @@
         regex += '[^#]*';
         const g = (k) => '\\' + (order.indexOf(k) + 1);
         const to = '{I}/' + (order.includes('sl') ? g('sl') : 'auto') + '/' + (order.includes('tl') ? g('tl') : 'en') + (order.includes('text') ? '/' + g('text') : '');
-        rules.push({ regex, to });
+        // `once`: the pattern tries every way to pick sl, tl and text out of the query, which takes cubic time in a JavaScript regex
+        // when a key is repeated many times in a long address. Firefox therefore skips these rules for an address that repeats one.
+        rules.push({ regex, to, once: keys });
       }
     }
     rules.push({ regex: '^https?://translate\\.google\\.com(?:[/?#].*)?$', to: '{I}/' });
@@ -199,7 +202,24 @@
     return u.origin + u.pathname.replace(/\/+$/, '');
   }
 
+  /** True when none of `keys` (any case) appears twice in the query of `url`. Linear in the length of the address. */
+  function paramsOnce(url, keys) {
+    const q = url.indexOf('?');
+    if (q < 0) return true;
+    const h = url.indexOf('#');
+    if (h >= 0 && h < q) return true;
+    const seen = new Set();
+    for (const pair of url.slice(q + 1, h < 0 ? url.length : h).split('&')) {
+      const k = pair.split('=')[0].toLowerCase();
+      if (keys.indexOf(k) < 0) continue;
+      if (seen.has(k)) return false;
+      seen.add(k);
+    }
+    return true;
+  }
+
   function matchRule(rule, url) {
+    if (rule.once && !paramsOnce(url, rule.once)) return null;
     // Tracking rules are case sensitive on purpose: removeParams only removes the exact key.
     return new RegExp(rule.regex, rule.track ? '' : 'i').exec(url);
   }
@@ -527,7 +547,8 @@
       if (typeof want.enabled === 'boolean') cur.enabled = want.enabled;
       if (Array.isArray(want.customInstances)) {
         const custom = [];
-        for (const c of want.customInstances) { const why = addCustom(site, custom, c); if (why) report.skipped.push(site.label + ': ' + why); }
+        if (want.customInstances.length > MAX_IMPORT_ENTRIES) report.skipped.push(site.label + ': only the first ' + MAX_IMPORT_ENTRIES + ' addresses were read');
+        for (const c of want.customInstances.slice(0, MAX_IMPORT_ENTRIES)) { const why = addCustom(site, custom, c); if (why) report.skipped.push(site.label + ': ' + why); }
         cur.customInstances = custom;
       }
       const pick = typeof want.preferredInstance === 'string' ? normalizeInstance(want.preferredInstance) : null;
@@ -554,7 +575,8 @@
       const cur = next.siteSettings[site.key];
       const custom = cur.customInstances.slice();
       let first = null;
-      for (const u of list) {
+      if (list.length > MAX_IMPORT_ENTRIES) report.skipped.push(site.label + ': only the first ' + MAX_IMPORT_ENTRIES + ' addresses were read');
+      for (const u of list.slice(0, MAX_IMPORT_ENTRIES)) {
         const n = normalizeInstance(u);
         const why = addCustom(site, custom, u);
         if (why) report.skipped.push(site.label + ': ' + why);
@@ -578,7 +600,10 @@
     if (data.app === EXPORT_APP) importOwn(next, data, report);
     else if (SITES.some((s) => LIBREDIRECT[s.key] && Array.isArray(own(data, LIBREDIRECT[s.key][1])))) importLibRedirect(next, data, report);
     else throw new Error('This is not a Privacy Please or LibRedirect settings file');
-    report.skipped = report.skipped.slice(0, MAX_IMPORT_SKIPPED);
+    if (report.skipped.length > MAX_IMPORT_SKIPPED) {
+      const more = report.skipped.length - (MAX_IMPORT_SKIPPED - 1);
+      report.skipped = report.skipped.slice(0, MAX_IMPORT_SKIPPED - 1).concat(['and ' + more + ' more']);
+    }
     return { settings: normalize(next), report };
   }
 

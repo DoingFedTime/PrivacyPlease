@@ -21,7 +21,7 @@ from check import Check  # noqa: E402
 from drivers import make_driver  # noqa: E402
 from mockweb import MockWeb  # noqa: E402
 
-SUITES = ['network', 'controls', 'redirects', 'wikipedia', 'backup', 'original', 'custom', 'addons']
+SUITES = ['network', 'controls', 'redirects', 'wikipedia', 'backup', 'original', 'custom', 'addons', 'hostile', 'regex']
 # helper add-ons a suite needs loaded next to the extension
 HELPERS = {'addons': 'helpers/youtube-addon'}
 

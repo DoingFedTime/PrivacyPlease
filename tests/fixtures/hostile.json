@@ -1,0 +1,443 @@
+{
+  "note": "URLs a hostile page or link could present. `to` is where the extension must send each one ({I} is the default instance of `site`); null means it must be left alone. Reviewed by hand; the redirect target must always stay on the instance host.",
+  "urls": [
+    {
+      "site": "youtube.com",
+      "name": "the host is the start of another domain",
+      "url": "https://youtube.com.evil.example/watch?v=1",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "www host is the start of another domain",
+      "url": "https://www.youtube.com.evil.example/",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "the host is in the path",
+      "url": "https://evil.example/www.youtube.com/watch?v=1",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "the host is the user name",
+      "url": "https://www.youtube.com@evil.example/watch?v=1",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "the host is the end of another name",
+      "url": "https://evilyoutube.com/watch?v=1",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "a trailing dot makes it another host",
+      "url": "https://youtube.com./watch?v=1",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "another port is left alone",
+      "url": "https://www.youtube.com:8443/watch?v=1",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "plain http on a look-alike",
+      "url": "http://www.youtube.com.evil.example/",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "an internationalised look-alike",
+      "url": "https://xn--youtub-8fd.com/watch?v=1",
+      "to": null
+    },
+    {
+      "site": "translate.google.com",
+      "name": "Translate look-alike with parameters",
+      "url": "https://translate.google.com.evil.example/?sl=en&tl=de&text=a",
+      "to": null
+    },
+    {
+      "site": "google.com",
+      "name": "Search look-alike",
+      "url": "https://www.google.com.evil.example/search?q=cats",
+      "to": null
+    },
+    {
+      "site": "google.com",
+      "name": "Maps search is not web search",
+      "url": "https://www.google.com/maps/search/?q=cats",
+      "to": null
+    },
+    {
+      "site": "google.com",
+      "name": "image search is not web search",
+      "url": "https://www.google.com/searchbyimage?q=x",
+      "to": null
+    },
+    {
+      "site": "google.com",
+      "name": "a search without a query",
+      "url": "https://www.google.com/search",
+      "to": null
+    },
+    {
+      "site": "google.com",
+      "name": "a query key without a value",
+      "url": "https://www.google.com/search?q",
+      "to": null
+    },
+    {
+      "site": "stackoverflow.com",
+      "name": "a page that is not a question",
+      "url": "https://stackoverflow.com/questions/ask",
+      "to": null
+    },
+    {
+      "site": "wikipedia.org",
+      "name": "the wiki root",
+      "url": "https://en.wikipedia.org/wiki",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "YouTube's link wrapper",
+      "url": "https://www.youtube.com/redirect?q=https%3A%2F%2Fevil.example%2F",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "YouTube's link wrapper with a slash",
+      "url": "https://www.youtube.com/redirect/",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "a path that only starts like the wrapper",
+      "url": "https://www.youtube.com/redirectx",
+      "to": "{I}/redirectx"
+    },
+    {
+      "site": "youtube.com",
+      "name": "ftp",
+      "url": "ftp://www.youtube.com/",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "javascript",
+      "url": "javascript:alert(1)",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "data",
+      "url": "data:text/html,<script>alert(1)</script>",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "browser page",
+      "url": "chrome://extensions",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "blank page",
+      "url": "about:blank",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "local file",
+      "url": "file:///etc/passwd",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "empty",
+      "url": "",
+      "to": null
+    },
+    {
+      "site": "youtube.com",
+      "name": "a path that starts with two slashes",
+      "url": "https://www.youtube.com//evil.example/x",
+      "to": "{I}//evil.example/x"
+    },
+    {
+      "site": "youtube.com",
+      "name": "encoded slashes",
+      "url": "https://www.youtube.com/%2F%2Fevil.example",
+      "to": "{I}/%2F%2Fevil.example"
+    },
+    {
+      "site": "youtube.com",
+      "name": "an address in the fragment",
+      "url": "https://www.youtube.com/watch?v=1#https://evil.example/",
+      "to": "{I}/watch?v=1#https://evil.example/"
+    },
+    {
+      "site": "youtube.com",
+      "name": "an at sign in the path",
+      "url": "https://www.youtube.com/@evil.example",
+      "to": "{I}/@evil.example"
+    },
+    {
+      "site": "youtube.com",
+      "name": "an address in a parameter",
+      "url": "https://www.youtube.com/watch?v=1&redirect=https://evil.example",
+      "to": "{I}/watch?v=1&redirect=https://evil.example"
+    },
+    {
+      "site": "youtube.com",
+      "name": "encoded line breaks",
+      "url": "https://www.youtube.com/watch?v=%0d%0aSet-Cookie:x",
+      "to": "{I}/watch?v=%0d%0aSet-Cookie:x"
+    },
+    {
+      "site": "youtube.com",
+      "name": "tracking names that are not exact",
+      "url": "https://www.youtube.com/watch?v=1&utm_source=a&utm_source=b&UTM_SOURCE=c&utm_sourcex=1&xutm_source=2",
+      "to": "{I}/watch?v=1&UTM_SOURCE=c&utm_sourcex=1&xutm_source=2"
+    },
+    {
+      "site": "reddit.com",
+      "name": "an address as a tracking value",
+      "url": "https://www.reddit.com/r/privacy/?utm_source=https://evil.example",
+      "to": "{I}/r/privacy/"
+    },
+    {
+      "site": "wikipedia.org",
+      "name": "a language parameter that is not a language",
+      "url": "https://en.wikipedia.org/wiki/Foo?lang=../../x",
+      "to": "{I}/wiki/Foo?lang=en&lang=../../x"
+    },
+    {
+      "site": "wikipedia.org",
+      "name": "a language with a dash",
+      "url": "https://xx-yy.wikipedia.org/wiki/A",
+      "to": "{I}/wiki/A?lang=xx-yy"
+    },
+    {
+      "site": "wikipedia.org",
+      "name": "a look-alike under another domain",
+      "url": "https://evil.wikipedia.org.evil.example/wiki/Foo",
+      "to": null
+    },
+    {
+      "site": "tumblr.com",
+      "name": "two labels before tumblr.com",
+      "url": "https://a.b.tumblr.com/post",
+      "to": null
+    },
+    {
+      "site": "tumblr.com",
+      "name": "the dashboard",
+      "url": "https://www.tumblr.com/dashboard",
+      "to": "{I}/dashboard"
+    },
+    {
+      "site": "tumblr.com",
+      "name": "a blog look-alike",
+      "url": "https://blog.tumblr.com.evil.example/x",
+      "to": null
+    },
+    {
+      "site": "translate.google.com",
+      "name": "a repeated parameter",
+      "url": "https://translate.google.com/?sl=en&sl=fr&tl=de&text=hi",
+      "to": "{I}/",
+      "chromeDiffers": "Chrome picks one of the repeated values; Firefox sends the link to the front end start page (see once in core.js)"
+    },
+    {
+      "site": "translate.google.com",
+      "name": "parameter names in capitals",
+      "url": "https://translate.google.com/?SL=en&TL=de&Text=hi",
+      "to": "{I}/en/de/hi"
+    },
+    {
+      "site": "translate.google.com",
+      "name": "encoded line breaks in the text",
+      "url": "https://translate.google.com/?sl=en&tl=de&text=%0d%0a",
+      "to": "{I}/en/de/%0d%0a"
+    },
+    {
+      "site": "translate.google.com",
+      "name": "a slash in the text",
+      "url": "https://translate.google.com/?text=a/b&sl=x",
+      "to": "{I}/x/en/a/b"
+    },
+    {
+      "site": "google.com",
+      "name": "a repeated query",
+      "url": "https://www.google.com/search?q=a&q=b",
+      "to": "{I}/search?q=b"
+    },
+    {
+      "site": "google.com",
+      "name": "a right-to-left override in the query",
+      "url": "https://www.google.com/search?q=%E2%80%AE",
+      "to": "{I}/search?q=%E2%80%AE"
+    },
+    {
+      "site": "google.com",
+      "name": "an address as the query",
+      "url": "https://www.google.com/search?hl=en&q=https://evil.example",
+      "to": "{I}/search?q=https://evil.example"
+    },
+    {
+      "site": "twitter.com",
+      "name": "a backslash in the path",
+      "url": "https://twitter.com/%5Cevil.example",
+      "to": "{I}/%5Cevil.example"
+    },
+    {
+      "site": "x.com",
+      "name": "a redirect path on X",
+      "url": "https://x.com/i/redirect?url=https://evil.example",
+      "to": "{I}/i/redirect?url=https://evil.example"
+    },
+    {
+      "site": "medium.com",
+      "name": "a fragment is kept",
+      "url": "https://medium.com/@a/b?source=1#top",
+      "to": "{I}/@a/b#top"
+    },
+    {
+      "site": "imgur.com",
+      "name": "tracking parameters and a fragment",
+      "url": "https://imgur.com/a/1?utm_source=x&fbclid=y#c",
+      "to": "{I}/a/1#c"
+    }
+  ],
+  "instances": [
+    {
+      "input": "https://good.example",
+      "normalized": "https://good.example"
+    },
+    {
+      "input": "https://good.example/",
+      "normalized": "https://good.example"
+    },
+    {
+      "input": "https://good.example/path/",
+      "normalized": "https://good.example/path"
+    },
+    {
+      "input": " https://good.example\n",
+      "normalized": "https://good.example"
+    },
+    {
+      "input": "https://GOOD.example",
+      "normalized": "https://good.example"
+    },
+    {
+      "input": "http://good.example",
+      "normalized": null
+    },
+    {
+      "input": "https://user@good.example",
+      "normalized": null
+    },
+    {
+      "input": "https://user:pw@good.example",
+      "normalized": null
+    },
+    {
+      "input": "https://good.example?x=1",
+      "normalized": null
+    },
+    {
+      "input": "https://good.example#x",
+      "normalized": null
+    },
+    {
+      "input": "https://localhost",
+      "normalized": null
+    },
+    {
+      "input": "https://127.0.0.1",
+      "normalized": "https://127.0.0.1"
+    },
+    {
+      "input": "https://[::1]",
+      "normalized": null
+    },
+    {
+      "input": "https://good.example:8443",
+      "normalized": "https://good.example:8443"
+    },
+    {
+      "input": "https://good.example:99999",
+      "normalized": null
+    },
+    {
+      "input": "https://exa mple.example",
+      "normalized": null
+    },
+    {
+      "input": "https://good.example/\u202e",
+      "normalized": "https://good.example/%E2%80%AE"
+    },
+    {
+      "input": "javascript:alert(1)",
+      "normalized": null
+    },
+    {
+      "input": "data:text/html,x",
+      "normalized": null
+    },
+    {
+      "input": "",
+      "normalized": null
+    },
+    {
+      "input": "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example",
+      "normalized": null
+    },
+    {
+      "input": "https://xn--e1afmkfd.xn--p1ai",
+      "normalized": "https://xn--e1afmkfd.xn--p1ai"
+    },
+    {
+      "input": "https://good.example/%2e%2e/",
+      "normalized": "https://good.example"
+    },
+    {
+      "input": "https://good.example/a b",
+      "normalized": "https://good.example/a%20b"
+    },
+    {
+      "input": "https://good.example//",
+      "normalized": "https://good.example"
+    },
+    {
+      "input": "https://good.example/\\evil.example",
+      "normalized": "https://good.example//evil.example"
+    },
+    {
+      "input": "ftp://good.example",
+      "normalized": null
+    },
+    {
+      "input": "//good.example",
+      "normalized": null
+    },
+    {
+      "input": "good.example",
+      "normalized": null
+    }
+  ],
+  "notInstances": [
+    null,
+    5,
+    {},
+    [],
+    true
+  ]
+}
