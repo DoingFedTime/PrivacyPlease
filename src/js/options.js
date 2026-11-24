@@ -220,10 +220,21 @@ function siteCard(key, site) {
 function showUpdateNote(notice) {
   updateNote.hidden = !notice;
   if (!notice) return;
-  const list = notice.removed.join(', ');
-  let text = 'No longer redirected: ' + list + '. No working privacy front end could be found for ' + (notice.removed.length === 1 ? 'it' : 'them') + ', so links to ' + (notice.removed.length === 1 ? 'it open' : 'them open') + ' the normal site.';
-  if (notice.removed.includes('Facebook')) text += ' The old Facebook redirect only went to its mobile site, which is still Facebook.';
-  document.getElementById('update-note-text').textContent = text;
+  const lines = [];
+  const removed = notice.removed || [];
+  if (removed.length) {
+    let text = 'No longer redirected: ' + removed.join(', ') + '. No working privacy front end could be found for ' + (removed.length === 1 ? 'it' : 'them') + ', so links to ' + (removed.length === 1 ? 'it open' : 'them open') + ' the normal site.';
+    if (removed.includes('Facebook')) text += ' The old Facebook redirect only went to its mobile site, which is still Facebook.';
+    lines.push(text);
+  }
+  const replaced = notice.replaced || [];
+  if (replaced.length) {
+    lines.push('Instances that are no longer offered were replaced: ' + replaced.map((r) => r.label + ': ' + r.from.replace('https://', '') + ' is now ' + r.to.replace('https://', '')).join('; ') + '.');
+  }
+  if (notice.tracking) lines.push('Tracking parameters (utm_*, fbclid, gclid and similar) are now removed from links that are redirected. You can switch this off under Global Settings.');
+  const list = document.getElementById('update-note-list');
+  list.textContent = '';
+  for (const line of lines) list.appendChild(el('li', '', line));
 }
 
 function render() {

@@ -24,11 +24,18 @@ def run_upgraded(drv, tab, state, mock, ck):
     ck.ok(wait_for(popup, 'return !document.getElementById("notice").hidden'), 'the popup shows a short note')
     text = popup.eval('return document.getElementById("notice-text").textContent')
     ck.ok(all(label in text for label in want), 'the popup note names them: ' + text)
+    ck.ok('replaced' in text and 'Tracking cleanup is on' in text, 'and mentions replaced instances and tracking cleanup: ' + text)
     popup.close()
+    replaced = {r['label']: r for r in notice['replaced']}
+    ck.ok(all(label in replaced for label in state['expectReplaced']), 'the note records the instances that were replaced: ' + ', '.join(replaced))
+    ck.ok(all(r['to'].startswith('https://') and r['from'] != r['to'] for r in replaced.values()), 'each says from what to what')
+    ck.eq(notice['tracking'], True, 'the note says tracking cleanup is now on')
 
     ck.ok(wait_for(tab, 'return !document.getElementById("update-note").hidden'), 'Options shows the note')
-    full = tab.eval('return document.getElementById("update-note-text").textContent')
+    full = tab.eval('return document.getElementById("update-note-list").textContent')
     ck.ok(all(label in full for label in want), 'the Options note names them: ' + full)
+    ck.ok(all(label in full for label in state['expectReplaced']) and 'is now' in full, 'it says which instances were replaced and by what')
+    ck.ok('Tracking parameters' in full and 'switch this off' in full, 'it says tracking cleanup is now on and where to switch it off')
     ck.ok(('Facebook' in want) == ('mobile site' in full), 'the Facebook explanation appears exactly when Facebook was affected')
 
     before = drv.tab_count()

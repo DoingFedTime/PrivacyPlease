@@ -102,10 +102,18 @@ test('every legacy instance is a normalized https address', () => {
 
 test('update note: built from the migration, or from the previous version when nothing was saved', () => {
   const migrated = M.fromLegacy({ redirectSettings: live }, 'firefox');
-  assert.deepEqual(M.updateNotice(migrated, undefined, 'firefox'), { removed: ['TikTok', 'Facebook', 'IMDb', 'Quora'] });
-  assert.deepEqual(M.updateNotice({ found: false }, '1.0.0', 'firefox'), { removed: ['Instagram', 'TikTok', 'Facebook', 'IMDb', 'Quora'] });
-  assert.deepEqual(M.updateNotice(null, '1.0.4', 'chrome'), { removed: ['Instagram', 'TikTok', 'IMDb', 'Quora'] });
+  const note = M.updateNotice(migrated, undefined, 'firefox');
+  assert.deepEqual(note.removed, ['TikTok', 'Facebook', 'IMDb', 'Quora']);
+  assert.equal(note.tracking, true);
+  assert.ok(note.replaced.some((r) => r.label === 'Reddit' && r.from === 'https://teddit.net'));
+  assert.ok(note.replaced.every((r) => PP.SITES.find((s) => s.label === r.label).instances.includes(r.to)), 'each replacement is an instance that is offered now');
+  assert.deepEqual(M.updateNotice({ found: false }, '1.0.0', 'firefox'), { removed: ['Instagram', 'TikTok', 'Facebook', 'IMDb', 'Quora'], replaced: [], tracking: true });
+  assert.deepEqual(M.updateNotice(null, '1.0.4', 'chrome'), { removed: ['Instagram', 'TikTok', 'IMDb', 'Quora'], replaced: [], tracking: true });
   assert.equal(M.updateNotice(null, '1.1.0', 'chrome'), null, 'no note for an update from 1.1.x');
   assert.equal(M.updateNotice(null, undefined, 'firefox'), null);
-  assert.equal(M.updateNotice({ found: true, removed: [] }, '1.0.0', 'firefox'), null, 'nothing to say when nothing the user had on is gone');
+});
+
+test('update note: tracking cleanup is reported even when no service the user had on is gone', () => {
+  const note = M.updateNotice({ found: true, removed: [], replaced: [] }, undefined, 'firefox');
+  assert.deepEqual(note, { removed: [], replaced: [], tracking: true });
 });

@@ -87,6 +87,7 @@ def firefox_live(args, ck, mock, scratch):
     ck.eq(new.tab_count(), 1, 'the update opened no tab')
     tab, state = new_state(new)
     state['expectRemoved'] = ['TikTok', 'Facebook', 'IMDb', 'Quora']  # Instagram was switched off before the update
+    state['expectReplaced'] = ['Reddit', 'Twitter']  # teddit.net and nitter.fdn.fr are not offered any more
     sites = state['sites']
     ck.eq(sites['youtube.com']['enabled'], False, 'YouTube stays off')
     ck.eq(sites['reddit.com']['enabled'], True, 'Reddit stays on')
@@ -137,6 +138,7 @@ def chromium_104(args, ck, mock, scratch):
     ck.eq(new.tab_count(), 1, 'the update opened no tab')
     tab, state = new_state(new)
     state['expectRemoved'] = ['Instagram', 'TikTok', 'IMDb', 'Quora']  # Chrome 1.0.x never offered Facebook
+    state['expectReplaced'] = ['Twitter']  # nitter.poast.org is not offered any more
     sites = state['sites']
     ck.eq(sites['youtube.com']['enabled'], False, 'YouTube stays off')
     for site, url in chosen.items():

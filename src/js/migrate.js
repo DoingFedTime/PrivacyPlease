@@ -114,16 +114,18 @@
   }
 
   /**
-   * The note to show after an update from 1.0.x, or null. `migration` is the result of fromLegacy (or null);
+   * The note to show after an update from 1.0.x, or null: the services that are gone, the chosen instances that were replaced,
+   * and that tracking cleanup is now on (it did not exist before). `migration` is the result of fromLegacy (or null);
    * `previousVersion` comes from the install event and covers people who never saved a setting, so nothing was migrated.
    */
   function updateNotice(migration, previousVersion, platform) {
-    if (migration && migration.found) return migration.removed.length ? { removed: migration.removed } : null;
-    if (/^1\.0\./.test(previousVersion || '')) {
-      const removed = defaultRemoved(platform);
-      return removed.length ? { removed } : null;
-    }
-    return null;
+    const migrated = !!(migration && migration.found);
+    if (!migrated && !/^1\.0\./.test(previousVersion || '')) return null;
+    return {
+      removed: migrated ? migration.removed.slice() : defaultRemoved(platform),
+      replaced: migrated ? migration.replaced.map((r) => ({ label: r.label, from: r.from, to: r.to })) : [],
+      tracking: true
+    };
   }
 
   const PPMigrate = { LEGACY_INSTANCES, REMOVED, fromLegacy, defaultRemoved, updateNotice };

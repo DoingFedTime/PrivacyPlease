@@ -31,8 +31,12 @@ function showError(err, prefix) {
 function showNotice(notice) {
   noticeBox.hidden = !notice;
   if (!notice) return;
-  const n = notice.removed.length;
-  document.getElementById('notice-text').textContent = n + (n === 1 ? ' service is' : ' services are') + ' no longer redirected: ' + notice.removed.join(', ') + '.';
+  const parts = ['Privacy Please was updated.'];
+  const removed = notice.removed || [];
+  if (removed.length) parts.push(removed.length + (removed.length === 1 ? ' service is' : ' services are') + ' no longer redirected: ' + removed.join(', ') + '.');
+  if ((notice.replaced || []).length) parts.push(notice.replaced.length + (notice.replaced.length === 1 ? ' instance was' : ' instances were') + ' replaced.');
+  if (notice.tracking) parts.push('Tracking cleanup is on.');
+  document.getElementById('notice-text').textContent = parts.join(' ');
 }
 
 function render(state) {

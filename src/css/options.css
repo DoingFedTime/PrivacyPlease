@@ -358,9 +358,14 @@ input:checked + .slider:before {
   font-size: 16px;
 }
 
-.update-note p {
+.update-note ul {
   margin: 0 0 10px 0;
+  padding-left: 20px;
   font-size: 14px;
+}
+
+.update-note li {
+  margin: 0 0 4px 0;
 }
 
 .permission-row {
