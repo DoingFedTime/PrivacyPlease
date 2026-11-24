@@ -1,0 +1,388 @@
+/* Privacy Please core: the site table and every pure function that decides where a URL goes.
+ * One source of truth for both browsers:
+ *   Chrome  : buildDnrRules(settings) -> declarativeNetRequest dynamic rules (regexFilter + regexSubstitution, RE2 syntax)
+ *   Firefox : computeRedirect(url, settings) -> webRequest blocking handler
+ * tests/unit checks that the two agree for every rule.
+ * Classic script: sets globalThis.PP in the browser, module.exports under Node. */
+(function (root) {
+  'use strict';
+
+  const MAX_CUSTOM = 10;       // custom instances per site
+  const MAX_INSTANCE_LEN = 200;
+  // Query parameters that only exist to follow you around. Removed on redirect when "remove tracking" is on.
+  // Values that matter to the page (YouTube v= and t=, search q=) are never in this list.
+  const TRACKING_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id', 'utm_name', 'utm_brand',
+    'utm_social', 'fbclid', 'gclid', 'gclsrc', 'dclid', 'msclkid', 'yclid', 'igshid', 'igsh', 'mc_cid', 'mc_eid', '_ga', '_gl',
+    'ref_src', 'ref_url', 'wt_mc', 'ocid'];
+
+  /** Google Translate: sl, tl and text in any order, any may be missing (sl defaults to auto, tl to en). One rule per order. */
+  function translateRules() {
+    const rules = [];
+    const keys = ['sl', 'tl', 'text'];
+    const perms = (arr) => (arr.length <= 1 ? [arr] : arr.flatMap((k, i) => perms(arr.filter((_, j) => j !== i)).map((r) => [k].concat(r))));
+    const subsets = [keys, ['sl', 'tl'], ['sl', 'text'], ['tl', 'text'], ['text']];
+    for (const subset of subsets) {
+      for (const order of perms(subset)) {
+        let regex = '^https?://translate\\.google\\.com/?\\?';
+        order.forEach((k, i) => { regex += (i === 0 ? '(?:[^#]*&)?' : '(?:&[^#]*)?&') + k + '=([^&#]*)'; });
+        regex += '[^#]*';
+        const g = (k) => '\\' + (order.indexOf(k) + 1);
+        const to = '{I}/' + (order.includes('sl') ? g('sl') : 'auto') + '/' + (order.includes('tl') ? g('tl') : 'en') + (order.includes('text') ? '/' + g('text') : '');
+        rules.push({ regex, to });
+      }
+    }
+    rules.push({ regex: '^https?://translate\\.google\\.com(?:[/?#].*)?$', to: '{I}/' });
+    return rules;
+  }
+
+  const NITTER = ['https://nitter.tiekoetter.com', 'https://nitter.space', 'https://lightbrd.com'];
+
+  // Order matters: earlier rules win (the DNR priority is derived from the position).
+  // A rule is { allow: true, regex } (leave the URL alone) or { regex, to } where {I} is the chosen
+  // instance and \1 \2 are capture groups. Regexes must stay inside the RE2 subset (no lookahead).
+  // declarativeNetRequest only replaces the part of the URL the regex matched and keeps the rest, so every
+  // redirect regex must consume the whole URL (up to a #fragment); tests/unit enforces it.
+  const SITES = [
+    {
+      key: 'youtube.com', label: 'YouTube', frontend: 'Invidious',
+      hosts: ['youtube.com', 'www.youtube.com', 'm.youtube.com'],
+      track: '^https?://(?:www\\.|m\\.)?youtube\\.com/',
+      trackParams: ['si', 'feature', 'pp'],
+      instances: ['https://invidious.tiekoetter.com', 'https://yewtu.be', 'https://invidious.nerdvpn.de',
+        'https://invidious.f5.si', 'https://yt.chocolatemoo53.com'],
+      rules: [
+        // YouTube's own "you are leaving YouTube" link wrapper has no Invidious equivalent.
+        { allow: true, regex: '^https?://(?:www\\.|m\\.)?youtube\\.com/redirect(?:[/?#].*)?$' },
+        { regex: '^https?://(?:www\\.|m\\.)?youtube\\.com(/.*)$', to: '{I}\\1' }
+      ]
+    },
+    {
+      key: 'music.youtube.com', label: 'YouTube Music', frontend: 'Beatbump',
+      hosts: ['music.youtube.com'],
+      track: '^https?://music\\.youtube\\.com/',
+      trackParams: ['si', 'feature', 'pp'],
+      instances: ['https://beatbump.io'],
+      rules: [{ regex: '^https?://music\\.youtube\\.com(/.*)$', to: '{I}\\1' }]
+    },
+    {
+      key: 'twitter.com', label: 'Twitter', frontend: 'Nitter',
+      hosts: ['twitter.com', 'www.twitter.com', 'mobile.twitter.com'],
+      track: '^https?://(?:www\\.|mobile\\.)?twitter\\.com/',
+      trackParams: ['s', 't'],
+      instances: NITTER,
+      rules: [{ regex: '^https?://(?:www\\.|mobile\\.)?twitter\\.com(/.*)$', to: '{I}\\1' }]
+    },
+    {
+      key: 'x.com', label: 'X', frontend: 'Nitter',
+      hosts: ['x.com', 'www.x.com'],
+      track: '^https?://(?:www\\.)?x\\.com/',
+      trackParams: ['s', 't'],
+      instances: NITTER,
+      rules: [{ regex: '^https?://(?:www\\.)?x\\.com(/.*)$', to: '{I}\\1' }]
+    },
+    {
+      key: 'reddit.com', label: 'Reddit', frontend: 'Redlib',
+      hosts: ['reddit.com', 'www.reddit.com', 'old.reddit.com', 'new.reddit.com', 'np.reddit.com'],
+      track: '^https?://(?:www\\.|old\\.|new\\.|np\\.)?reddit\\.com/',
+      trackParams: ['share_id', 'ref', 'ref_source', 'rdt', 'correlation_id'],
+      instances: ['https://redlib.privacyredirect.com', 'https://redlib.catsarch.com', 'https://safereddit.com',
+        'https://red.artemislena.eu', 'https://redlib.privadency.com', 'https://redlib.r4fo.com'],
+      rules: [{ regex: '^https?://(?:www\\.|old\\.|new\\.|np\\.)?reddit\\.com(/.*)$', to: '{I}\\1' }]
+    },
+    {
+      key: 'translate.google.com', label: 'Google Translate', frontend: 'Lingva',
+      hosts: ['translate.google.com'],
+      instances: ['https://lingva.ml', 'https://lingva.lunar.icu'],
+      track: '^https?://translate\\.google\\.com',
+      trackParams: [],
+      rules: translateRules()
+    },
+    {
+      key: 'google.com', label: 'Google Search', frontend: 'SearXNG',
+      hosts: ['google.com', 'www.google.com'],
+      track: '^https?://(?:www\\.)?google\\.com/search',
+      trackTail: '\\?',
+      trackParams: [],
+      instances: ['https://search.disroot.org', 'https://searx.be', 'https://priv.au', 'https://search.rhscz.eu'],
+      // Searches only. Maps, Drive, Mail, the home page and everything else stay on Google.
+      rules: [{ regex: '^https?://(?:www\\.)?google\\.com/search\\?(?:[^#]*&)?q=([^&#]*)[^#]*', to: '{I}/search?q=\\1' }]
+    },
+    {
+      key: 'medium.com', label: 'Medium', frontend: 'Scribe',
+      hosts: ['medium.com', 'www.medium.com'],
+      track: '^https?://(?:www\\.)?medium\\.com/',
+      trackParams: ['source', 'sk'],
+      instances: ['https://scribe.nixnet.services', 'https://scribe.rawbit.ninja', 'https://scribe.privacyredirect.com'],
+      rules: [{ regex: '^https?://(?:www\\.)?medium\\.com(/.*)$', to: '{I}\\1' }]
+    },
+    {
+      key: 'imgur.com', label: 'Imgur', frontend: 'rimgo',
+      hosts: ['imgur.com', 'www.imgur.com'],
+      track: '^https?://(?:www\\.)?imgur\\.com/',
+      trackParams: [],
+      instances: ['https://imgur.artemislena.eu', 'https://rimgo.hostux.net', 'https://rimgo.ducks.party'],
+      rules: [{ regex: '^https?://(?:www\\.)?imgur\\.com(/.*)$', to: '{I}\\1' }]
+    },
+    {
+      key: 'quora.com', label: 'Quora', frontend: 'Quetre',
+      hosts: ['quora.com', 'www.quora.com'],
+      track: '^https?://(?:www\\.)?quora\\.com/',
+      trackParams: ['share', 'srid', 'ch'],
+      instances: ['https://quetre.blackdrgn.nl', 'https://quetre.lunar.icu'],
+      rules: [{ regex: '^https?://(?:www\\.)?quora\\.com(/.*)$', to: '{I}\\1' }]
+    },
+    {
+      key: 'stackoverflow.com', label: 'Stack Overflow', frontend: 'AnonymousOverflow',
+      hosts: ['stackoverflow.com', 'www.stackoverflow.com'],
+      track: '^https?://(?:www\\.)?stackoverflow\\.com/questions/[0-9]',
+      trackParams: [],
+      instances: ['https://overflow.hostux.net'],
+      // AnonymousOverflow only serves question pages.
+      rules: [{ regex: '^https?://(?:www\\.)?stackoverflow\\.com(/questions/[0-9].*)$', to: '{I}\\1' }]
+    },
+    {
+      key: 'wikipedia.org', label: 'Wikipedia', frontend: 'Wikiless',
+      hosts: ['*.wikipedia.org'],
+      track: '^https?://[a-z-]+\\.wikipedia\\.org/wiki/',
+      trackParams: [],
+      instances: ['https://wikiless.tiekoetter.com', 'https://wikiless.rawbit.ninja'],
+      // en.wikipedia.org/wiki/Foo -> instance/wiki/Foo?lang=en. Only article pages: Wikiless has no search or editor.
+      rules: [
+        { regex: '^https?://([a-z-]+)(?:\\.m)?\\.wikipedia\\.org(/wiki/[^?#]*)\\?([^#]*)', to: '{I}\\2?lang=\\1&\\3' },
+        { regex: '^https?://([a-z-]+)(?:\\.m)?\\.wikipedia\\.org(/wiki/[^?#]*)$', to: '{I}\\2?lang=\\1' }
+      ]
+    },
+    {
+      key: 'tumblr.com', label: 'Tumblr', frontend: 'Priviblur',
+      hosts: ['tumblr.com', '*.tumblr.com'],
+      track: '^https?://(?:(?:www\\.)?tumblr\\.com|[a-z0-9-]+\\.tumblr\\.com)/',
+      trackParams: [],
+      instances: ['https://pb.bloat.cat', 'https://priviblur.canine.tools', 'https://tumblr.nerdvpn.de'],
+      rules: [
+        { regex: '^https?://(?:www\\.)?tumblr\\.com(/.*)$', to: '{I}\\1' },
+        // blog.tumblr.com/post/1 -> instance/blog/post/1
+        { regex: '^https?://([a-z0-9-]+)\\.tumblr\\.com(/.*)$', to: '{I}/\\1\\2' }
+      ]
+    },
+    {
+      key: 'twitch.tv', label: 'Twitch', frontend: 'SafeTwitch',
+      hosts: ['twitch.tv', 'www.twitch.tv'],
+      track: '^https?://(?:www\\.)?twitch\\.tv/',
+      trackParams: [],
+      instances: ['https://safetwitch.darkness.services'],
+      rules: [{ regex: '^https?://(?:www\\.)?twitch\\.tv(/.*)$', to: '{I}\\1' }]
+    }
+  ];
+
+  const SITE_BY_KEY = Object.fromEntries(SITES.map((s) => [s.key, s]));
+
+  /** Every host match pattern the extension needs (manifest host_permissions and the Firefox filter). */
+  function matchPatterns() {
+    const out = [];
+    for (const s of SITES) for (const h of s.hosts) out.push('*://' + h + '/*');
+    return out;
+  }
+
+  /** Accepts an https URL and returns "https://host[:port][/path]" without trailing slash; null if unusable. */
+  function normalizeInstance(input) {
+    if (typeof input !== 'string') return null;
+    let u;
+    try { u = new URL(input.trim()); } catch (e) { return null; }
+    if (u.href.length > MAX_INSTANCE_LEN) return null;
+    if (u.protocol !== 'https:' || !u.hostname || u.username || u.password || u.search || u.hash) return null;
+    if (u.hostname.indexOf('.') < 0) return null;
+    return u.origin + u.pathname.replace(/\/+$/, '');
+  }
+
+  function matchRule(rule, url) {
+    // Tracking rules are case sensitive on purpose: removeParams only removes the exact key.
+    return new RegExp(rule.regex, rule.track ? '' : 'i').exec(url);
+  }
+
+  /** Replaces the matched part of `url` with the template, like declarativeNetRequest regexSubstitution does. */
+  function expand(template, instance, m, url) {
+    const target = template.replace(/\{I\}/g, instance).replace(/\\(\d)/g, (_, n) => (m[n] === undefined ? '' : m[n]));
+    return url.slice(0, m.index) + target + url.slice(m.index + m[0].length);
+  }
+
+  /** Removes the named query parameters (exact, case-sensitive keys) and keeps everything else byte for byte. */
+  function stripParams(url, names) {
+    const hash = url.indexOf('#');
+    const base = hash < 0 ? url : url.slice(0, hash);
+    const frag = hash < 0 ? '' : url.slice(hash);
+    const q = base.indexOf('?');
+    if (q < 0) return url;
+    const kept = base.slice(q + 1).split('&').filter((pair) => !names.includes(pair.split('=')[0]));
+    return base.slice(0, q) + (kept.length ? '?' + kept.join('&') : '') + frag;
+  }
+
+  // Chrome refuses a regexFilter that compiles to more than 2KB, which about 8 alternatives of this shape already do
+  // (checked with declarativeNetRequest.isRegexSupported). So the trigger is split into several rules, each of which removes the full list.
+  const TRACK_CHUNK = 5;
+
+  /** The tracking rules for a site: match only a URL of the kind the site redirects that really carries one of the parameters. */
+  function trackingRules(site) {
+    const names = TRACKING_PARAMS.concat(site.trackParams || []);
+    const tail = site.trackTail || '[^#?]*\\?';
+    const rules = [];
+    for (let i = 0; i < names.length; i += TRACK_CHUNK) {
+      rules.push({ track: true, params: names, regex: site.track + tail + '(?:[^#]*&)?(?:' + names.slice(i, i + TRACK_CHUNK).join('|') + ')=' });
+    }
+    return rules;
+  }
+
+  /** Every active rule in priority order (first wins): per site allow rules, then the tracking rule, then the redirects. */
+  function activeRules(settings) {
+    if (!settings.extensionEnabled) return [];
+    const out = [];
+    for (const site of SITES) {
+      const cfg = settings.siteSettings[site.key];
+      if (!cfg || !cfg.enabled) continue;
+      const allows = site.rules.filter((r) => r.allow);
+      const redirects = site.rules.filter((r) => !r.allow);
+      for (const r of allows) out.push({ site, rule: r });
+      if (settings.stripTracking) for (const r of trackingRules(site)) out.push({ site, rule: r });
+      for (const r of redirects) out.push({ site, rule: r });
+    }
+    return out;
+  }
+
+  /** What the site's own redirect rules do with `url` (ignoring settings and tracking): the target for `instance`, or null. */
+  function redirectForSite(site, url, instance) {
+    for (const rule of site.rules) {
+      const m = matchRule(rule, url);
+      if (!m) continue;
+      return rule.allow ? null : expand(rule.to, instance, m, url);
+    }
+    return null;
+  }
+
+  /** A custom instance that the same site's rules would send somewhere else would bounce forever. */
+  function wouldLoop(site, instance) {
+    return redirectForSite(site, instance + '/', 'https://loop.invalid') !== null;
+  }
+
+  function defaultSettings() {
+    const siteSettings = {};
+    for (const s of SITES) siteSettings[s.key] = { enabled: true, preferredInstance: s.instances[0], customInstances: [] };
+    return { extensionEnabled: true, stripTracking: true, siteSettings };
+  }
+
+  /** Merges whatever is in storage (any version) onto the defaults. Unknown sites and unusable values are dropped. */
+  function normalize(stored) {
+    const out = defaultSettings();
+    if (!stored || typeof stored !== 'object') return out;
+    if (typeof stored.extensionEnabled === 'boolean') out.extensionEnabled = stored.extensionEnabled;
+    if (typeof stored.stripTracking === 'boolean') out.stripTracking = stored.stripTracking;
+    const saved = stored.siteSettings && typeof stored.siteSettings === 'object' ? stored.siteSettings : {};
+    for (const s of SITES) {
+      const prev = saved[s.key];
+      if (!prev || typeof prev !== 'object') continue;
+      const cur = out.siteSettings[s.key];
+      if (typeof prev.enabled === 'boolean') cur.enabled = prev.enabled;
+      const custom = [];
+      for (const c of Array.isArray(prev.customInstances) ? prev.customInstances : []) {
+        const n = normalizeInstance(c);
+        if (n && !wouldLoop(s, n) && s.instances.indexOf(n) < 0 && custom.indexOf(n) < 0 && custom.length < MAX_CUSTOM) custom.push(n);
+      }
+      cur.customInstances = custom;
+      // An old default that is no longer offered falls back to the new default instead of a dead host.
+      if (typeof prev.preferredInstance === 'string' && s.instances.concat(custom).indexOf(prev.preferredInstance) >= 0) {
+        cur.preferredInstance = prev.preferredInstance;
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Where `url` should go, or null to leave it alone. Follows the same chain declarativeNetRequest does: a tracking rule
+   * rewrites the URL and the result is matched again, so the redirect rule then sees the cleaned URL.
+   */
+  function computeRedirect(url, settings) {
+    const rules = activeRules(settings);
+    let cur = url;
+    for (let hop = 0; hop < 10; hop++) {
+      const hit = rules.find((r) => matchRule(r.rule, cur));
+      if (!hit || hit.rule.allow) break;
+      if (hit.rule.track) {
+        const next = stripParams(cur, hit.rule.params);
+        if (next === cur) break;
+        cur = next;
+        continue;
+      }
+      return expand(hit.rule.to, settings.siteSettings[hit.site.key].preferredInstance, matchRule(hit.rule, cur), cur);
+    }
+    return cur === url ? null : cur;
+  }
+
+  /** declarativeNetRequest rules for the current settings. Position in the list becomes priority. */
+  function buildDnrRules(settings) {
+    const flat = activeRules(settings);
+    return flat.map(({ site, rule }, i) => {
+      const priority = flat.length - i;
+      const condition = { regexFilter: rule.regex, resourceTypes: ['main_frame'] };
+      if (rule.allow) return { id: i + 1, priority, action: { type: 'allow' }, condition };
+      if (rule.track) {
+        condition.isUrlFilterCaseSensitive = true;
+        return { id: i + 1, priority, action: { type: 'redirect', redirect: { transform: { queryTransform: { removeParams: rule.params } } } }, condition };
+      }
+      const target = rule.to.replace(/\{I\}/g, settings.siteSettings[site.key].preferredInstance);
+      return { id: i + 1, priority, action: { type: 'redirect', redirect: { regexSubstitution: target } }, condition };
+    });
+  }
+
+  /** The shape the popup and options page render. */
+  function describe(settings) {
+    const sites = {};
+    for (const s of SITES) {
+      const cur = settings.siteSettings[s.key];
+      sites[s.key] = {
+        label: s.label, frontend: s.frontend, instances: s.instances.slice(),
+        enabled: cur.enabled, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice()
+      };
+    }
+    return { extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, sites };
+  }
+
+  /** Applies a UI change (the options page "Save", a popup toggle) to `settings`, validating everything. */
+  function applyChange(settings, change) {
+    const next = normalize(settings);
+    if (change && typeof change.extensionEnabled === 'boolean') next.extensionEnabled = change.extensionEnabled;
+    if (change && typeof change.stripTracking === 'boolean') next.stripTracking = change.stripTracking;
+    const sites = change && change.sites && typeof change.sites === 'object' ? change.sites : {};
+    for (const key of Object.keys(sites)) {
+      const site = SITE_BY_KEY[key];
+      if (!site) throw new Error('Unknown site: ' + key);
+      const want = sites[key] || {};
+      const cur = next.siteSettings[key];
+      if (typeof want.enabled === 'boolean') cur.enabled = want.enabled;
+      if (Array.isArray(want.customInstances)) {
+        const custom = [];
+        for (const c of want.customInstances) {
+          const n = normalizeInstance(c);
+          if (!n) throw new Error('Not a usable HTTPS address: ' + c);
+          if (wouldLoop(site, n)) throw new Error(n + ' is a ' + site.label + ' address and would redirect to itself');
+          if (site.instances.indexOf(n) < 0 && custom.indexOf(n) < 0) custom.push(n);
+        }
+        if (custom.length > MAX_CUSTOM) throw new Error('At most ' + MAX_CUSTOM + ' custom instances per site');
+        cur.customInstances = custom;
+      }
+      if (typeof want.preferredInstance === 'string') {
+        if (site.instances.concat(cur.customInstances).indexOf(want.preferredInstance) < 0) {
+          throw new Error('Unknown instance for ' + site.label + ': ' + want.preferredInstance);
+        }
+        cur.preferredInstance = want.preferredInstance;
+      } else if (site.instances.concat(cur.customInstances).indexOf(cur.preferredInstance) < 0) {
+        cur.preferredInstance = site.instances[0];
+      }
+    }
+    return next;
+  }
+
+  const PP = {
+    SITES, MAX_CUSTOM, TRACKING_PARAMS, TRACK_CHUNK, matchPatterns, normalizeInstance, wouldLoop, defaultSettings, normalize, computeRedirect,
+    redirectForSite, buildDnrRules, activeRules, stripParams, describe, applyChange
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = PP;
+  else root.PP = PP;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

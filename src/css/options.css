@@ -33,7 +33,7 @@ h2 {
 }
 
 header p {
-  color: #7f8c8d;
+  color: #596668;
   margin: 0;
 }
 
@@ -133,7 +133,7 @@ header p {
 footer {
   text-align: center;
   margin-top: 30px;
-  color: #7f8c8d;
+  color: #596668;
   font-size: 12px;
 }
 
@@ -269,7 +269,7 @@ input:checked + .slider:before {
 }
 
 .custom-cancel-btn:hover {
-  background-color: #7f8c8d;
+  background-color: #596668;
 }
 
 .custom-instances-list {
@@ -317,4 +317,84 @@ input:checked + .slider:before {
 .custom-option {
   font-style: italic;
   background-color: #f8f9fa;
+}
+
+.site-frontend {
+  font-weight: normal;
+  font-size: 13px;
+  color: #596668;
+}
+
+.message {
+  min-height: 1.4em;
+  margin: -6px 0 14px 0;
+  text-align: center;
+  font-size: 14px;
+}
+
+.message.ok {
+  color: #1e8449;
+}
+
+.message.error {
+  color: #b03a2e;
+}
+
+.health-row {
+  margin-top: 6px;
+  padding: 0 10px 10px;
+}
+
+.health-row .hint {
+  margin: 8px 0 0 0;
+  font-size: 12px;
+  color: #596668;
+}
+
+.health-badge {
+  margin-left: 10px;
+  font-size: 12px;
+}
+
+.health-badge.up {
+  color: #1e8449;
+}
+
+.health-badge.down {
+  color: #b03a2e;
+  font-weight: bold;
+}
+
+.use-working-btn {
+  margin-left: 10px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 4px;
+  background-color: #3498db;
+  color: white;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.use-working-btn:hover {
+  background-color: #2980b9;
+}
+
+.health-row button {
+  margin: 0 8px 0 0;
+  background-color: #3498db;
+  color: white;
+}
+
+.health-row button:hover:not(:disabled) {
+  background-color: #2980b9;
+}
+
+.health-row button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.health-row button[hidden] {
+  display: none;
 }

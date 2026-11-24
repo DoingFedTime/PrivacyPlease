@@ -1,0 +1,71 @@
+/* Privacy Please background script. Same file for both browsers.
+ *   Chrome : service worker; keeps the declarativeNetRequest dynamic rules in step with the settings.
+ *   Firefox: event page; answers webRequest blocking redirects from the same settings.
+ * All redirect decisions live in core.js. */
+'use strict';
+if (typeof importScripts === 'function' && typeof PP === 'undefined') importScripts('core.js');
+
+const api = globalThis.browser || globalThis.chrome;
+const HAS_DNR = !!(api.declarativeNetRequest && api.declarativeNetRequest.updateDynamicRules);
+
+const KEYS = ['extensionEnabled', 'stripTracking', 'siteSettings'];
+let settings = PP.defaultSettings();
+
+async function persist(next) {
+  await api.storage.local.set({ extensionEnabled: next.extensionEnabled, stripTracking: next.stripTracking, siteSettings: next.siteSettings });
+}
+
+/** Makes the browser's redirect rules match `settings`. No-op on Firefox, which asks us per request. */
+async function applyRules() {
+  if (!HAS_DNR) return;
+  const wanted = PP.buildDnrRules(settings);
+  const current = await api.declarativeNetRequest.getDynamicRules();
+  if (JSON.stringify(current) === JSON.stringify(wanted)) return;
+  await api.declarativeNetRequest.updateDynamicRules({ removeRuleIds: current.map((r) => r.id), addRules: wanted });
+}
+
+const ready = (async () => {
+  let stored = await api.storage.local.get(KEYS);
+  if (!stored.siteSettings && stored.extensionEnabled === undefined) {
+    // Versions before 1.1 kept their settings in storage.sync. Take them over once; settings now stay on this device.
+    try { stored = await api.storage.sync.get(KEYS); } catch (e) { stored = {}; }
+    settings = PP.normalize(stored);
+    await persist(settings);
+  } else {
+    settings = PP.normalize(stored);
+  }
+  await applyRules();
+})().catch((e) => console.error('Privacy Please: startup failed', e));
+
+if (!HAS_DNR) {
+  api.webRequest.onBeforeRequest.addListener(
+    async (details) => {
+      await ready;
+      const to = PP.computeRedirect(details.url, settings);
+      return to ? { redirectUrl: to } : {};
+    },
+    { urls: PP.matchPatterns(), types: ['main_frame'] },
+    ['blocking']
+  );
+}
+
+api.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== api.runtime.id || !message) return false;
+  (async () => {
+    await ready;
+    if (message.action === 'getSettings') return PP.describe(settings);
+    let next;
+    if (message.action === 'saveSettings') next = PP.applyChange(settings, message.data);
+    else if (message.action === 'reset') next = PP.defaultSettings();
+    else throw new Error('Unknown action: ' + message.action);
+    // Store first: if that fails (disk full) neither the rules nor what the UI shows change.
+    await persist(next);
+    settings = next;
+    await applyRules();
+    return PP.describe(settings);
+  })().then(
+    (result) => sendResponse({ ok: true, result }),
+    (err) => sendResponse({ ok: false, error: String(err && err.message ? err.message : err) })
+  );
+  return true;
+});

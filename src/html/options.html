@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Privacy Please Options</title>
+  <link rel="stylesheet" href="../css/options.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Privacy Please Options</h1>
+      <p>Choose which sites are redirected and which privacy-friendly front end they go to</p>
+    </header>
+
+    <main>
+      <div class="actions-top">
+        <button id="save-btn" class="primary-btn">Save Settings</button>
+        <button id="reset-btn" class="secondary-btn">Reset to Defaults</button>
+      </div>
+      <p id="message" class="message" role="status" aria-live="polite"></p>
+
+      <div class="global-settings">
+        <h2>Global Settings</h2>
+        <div class="toggle-container">
+          <label class="switch">
+            <input type="checkbox" id="master-toggle" checked aria-label="Enable all redirects">
+            <span class="slider round"></span>
+          </label>
+          <span>Enable all redirects</span>
+        </div>
+        <div class="toggle-container">
+          <label class="switch">
+            <input type="checkbox" id="strip-toggle" checked aria-label="Remove tracking parameters">
+            <span class="slider round"></span>
+          </label>
+          <span>Remove tracking parameters (utm_*, fbclid, gclid, si and similar) from redirected links</span>
+        </div>
+        <div class="health-row">
+          <button id="check-btn" class="secondary-btn" type="button">Check instances</button>
+          <button id="fix-btn" class="secondary-btn" type="button" hidden>Switch unreachable ones to the first working instance</button>
+          <p class="hint">Opening this page checks that the instance you selected for each site answers. The button checks every instance in the lists. A check is a plain request for the instance's home page, with no cookies and no information about what you browse. It cannot see HTTP errors or bot-check pages, only whether the server answers at all.</p>
+        </div>
+      </div>
+
+      <div class="site-settings">
+        <h2>Site-Specific Settings</h2>
+        <div id="sites-container"></div>
+      </div>
+    </main>
+
+    <footer>
+      <p>Privacy Please <span id="version"></span>. Free software under the GNU GPL v3.</p>
+    </footer>
+  </div>
+
+  <script src="../js/core.js"></script>
+  <script src="../js/options.js"></script>
+</body>
+</html>

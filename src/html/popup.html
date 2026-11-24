@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <title>Privacy Please</title>
@@ -12,30 +12,35 @@
       <div class="status-indicator"></div>
       <span id="status-text">Enabled</span>
     </div>
-    
+
     <div class="toggle-container">
       <label class="switch">
-        <input type="checkbox" id="master-toggle" checked>
+        <input type="checkbox" id="master-toggle" checked aria-label="Enable all redirects">
         <span class="slider round"></span>
       </label>
       <span>Enable all redirects</span>
     </div>
-    
-    <div class="sites-container">
-      <h2>Quick Settings</h2>
-      <ul id="sites-list">
-        <!-- Sites will be populated by JavaScript -->
-      </ul>
+
+    <div class="toggle-container">
+      <label class="switch">
+        <input type="checkbox" id="strip-toggle" checked aria-label="Remove tracking parameters">
+        <span class="slider round"></span>
+      </label>
+      <span>Remove tracking parameters</span>
     </div>
-    
+
+    <div class="sites-container">
+      <h2>Sites</h2>
+      <ul id="sites-list"></ul>
+    </div>
+
+    <p id="error" class="error" role="alert" hidden></p>
+
     <div class="footer">
       <button id="options-btn">Options</button>
-      <div class="github-link">
-        <a href="https://github.com/DoingFedTime/PrivacyPlease" target="_blank" rel="noopener noreferrer">🔗 GitHub</a>
-      </div>
     </div>
   </div>
-  
+
   <script src="../js/popup.js"></script>
 </body>
 </html>

@@ -1,0 +1,244 @@
+/* Options page. Edits stay in `state` until Save; Save sends everything in one validated message. */
+'use strict';
+const api = globalThis.browser || globalThis.chrome;
+
+async function send(action, data) {
+  const res = await api.runtime.sendMessage({ action, data });
+  if (!res || !res.ok) throw new Error(res && res.error ? res.error : 'No answer from the extension');
+  return res.result;
+}
+
+const masterToggle = document.getElementById('master-toggle');
+const stripToggle = document.getElementById('strip-toggle');
+const checkBtn = document.getElementById('check-btn');
+const fixBtn = document.getElementById('fix-btn');
+const sitesContainer = document.getElementById('sites-container');
+const messageBox = document.getElementById('message');
+let state = { extensionEnabled: true, stripTracking: true, sites: {} };
+const health = {}; // instance URL -> { up, ms } once checked
+const CHECK_TIMEOUT_MS = 8000;
+const CHECK_PARALLEL = 6;
+let messageTimer = null;
+
+function say(text, isError, sticky) {
+  messageBox.textContent = text;
+  messageBox.className = 'message ' + (isError ? 'error' : 'ok');
+  clearTimeout(messageTimer);
+  if (!isError && !sticky) messageTimer = setTimeout(() => { messageBox.textContent = ''; messageBox.className = 'message'; }, 3000);
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/** Does the server answer at all? A no-cors fetch needs no host permission; the response is opaque, so only network errors count as down. */
+async function ping(base) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), CHECK_TIMEOUT_MS);
+  const started = Date.now();
+  try {
+    await fetch(base + '/', { mode: 'no-cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal });
+    return { up: true, ms: Date.now() - started };
+  } catch (e) {
+    return { up: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Redraw, unless the user is typing a custom instance (a redraw would wipe it). */
+function renderUnlessTyping() {
+  if (!document.querySelector('.custom-input-container[style*="block"]')) render();
+}
+
+async function checkAll(urls) {
+  const queue = Array.from(new Set(urls));
+  checkBtn.disabled = true;
+  const workers = Array.from({ length: CHECK_PARALLEL }, async () => {
+    while (queue.length) {
+      const url = queue.shift();
+      health[url] = await ping(url);
+      renderUnlessTyping();
+    }
+  });
+  await Promise.all(workers);
+  checkBtn.disabled = false;
+  renderUnlessTyping();
+}
+
+function firstWorking(site) {
+  return site.instances.concat(site.customInstances).find((u) => health[u] && health[u].up);
+}
+
+function instanceLabel(url) {
+  const h = health[url];
+  if (!h) return url;
+  return url + (h.up ? ' (answers, ' + h.ms + ' ms)' : ' (not answering)');
+}
+
+function siteCard(key, site) {
+  const card = el('div', 'site-card');
+  card.dataset.site = key;
+
+  const header = el('div', 'site-header');
+  const title = el('div', 'site-title', site.label);
+  title.appendChild(el('span', 'site-frontend', ' via ' + site.frontend));
+  const toggle = el('div', 'toggle-container');
+  const switchLabel = el('label', 'switch');
+  const input = el('input', 'site-toggle');
+  input.type = 'checkbox';
+  input.checked = site.enabled;
+  input.setAttribute('aria-label', 'Redirect ' + site.label);
+  input.addEventListener('change', () => { site.enabled = input.checked; });
+  switchLabel.append(input, el('span', 'slider round'));
+  toggle.appendChild(switchLabel);
+  header.append(title, toggle);
+
+  const body = el('div', 'site-body');
+  const selector = el('div', 'instance-selector');
+  const label = el('label', '', 'Preferred Instance:');
+  const select = el('select', 'instance-select');
+  select.id = 'instance-' + key;
+  label.htmlFor = select.id;
+  for (const url of site.instances) select.appendChild(new Option(instanceLabel(url), url, false, url === site.preferredInstance));
+  if (site.customInstances.length) {
+    const group = document.createElement('optgroup');
+    group.label = 'Custom';
+    for (const url of site.customInstances) group.appendChild(new Option(instanceLabel(url), url, false, url === site.preferredInstance));
+    select.appendChild(group);
+  }
+  select.value = site.preferredInstance;
+  select.addEventListener('change', () => { site.preferredInstance = select.value; });
+  const badge = el('span', 'health-badge');
+  const mine = health[site.preferredInstance];
+  if (mine) {
+    badge.textContent = mine.up ? 'answers' : 'not answering';
+    badge.classList.add(mine.up ? 'up' : 'down');
+  }
+  selector.append(label, select, badge);
+  if (mine && !mine.up) {
+    const better = firstWorking(site);
+    if (better) {
+      const use = el('button', 'use-working-btn', 'Use ' + better.replace('https://', ''));
+      use.type = 'button';
+      use.addEventListener('click', () => { site.preferredInstance = better; render(); say('Switched ' + site.label + ' to ' + better + '. Press Save Settings to keep it.'); });
+      selector.appendChild(use);
+    }
+  }
+  body.appendChild(selector);
+
+  const section = el('div', 'custom-instance-section');
+  const addCustom = el('button', 'add-custom-btn', '+ Add Custom Instance');
+  addCustom.type = 'button';
+  const row = el('div', 'custom-input-container');
+  row.style.display = 'none';
+  const urlInput = el('input', 'custom-instance-input');
+  urlInput.type = 'url';
+  urlInput.placeholder = 'https://your-instance.example';
+  urlInput.setAttribute('aria-label', 'Custom instance address for ' + site.label);
+  const add = el('button', 'custom-add-btn', 'Add');
+  add.type = 'button';
+  const cancel = el('button', 'custom-cancel-btn', 'Cancel');
+  cancel.type = 'button';
+  row.append(urlInput, add, cancel);
+  section.append(addCustom, row);
+  body.appendChild(section);
+
+  const closeRow = () => { row.style.display = 'none'; addCustom.style.display = 'block'; urlInput.value = ''; };
+  addCustom.addEventListener('click', () => { row.style.display = 'block'; addCustom.style.display = 'none'; urlInput.focus(); });
+  cancel.addEventListener('click', closeRow);
+  urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add.click(); } });
+  add.addEventListener('click', () => {
+    const url = PP.normalizeInstance(urlInput.value);
+    const def = PP.SITES.find((s) => s.key === key);
+    if (!url) return say('Enter a full HTTPS address, for example https://your-instance.example', true);
+    if (PP.wouldLoop(def, url)) return say(url + ' is a ' + site.label + ' address and would redirect to itself', true);
+    if (site.instances.includes(url) || site.customInstances.includes(url)) return say('That instance is already in the list', true);
+    site.customInstances.push(url);
+    site.preferredInstance = url;
+    render();
+    say('Added ' + url + '. Press Save Settings to use it.');
+  });
+
+  if (site.customInstances.length) {
+    const list = el('div', 'custom-instances-list');
+    list.appendChild(el('div', 'custom-instances-title', 'Custom Instances:'));
+    for (const url of site.customInstances) {
+      const item = el('div', 'custom-instance-item');
+      item.appendChild(el('span', '', url));
+      const remove = el('button', 'remove-custom-btn', '×');
+      remove.type = 'button';
+      remove.title = 'Remove custom instance';
+      remove.setAttribute('aria-label', 'Remove ' + url);
+      remove.addEventListener('click', () => {
+        site.customInstances = site.customInstances.filter((u) => u !== url);
+        if (site.preferredInstance === url) site.preferredInstance = site.instances[0];
+        render();
+      });
+      item.appendChild(remove);
+      list.appendChild(item);
+    }
+    body.appendChild(list);
+  }
+
+  card.append(header, body);
+  return card;
+}
+
+function render() {
+  masterToggle.checked = state.extensionEnabled;
+  stripToggle.checked = state.stripTracking;
+  fixBtn.hidden = !Object.values(state.sites).some((s) => health[s.preferredInstance] && !health[s.preferredInstance].up && firstWorking(s));
+  sitesContainer.textContent = '';
+  for (const [key, site] of Object.entries(state.sites)) sitesContainer.appendChild(siteCard(key, site));
+}
+
+async function load() {
+  try { state = await send('getSettings'); render(); } catch (err) { say('Could not load settings: ' + err.message, true); return; }
+  // passive check: only the instance each enabled site is currently using
+  checkAll(Object.values(state.sites).filter((s) => s.enabled).map((s) => s.preferredInstance));
+}
+
+async function save() {
+  const sites = {};
+  for (const [key, s] of Object.entries(state.sites)) {
+    sites[key] = { enabled: s.enabled, preferredInstance: s.preferredInstance, customInstances: s.customInstances };
+  }
+  try {
+    state = await send('saveSettings', { extensionEnabled: masterToggle.checked, stripTracking: stripToggle.checked, sites });
+    render();
+    say('Settings saved');
+  } catch (err) { say('Could not save: ' + err.message, true); }
+}
+
+async function reset() {
+  if (!confirm('Reset every site and instance to the defaults?')) return;
+  try { state = await send('reset'); render(); say('Defaults restored'); } catch (err) { say('Could not reset: ' + err.message, true); }
+}
+
+masterToggle.addEventListener('change', () => { state.extensionEnabled = masterToggle.checked; });
+stripToggle.addEventListener('change', () => { state.stripTracking = stripToggle.checked; });
+checkBtn.addEventListener('click', () => {
+  say('Checking every instance...');
+  checkAll(Object.values(state.sites).flatMap((s) => s.instances.concat(s.customInstances))).then(() => {
+    const up = Object.keys(health).filter((u) => health[u].up).length;
+    say(up + ' of ' + Object.keys(health).length + ' instances answered', false, true);
+  });
+});
+fixBtn.addEventListener('click', () => {
+  let n = 0;
+  for (const s of Object.values(state.sites)) {
+    const h = health[s.preferredInstance];
+    const better = h && !h.up ? firstWorking(s) : null;
+    if (better) { s.preferredInstance = better; n++; }
+  }
+  render();
+  say('Switched ' + n + ' site' + (n === 1 ? '' : 's') + '. Press Save Settings to keep the change.');
+});
+document.getElementById('save-btn').addEventListener('click', save);
+document.getElementById('reset-btn').addEventListener('click', reset);
+document.getElementById('version').textContent = 'v' + api.runtime.getManifest().version;
+load();
