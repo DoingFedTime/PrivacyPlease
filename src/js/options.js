@@ -197,9 +197,8 @@ function render() {
 }
 
 async function load() {
-  try { state = await send('getSettings'); render(); } catch (err) { say('Could not load settings: ' + err.message, true); return; }
-  // passive check: only the instance each enabled site is currently using
-  checkAll(Object.values(state.sites).filter((s) => s.enabled).map((s) => s.preferredInstance));
+  // Opening this page contacts nobody. Instances are only asked when the user presses "Check instances".
+  try { state = await send('getSettings'); render(); } catch (err) { say('Could not load settings: ' + err.message, true); }
 }
 
 async function save() {
