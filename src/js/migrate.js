@@ -50,7 +50,8 @@
     { key: 'instagram.com', label: 'Instagram', chrome: true },
     { key: 'tiktok.com', label: 'TikTok', chrome: true },
     { key: 'facebook.com', label: 'Facebook', chrome: false },
-    { key: 'imdb.com', label: 'IMDb', chrome: true }
+    { key: 'imdb.com', label: 'IMDb', chrome: true },
+    { key: 'quora.com', label: 'Quora', chrome: true }
   ];
 
   const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);

@@ -49,7 +49,7 @@ def options_urls(tab, site):
 
 def new_state(drv):
     tab = drv.ext_tab('html/options.html')
-    wait_for(tab, 'return document.querySelectorAll(".site-card").length >= 14')
+    wait_for(tab, 'return document.querySelectorAll(".site-card").length >= 13')
     state = tab.eval('''const r = await (globalThis.browser || chrome).runtime.sendMessage({ action: "getSettings" }); return r.ok ? r.result : r''')
     if 'sites' not in state:
         raise RuntimeError('the new build did not answer getSettings: ' + json.dumps(state)[:300])
@@ -62,7 +62,7 @@ def firefox_live(args, ck, mock, scratch):
     old = make_driver('firefox', args.old, mock, scratch, profile)
     old.start()
     tab = old.ext_tab('html/options.html')
-    ck.ok(wait_for(tab, 'return document.querySelectorAll(".site-card").length >= 14'), 'old Options lists its sites')
+    ck.ok(wait_for(tab, 'return document.querySelectorAll(".site-card").length >= 13'), 'old Options lists its sites')
     set_toggle(tab, 'youtube.com', False)
     set_toggle(tab, 'instagram.com', False)
     chosen = {}
@@ -86,7 +86,7 @@ def firefox_live(args, ck, mock, scratch):
     time.sleep(2)
     ck.eq(new.tab_count(), 1, 'the update opened no tab')
     tab, state = new_state(new)
-    state['expectRemoved'] = ['TikTok', 'Facebook', 'IMDb']  # Instagram was switched off before the update
+    state['expectRemoved'] = ['TikTok', 'Facebook', 'IMDb', 'Quora']  # Instagram was switched off before the update
     sites = state['sites']
     ck.eq(sites['youtube.com']['enabled'], False, 'YouTube stays off')
     ck.eq(sites['reddit.com']['enabled'], True, 'Reddit stays on')
@@ -136,7 +136,7 @@ def chromium_104(args, ck, mock, scratch):
     time.sleep(2)
     ck.eq(new.tab_count(), 1, 'the update opened no tab')
     tab, state = new_state(new)
-    state['expectRemoved'] = ['Instagram', 'TikTok', 'IMDb']  # Chrome 1.0.x never offered Facebook
+    state['expectRemoved'] = ['Instagram', 'TikTok', 'IMDb', 'Quora']  # Chrome 1.0.x never offered Facebook
     sites = state['sites']
     ck.eq(sites['youtube.com']['enabled'], False, 'YouTube stays off')
     for site, url in chosen.items():

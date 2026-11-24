@@ -127,11 +127,6 @@
       "to": "{I}/a/xyz"
     },
     {
-      "site": "quora.com",
-      "from": "https://www.quora.com/What-is-privacy?share=1",
-      "to": "{I}/What-is-privacy"
-    },
-    {
       "site": "stackoverflow.com",
       "from": "https://stackoverflow.com/questions/12345/how-to",
       "to": "{I}/questions/12345/how-to"

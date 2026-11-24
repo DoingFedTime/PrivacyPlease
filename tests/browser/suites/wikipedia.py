@@ -20,7 +20,8 @@ def run(drv, mock, ck):
     if wiki['needsPermission']:
         ck.section('Before the user allows it')
         ck.eq(c.visit(drv, ARTICLE), ARTICLE, 'a Wikipedia article opens on Wikipedia')
-        ck.ok(c.visit(drv, 'https://www.youtube.com/watch?v=abc123').startswith('https://invidious.'), 'the other sites still redirect')
+        first = opts.eval('return PP.SITES.find((s) => s.key === "youtube.com").instances[0]')
+        ck.ok(c.visit(drv, 'https://www.youtube.com/watch?v=abc123').startswith(first), 'the other sites still redirect')
         ck.eq(opts.count('.site-card[data-site="wikipedia.org"] .allow-btn'), 1, 'Options offers an "Allow access" button on the Wikipedia card')
         ck.eq(opts.count('.allow-btn'), 1, 'and on no other card')
         text = opts.eval('return document.querySelector(\'.site-card[data-site="wikipedia.org"] .permission-text\').textContent')

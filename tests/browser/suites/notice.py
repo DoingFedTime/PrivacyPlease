@@ -37,7 +37,7 @@ def run_upgraded(drv, tab, state, mock, ck):
     after = tab.eval('return (await (globalThis.browser || chrome).runtime.sendMessage({ action: "getSettings" })).result.notice')
     ck.eq(after, None, 'the note is gone from the background, so it stays gone')
     popup = drv.ext_tab('html/popup.html')
-    wait_for(popup, 'return document.querySelectorAll("#sites-list li").length >= 14')
+    wait_for(popup, 'return document.querySelectorAll("#sites-list li").length >= 13')
     ck.ok(popup.eval('return document.getElementById("notice").hidden'), 'the popup note is gone too')
     popup.close()
     ck.eq(drv.tab_count(), before, 'dismissing opened no tab')

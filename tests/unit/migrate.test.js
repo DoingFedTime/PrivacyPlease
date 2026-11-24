@@ -38,8 +38,8 @@ test('Firefox 1.0.0: an instance that is no longer offered falls back to the new
 
 test('Firefox 1.0.0: removed services are listed only when the user had them on', () => {
   const r = M.fromLegacy({ redirectSettings: live }, 'firefox');
-  // instagram.com was switched off in the fixture; the other three were on
-  assert.deepEqual(r.removed, ['TikTok', 'Facebook', 'IMDb']);
+  // instagram.com was switched off in the fixture; the others were on
+  assert.deepEqual(r.removed, ['TikTok', 'Facebook', 'IMDb', 'Quora']);
 });
 
 test('Firefox 1.0.4: a chosen address that 1.0.x never offered is kept as a custom instance', () => {
@@ -102,9 +102,9 @@ test('every legacy instance is a normalized https address', () => {
 
 test('update note: built from the migration, or from the previous version when nothing was saved', () => {
   const migrated = M.fromLegacy({ redirectSettings: live }, 'firefox');
-  assert.deepEqual(M.updateNotice(migrated, undefined, 'firefox'), { removed: ['TikTok', 'Facebook', 'IMDb'] });
-  assert.deepEqual(M.updateNotice({ found: false }, '1.0.0', 'firefox'), { removed: ['Instagram', 'TikTok', 'Facebook', 'IMDb'] });
-  assert.deepEqual(M.updateNotice(null, '1.0.4', 'chrome'), { removed: ['Instagram', 'TikTok', 'IMDb'] });
+  assert.deepEqual(M.updateNotice(migrated, undefined, 'firefox'), { removed: ['TikTok', 'Facebook', 'IMDb', 'Quora'] });
+  assert.deepEqual(M.updateNotice({ found: false }, '1.0.0', 'firefox'), { removed: ['Instagram', 'TikTok', 'Facebook', 'IMDb', 'Quora'] });
+  assert.deepEqual(M.updateNotice(null, '1.0.4', 'chrome'), { removed: ['Instagram', 'TikTok', 'IMDb', 'Quora'] });
   assert.equal(M.updateNotice(null, '1.1.0', 'chrome'), null, 'no note for an update from 1.1.x');
   assert.equal(M.updateNotice(null, undefined, 'firefox'), null);
   assert.equal(M.updateNotice({ found: true, removed: [] }, '1.0.0', 'firefox'), null, 'nothing to say when nothing the user had on is gone');

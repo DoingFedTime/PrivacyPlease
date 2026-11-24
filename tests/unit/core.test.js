@@ -47,7 +47,7 @@ test('a custom instance that another site redirects is refused', () => {
   refused('twitter.com', 'https://www.x.com');
   refused('youtube.com', 'https://music.youtube.com');
   refused('reddit.com', 'https://old.reddit.com');
-  refused('quora.com', 'https://www.quora.com');
+  refused('imgur.com', 'https://www.imgur.com');
 });
 
 test('the same addresses are dropped when they arrive from storage', () => {

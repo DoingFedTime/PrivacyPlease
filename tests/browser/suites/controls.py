@@ -8,7 +8,6 @@ import time
 from . import common as c
 
 YT = 'https://www.youtube.com/watch?v=abc123'
-DEFAULT = 'https://invidious.tiekoetter.com'
 
 
 def settle(tab, site, enabled, instance=None, master=None):
@@ -24,6 +23,8 @@ def settle(tab, site, enabled, instance=None, master=None):
 def run(drv, mock, ck):
     ck.section('Defaults: a YouTube link goes to the default instance, an unrelated one is left alone')
     opts = c.options(drv)
+    names = opts.eval('return [...document.getElementById("instance-youtube.com").options].map((o) => o.value)')
+    DEFAULT, other = names[0], names[1]
     settle(opts, 'youtube.com', True, DEFAULT)  # the first start has to finish writing its rules before a link is opened
     mock.clear()
     ck.ok(c.visit(drv, YT).startswith(DEFAULT + '/watch?v=abc123'), 'YouTube is redirected to the default instance')
@@ -45,7 +46,6 @@ def run(drv, mock, ck):
     ck.ok(c.visit(drv, YT).startswith(DEFAULT), 'YouTube switched back on: redirected again')
 
     ck.section('Instance choice')
-    other = 'https://yewtu.be'
     ck.ok(c.choose(opts, 'youtube.com', other), 'the instance list offers ' + other)
     c.save(opts)
     settle(opts, 'youtube.com', True, other)

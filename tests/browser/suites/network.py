@@ -14,13 +14,13 @@ def run(drv, mock, ck):
 
     mock.clear()
     options = drv.ext_tab('html/options.html')
-    ck.ok(wait_for(options, 'return document.querySelectorAll(".site-card").length >= 14'), 'Options lists every site')
+    ck.ok(wait_for(options, 'return document.querySelectorAll(".site-card").length >= 13'), 'Options lists every site')
     time.sleep(QUIET_S)
     ck.eq(mock.hosts(drv.vendor_domains), [], 'Options open: no host contacted')
 
     mock.clear()
     popup = drv.ext_tab('html/popup.html')
-    ck.ok(wait_for(popup, 'return document.querySelectorAll("#sites-list li").length >= 14'), 'popup lists every site')
+    ck.ok(wait_for(popup, 'return document.querySelectorAll("#sites-list li").length >= 13'), 'popup lists every site')
     time.sleep(QUIET_S)
     ck.eq(mock.hosts(drv.vendor_domains), [], 'popup open: no host contacted')
     popup.close()

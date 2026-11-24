@@ -35,7 +35,7 @@
     return rules;
   }
 
-  const NITTER = ['https://nitter.tiekoetter.com', 'https://nitter.space', 'https://lightbrd.com'];
+  const NITTER = ['https://nitter.tiekoetter.is', 'https://nitter.space', 'https://lightbrd.com'];
 
   // Order matters: earlier rules win (the DNR priority is derived from the position).
   // A rule is { allow: true, regex } (leave the URL alone) or { regex, to } where {I} is the chosen
@@ -48,8 +48,7 @@
       hosts: ['youtube.com', 'www.youtube.com', 'm.youtube.com'],
       track: '^https?://(?:www\\.|m\\.)?youtube\\.com/',
       trackParams: ['si', 'feature', 'pp'],
-      instances: ['https://invidious.tiekoetter.com', 'https://yewtu.be', 'https://invidious.nerdvpn.de',
-        'https://invidious.f5.si', 'https://yt.chocolatemoo53.com'],
+      instances: ['https://yewtu.be', 'https://yt.chocolatemoo53.com', 'https://invidious.tiekoetter.com', 'https://invidious.nerdvpn.de'],
       rules: [
         // YouTube's own "you are leaving YouTube" link wrapper has no Invidious equivalent.
         { allow: true, regex: '^https?://(?:www\\.|m\\.)?youtube\\.com/redirect(?:[/?#].*)?$' },
@@ -85,14 +84,14 @@
       hosts: ['reddit.com', 'www.reddit.com', 'old.reddit.com', 'new.reddit.com', 'np.reddit.com'],
       track: '^https?://(?:www\\.|old\\.|new\\.|np\\.)?reddit\\.com/',
       trackParams: ['share_id', 'ref', 'ref_source', 'rdt', 'correlation_id'],
-      instances: ['https://redlib.privacyredirect.com', 'https://redlib.catsarch.com', 'https://safereddit.com',
-        'https://red.artemislena.eu', 'https://redlib.privadency.com', 'https://redlib.r4fo.com'],
+      instances: ['https://redlib.thepixora.com', 'https://redlib.zanity.net', 'https://safereddit.com', 'https://red.artemislena.eu',
+        'https://redlib.privadency.com', 'https://redlib.catsarch.com'],
       rules: [{ regex: '^https?://(?:www\\.|old\\.|new\\.|np\\.)?reddit\\.com(/.*)$', to: '{I}\\1' }]
     },
     {
       key: 'translate.google.com', label: 'Google Translate', frontend: 'Lingva',
       hosts: ['translate.google.com'],
-      instances: ['https://lingva.ml', 'https://lingva.lunar.icu'],
+      instances: ['https://lingva.ml', 'https://lingva.garudalinux.org'],
       track: '^https?://translate\\.google\\.com/',
       trackParams: [],
       rules: translateRules()
@@ -103,7 +102,8 @@
       track: '^https?://(?:www\\.)?google\\.com/search',
       trackTail: '\\?',
       trackParams: [],
-      instances: ['https://search.disroot.org', 'https://searx.be', 'https://priv.au', 'https://search.rhscz.eu'],
+      instances: ['https://searx.be', 'https://paulgo.io', 'https://sear.lurx.net', 'https://anonsearch.win', 'https://search.rhscz.eu',
+        'https://search.disroot.org'],
       // Searches only. Maps, Drive, Mail, the home page and everything else stay on Google.
       rules: [{ regex: '^https?://(?:www\\.)?google\\.com/search\\?(?:[^#]*&)?q=([^&#]*)[^#]*', to: '{I}/search?q=\\1' }]
     },
@@ -112,7 +112,7 @@
       hosts: ['medium.com', 'www.medium.com'],
       track: '^https?://(?:www\\.)?medium\\.com/',
       trackParams: ['source', 'sk'],
-      instances: ['https://scribe.nixnet.services', 'https://scribe.rawbit.ninja', 'https://scribe.privacyredirect.com'],
+      instances: ['https://scribe.nixnet.services', 'https://scribe.rawbit.ninja'],
       rules: [{ regex: '^https?://(?:www\\.)?medium\\.com(/.*)$', to: '{I}\\1' }]
     },
     {
@@ -120,16 +120,8 @@
       hosts: ['imgur.com', 'www.imgur.com'],
       track: '^https?://(?:www\\.)?imgur\\.com/',
       trackParams: [],
-      instances: ['https://imgur.artemislena.eu', 'https://rimgo.hostux.net', 'https://rimgo.ducks.party'],
+      instances: ['https://rimgo.reallyaweso.me', 'https://rimgo.hostux.net', 'https://rimgo.ducks.party', 'https://imgur.artemislena.eu'],
       rules: [{ regex: '^https?://(?:www\\.)?imgur\\.com(/.*)$', to: '{I}\\1' }]
-    },
-    {
-      key: 'quora.com', label: 'Quora', frontend: 'Quetre',
-      hosts: ['quora.com', 'www.quora.com'],
-      track: '^https?://(?:www\\.)?quora\\.com/',
-      trackParams: ['share', 'srid', 'ch'],
-      instances: ['https://quetre.blackdrgn.nl', 'https://quetre.lunar.icu'],
-      rules: [{ regex: '^https?://(?:www\\.)?quora\\.com(/.*)$', to: '{I}\\1' }]
     },
     {
       key: 'stackoverflow.com', label: 'Stack Overflow', frontend: 'AnonymousOverflow',
@@ -160,7 +152,7 @@
       hosts: ['tumblr.com', '*.tumblr.com'],
       track: '^https?://(?:(?:www\\.)?tumblr\\.com|[a-z0-9-]+\\.tumblr\\.com)/',
       trackParams: [],
-      instances: ['https://pb.bloat.cat', 'https://priviblur.canine.tools', 'https://tumblr.nerdvpn.de'],
+      instances: ['https://priviblur.canine.tools', 'https://tumblr.nerdvpn.de', 'https://priviblur.privadency.com'],
       rules: [
         { regex: '^https?://(?:www\\.)?tumblr\\.com(/.*)$', to: '{I}\\1' },
         // blog.tumblr.com/post/1 -> instance/blog/post/1
@@ -172,7 +164,7 @@
       hosts: ['twitch.tv', 'www.twitch.tv'],
       track: '^https?://(?:www\\.)?twitch\\.tv/',
       trackParams: [],
-      instances: ['https://safetwitch.darkness.services'],
+      instances: ['https://safetwitch.darkness.services', 'https://safetwitch.ducks.party', 'https://twitch.sudovanilla.org'],
       rules: [{ regex: '^https?://(?:www\\.)?twitch\\.tv(/.*)$', to: '{I}\\1' }]
     }
   ];
