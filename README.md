@@ -1,108 +1,85 @@
-**Privacy Please** is a browser extension that automatically redirects users from major websites to privacy-respecting frontend alternatives. Instead of feeding surveillance capitalism, you get clean access to content without tracking, ads, or engagement profiling.
+# Privacy Please
 
-## Enabling/disabling specific sites and changing instances (Youtube video👇🏻)
-
-[![Watch How to Enable/Disable Sites](https://img.youtube.com/vi/fk00ZuawomI/hqdefault.jpg)](https://youtu.be/fk00ZuawomI)
-
----
-## Comparison Before and After
+A browser extension for Firefox and Chrome that sends links to YouTube, Twitter and X, Reddit, Google Search and a few other sites to open-source front ends instead of the original sites. It makes no requests of its own while you browse, has no telemetry and fetches no remote lists.
 
 ![Before and after using Privacy Please](docs/demo.gif)
 
-## 🔒 What It Does
+## What it redirects
 
-When you navigate to sites like YouTube, Reddit, Twitter/X, or Google, the extension intercepts the request and redirects you to an open-source frontend. Same content, zero tracking.
+The table is the extension's own site list. Only the page you navigate to is redirected. Embedded players, images and other resources on a page are left alone.
 
-Examples:
-- YouTube → Invidious
-- Twitter/X → Nitter
-- Reddit → RedLib
-- Google Search → SearXNG
-- TikTok → ProxiTok
+<!-- sites:start -->
+| Original site | Front end | What is redirected |
+|---|---|---|
+| YouTube | Invidious | Videos, shorts and channels on youtube.com, www and m. YouTube's own `/redirect` link wrapper is left alone. |
+| YouTube Music | Beatbump | music.youtube.com |
+| Twitter | Nitter | twitter.com, www and mobile |
+| X | Nitter | x.com and www.x.com |
+| Reddit | Redlib | reddit.com, www, old, new and np |
+| Google Translate | Lingva | translate.google.com |
+| Google Search | SearXNG | Searches only (`/search?q=`). Maps, Drive, Mail and the rest of Google stay on Google. |
+| Medium | Scribe | medium.com and www |
+| Imgur | rimgo | imgur.com and www |
+| Stack Overflow | AnonymousOverflow | Question pages only |
+| Wikipedia | Wikiless | Articles in every language, including the mobile site. Needs a permission you grant from a button in Options. |
+| Tumblr | Priviblur | tumblr.com and blog addresses such as `name.tumblr.com` |
+| Twitch | SafeTwitch | twitch.tv and www |
+<!-- sites:end -->
 
-The extension supports multiple frontends for each service. You can pick your preferred instance or disable redirection for specific platforms entirely.
+Each front end has a built-in list of public instances. Pick another one per site in Options, or add your own (HTTPS address, no password, up to ten per site). The lists were chosen with `tools/check-instances.js`, which asks each instance for its home page and one sample page and reads what comes back; the latest result is in `tools/results/`. Public instances come and go, so one may stop working between releases. Some instances put a bot check in front of their pages, which a person can usually pass.
 
----
+## What it does
 
-## ✅ Features
+- Master switch and a switch per site, in the popup and in Options.
+- Removes tracking parameters (`utm_*`, `fbclid`, `gclid`, `msclkid` and similar) from the links it redirects. This can be switched off.
+- Leaves the rest of a site alone: Google Maps, Drive and Mail stay on Google, YouTube's own `/redirect` link wrapper is not touched, Stack Overflow is redirected for question pages only.
+- "Open the original" in the popup sends a redirected tab back to the original address and leaves that tab alone until you close it.
+- Export and import settings as a file, and import the instance lists from a LibRedirect settings file.
+- Wikipedia needs one extra browser permission, which you grant from a button in Options. Until then Wikipedia links open normally.
 
-- Seamless redirection from centralized platforms to FOSS frontends
-- User-configurable instance selection per service
-- Enable/disable individual redirect rules from the UI
-- Lightweight and fast — no telemetry, no bloat
-- Open-source under GPL-3.0
+Earlier versions also redirected Instagram, TikTok, Facebook, IMDb and Quora. They were removed because no working front end could be found for them.
 
----
+## What it asks for and what it contacts
 
-## 🔧 Supported Frontends
+| Browser | Permissions |
+|---|---|
+| Firefox | `storage`, `webRequest`, `webRequestBlocking`, and the hosts of the sites in the table |
+| Chrome | `storage`, `declarativeNetRequestWithHostAccess`, `activeTab`, and the hosts of the sites in the table |
 
-| Original Site  | Privacy Frontend | Example Instance |
-|----------------|------------------|------------------|
-| YouTube        | Invidious        | `https://yewtu.be` |
-| Twitter/X      | Nitter           | `https://nitter.net` |
-| Reddit         | RedLib           | `https://safereddit.com` |
-| TikTok         | ProxiTok         | `https://tok.artemislena.eu` |
-| Instagram      | Proxigram        | `https://proxigram.lunar.icu` |
-| Google Search  | SearXNG          | `https://search.disroot.org` |
-| Medium         | Scribe           | `https://scribe.rip` |
-| Facebook (Firefox only) | Mobile site, still Facebook | `https://m.facebook.com` |
-| StackOverflow  | AnonymousOverflow| `https://code.whatever.social` |
-| Tumblr         | Priviblur        | `https://pb.bloat.cat` |
-| Twitch         | SafeTwitch       | `https://safetwitch.drgns.space` |
-| IMDb           | LibreMDB         | `https://libremdb.iket.me` |
-| Quora          | Quetre           | `https://quetre.iket.me` |
-| Google Translate| Lingva Translate| `https://lingva.ml` |
-| YouTube Music  | Beatbump         | `https://beatbump.io` |
-| Imgur          | Rimgo            | `https://rimgo.bus-hit.me` |
+Opening the popup or Options contacts nobody. The only requests the extension makes are the ones you start with the "Check instances" button in Options, which asks each listed instance for its home page. Nothing is sent anywhere else.
 
----
+## Install
 
-## 🚀 Installation
+- Firefox: [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/privacy-please/). Needs Firefox 140 or newer.
+- Chrome: [Chrome Web Store](https://chromewebstore.google.com/detail/privacy-please/pelceacokglomngpmedefbnlmmmpnlea). Needs Chrome 110 or newer.
 
-### 🦊 Firefox
+From source (needs `node`, `zip` and `rsync`):
 
-Install it from [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/privacy-please/).
+```
+git clone https://github.com/DoingFedTime/PrivacyPlease
+cd PrivacyPlease
+./build.sh
+```
 
-To run it from source, clone this repository, run `./build.sh`, open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on…" and select `build/firefox/manifest.json`.
+This writes the two unpacked extensions to `build/chrome` and `build/firefox` and installable zips to `dist/`. In Chrome open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and select `build/chrome`. In Firefox open `about:debugging#/runtime/this-firefox`, choose "Load Temporary Add-on" and select `build/firefox/manifest.json`. The zips in `dist/` are the files for the stores; Chrome installs a zip only after it is unpacked.
 
----
+## Questions
 
-### 🧩 Chrome / Chromium
+**SponsorBlock or Return YouTube Dislike stopped working.** They work on YouTube. While a link is being sent to a front end you are no longer on YouTube, and browsers run those extensions only on YouTube pages, so they cannot run on Invidious or any other front end. Switch YouTube off in the popup if you need them; the extension then leaves YouTube pages alone.
 
-Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/privacy-please/pelceacokglomngpmedefbnlmmmpnlea).
+**A redirect lands on a page that asks me to prove I am human.** That instance has a bot check. Choose another instance for that site in Options, or add your own.
 
-To run it from source, clone this repository, run `./build.sh`, open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and select the `build/chrome` folder.
+**Does it leave bookmarks and typed addresses alone?** No. Every address you open in a tab on a listed site is redirected, however you got there.
 
----
+## Development
 
-## 🛡️ Why This Matters
+The code for both browsers is in `src/`; only the manifests differ and they are in `manifests/`. `core.js` holds the site table and every redirect decision. Chrome turns it into declarativeNetRequest rules, Firefox answers each request from it.
 
-Most modern websites aren't just content platforms — they’re surveillance machines. Even without logging in, you’re being profiled. This extension bypasses the platform’s frontend entirely, reducing your exposure to:
-
-- Tracking cookies
-- Behavioral analytics
-- Fingerprinting
-- Ad targeting
-- UI dark patterns
-
-Instead of patching the surveillance model, this extension replaces it at the source.
-
----
-
-## 🔊 Announcement Video
-
-[![Watch the Announcement Video](https://img.youtube.com/vi/V5ad6y5sixU/hqdefault.jpg)](https://youtu.be/V5ad6y5sixU)
-
-
-
----
-
-## 🧪 Development
-
-The code for both browsers is in `src/`. Only the manifests differ, and they are in `manifests/`. `core.js` holds the site table and every redirect decision; Chrome turns it into declarativeNetRequest rules, Firefox answers each request from it. `./build.sh` writes the two unpacked extensions to `build/` and reproducible zips to `dist/`.
-
----
+- `./build.sh` builds both extensions and reproducible zips.
+- `node --test "tests/unit/*.test.js"` runs the unit tests.
+- `tests/browser/run.py` runs the browser suites in headless Chromium or Firefox (see the top of that file for the requirements).
+- `node tools/check-instances.js` probes the instance lists. Results are kept in `tools/results/`.
 
 ## Licence
 
-Privacy Please is released under the GNU General Public License v3.0. See [LICENSE](LICENSE). The instance lists draw on the [LibRedirect](https://github.com/libredirect/instances) project's lists. Thanks to 924312 for contributions.
+Privacy Please is released under the GNU General Public License v3.0, see [LICENSE](LICENSE). It builds on the ideas and instance lists of [LibRedirect](https://github.com/libredirect/libredirect) and Privacy Redirect, both GPL-3.0. Thanks to 924312 for contributions.
