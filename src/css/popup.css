@@ -116,6 +116,38 @@ h2 {
   display: none;
 }
 
+.notice {
+  margin: 0 0 15px 0;
+  padding: 10px;
+  border-radius: 5px;
+  background-color: #eaf2fb;
+  color: #1b4f72;
+  font-size: 12px;
+}
+
+.notice[hidden] {
+  display: none;
+}
+
+.notice p {
+  margin: 0 0 8px 0;
+}
+
+.notice-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.notice-actions button {
+  background-color: #fff;
+  color: #1b4f72;
+  border: 1px solid #1b4f72;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
 .footer {
   display: flex;
   flex-direction: column;

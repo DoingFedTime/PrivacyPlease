@@ -83,7 +83,10 @@ def firefox_live(args, ck, mock, scratch):
     ck.section('New build, same profile')
     new = make_driver('firefox', args.new, mock, scratch, profile)
     new.start()
+    time.sleep(2)
+    ck.eq(new.tab_count(), 1, 'the update opened no tab')
     tab, state = new_state(new)
+    state['expectRemoved'] = ['TikTok', 'Facebook', 'IMDb']  # Instagram was switched off before the update
     sites = state['sites']
     ck.eq(sites['youtube.com']['enabled'], False, 'YouTube stays off')
     ck.eq(sites['reddit.com']['enabled'], True, 'Reddit stays on')
@@ -130,7 +133,10 @@ def chromium_104(args, ck, mock, scratch):
     ck.section('New build at the same path, same profile')
     new = make_driver('chromium', ext, mock, scratch, str(profile))
     new.start()
+    time.sleep(2)
+    ck.eq(new.tab_count(), 1, 'the update opened no tab')
     tab, state = new_state(new)
+    state['expectRemoved'] = ['Instagram', 'TikTok', 'IMDb']  # Chrome 1.0.x never offered Facebook
     sites = state['sites']
     ck.eq(sites['youtube.com']['enabled'], False, 'YouTube stays off')
     for site, url in chosen.items():
@@ -148,7 +154,7 @@ def main():
     ap.add_argument('--from', dest='old', required=True)
     ap.add_argument('--to', dest='new', required=True)
     ap.add_argument('--save-fixture')
-    ap.add_argument('--extra', nargs='*', default=[], help='extra checks to run on the upgraded profile (module names in suites/)')
+    ap.add_argument('--extra', nargs='*', default=['notice'], help='extra checks to run on the upgraded profile (module names in suites/)')
     args = ap.parse_args()
     scratch = os.environ.get('TMPDIR') or tempfile.gettempdir()
     mock = MockWeb()

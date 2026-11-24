@@ -9,8 +9,12 @@ const api = globalThis.browser || globalThis.chrome;
 const HAS_DNR = !!(api.declarativeNetRequest && api.declarativeNetRequest.updateDynamicRules);
 
 const KEYS = ['extensionEnabled', 'stripTracking', 'siteSettings'];
+const NOTICE_KEY = 'updateNotice';
 const LEGACY_KEYS = ['redirectSettings', 'extensionEnabled', 'siteSettings'];
 let settings = PP.defaultSettings();
+let notice = null;          // "what changed" note for people who updated from 1.0.x; null once dismissed
+let migrated = null;        // result of the one-time migration on this start, if it ran
+const PLATFORM = HAS_DNR ? 'chrome' : 'firefox';
 
 async function persist(next) {
   await api.storage.local.set({ extensionEnabled: next.extensionEnabled, stripTracking: next.stripTracking, siteSettings: next.siteSettings });
@@ -26,20 +30,42 @@ async function applyRules() {
 }
 
 const ready = (async () => {
-  const stored = await api.storage.local.get(KEYS);
+  const stored = await api.storage.local.get(KEYS.concat(NOTICE_KEY));
+  notice = stored[NOTICE_KEY] || null;
   if (!stored.siteSettings && stored.extensionEnabled === undefined) {
     // First start of this version. Versions before 1.1 kept their settings in storage.sync (Chrome: extensionEnabled and
     // siteSettings, Firefox: redirectSettings). Take them over once; settings now stay on this device.
     let legacy = {};
     try { legacy = await api.storage.sync.get(LEGACY_KEYS); } catch (e) { legacy = {}; }
-    const migrated = PPMigrate.fromLegacy(legacy, HAS_DNR ? 'chrome' : 'firefox');
+    migrated = PPMigrate.fromLegacy(legacy, PLATFORM);
     settings = migrated.found ? migrated.settings : PP.defaultSettings();
     await persist(settings);
+    if (migrated.found) await setNotice(PPMigrate.updateNotice(migrated, undefined, PLATFORM));
   } else {
     settings = PP.normalize(stored);
   }
   await applyRules();
 })().catch((e) => console.error('Privacy Please: startup failed', e));
+
+async function setNotice(next) {
+  notice = next;
+  if (next) await api.storage.local.set({ [NOTICE_KEY]: next });
+  else await api.storage.local.remove(NOTICE_KEY);
+}
+
+// People who updated from 1.0.x without ever saving a setting have nothing to migrate; the install event still tells us.
+api.runtime.onInstalled.addListener(async (details) => {
+  if (details.reason !== 'update') return;
+  await ready;
+  if (migrated && migrated.found) return;
+  const next = PPMigrate.updateNotice(null, details.previousVersion, PLATFORM);
+  if (next && !notice) await setNotice(next);
+});
+
+/** What the popup and options page render: the settings plus the note, if there is one. */
+function view() {
+  return Object.assign(PP.describe(settings), { notice });
+}
 
 if (!HAS_DNR) {
   api.webRequest.onBeforeRequest.addListener(
@@ -57,7 +83,8 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== api.runtime.id || !message) return false;
   (async () => {
     await ready;
-    if (message.action === 'getSettings') return PP.describe(settings);
+    if (message.action === 'getSettings') return view();
+    if (message.action === 'dismissNotice') { await setNotice(null); return view(); }
     let next;
     if (message.action === 'saveSettings') next = PP.applyChange(settings, message.data);
     else if (message.action === 'reset') next = PP.defaultSettings();
@@ -66,7 +93,7 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     await persist(next);
     settings = next;
     await applyRules();
-    return PP.describe(settings);
+    return view();
   })().then(
     (result) => sendResponse({ ok: true, result }),
     (err) => sendResponse({ ok: false, error: String(err && err.message ? err.message : err) })

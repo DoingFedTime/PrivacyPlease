@@ -107,7 +107,25 @@
     return { found: true, settings, removed, replaced };
   }
 
-  const PPMigrate = { LEGACY_INSTANCES, REMOVED, fromLegacy };
+  /** The services an untouched 1.0.x install was redirecting that are gone now. */
+  function defaultRemoved(platform) {
+    return REMOVED.filter((r) => platform !== 'chrome' || r.chrome).map((r) => r.label);
+  }
+
+  /**
+   * The note to show after an update from 1.0.x, or null. `migration` is the result of fromLegacy (or null);
+   * `previousVersion` comes from the install event and covers people who never saved a setting, so nothing was migrated.
+   */
+  function updateNotice(migration, previousVersion, platform) {
+    if (migration && migration.found) return migration.removed.length ? { removed: migration.removed } : null;
+    if (/^1\.0\./.test(previousVersion || '')) {
+      const removed = defaultRemoved(platform);
+      return removed.length ? { removed } : null;
+    }
+    return null;
+  }
+
+  const PPMigrate = { LEGACY_INSTANCES, REMOVED, fromLegacy, defaultRemoved, updateNotice };
   if (typeof module !== 'undefined' && module.exports) module.exports = PPMigrate;
   else root.PPMigrate = PPMigrate;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -14,6 +14,7 @@ const statusText = document.getElementById('status-text');
 const stripToggle = document.getElementById('strip-toggle');
 const sitesList = document.getElementById('sites-list');
 const errorBox = document.getElementById('error');
+const noticeBox = document.getElementById('notice');
 
 function showStatus(enabled) {
   statusIndicator.classList.toggle('disabled', !enabled);
@@ -26,7 +27,16 @@ function showError(err) {
   errorBox.hidden = !err;
 }
 
+/** The note about an update from 1.0.x: short here, the full text is in Options. */
+function showNotice(notice) {
+  noticeBox.hidden = !notice;
+  if (!notice) return;
+  const n = notice.removed.length;
+  document.getElementById('notice-text').textContent = n + (n === 1 ? ' service is' : ' services are') + ' no longer redirected: ' + notice.removed.join(', ') + '.';
+}
+
 function render(state) {
+  showNotice(state.notice);
   masterToggle.checked = state.extensionEnabled;
   stripToggle.checked = state.stripTracking;
   showStatus(state.extensionEnabled);
@@ -68,4 +78,8 @@ sitesList.addEventListener('change', (e) => {
   if (e.target.matches('input[type="checkbox"]')) change({ sites: { [e.target.dataset.site]: { enabled: e.target.checked } } });
 });
 document.getElementById('options-btn').addEventListener('click', () => api.runtime.openOptionsPage());
+document.getElementById('notice-details').addEventListener('click', () => api.runtime.openOptionsPage());
+document.getElementById('notice-dismiss').addEventListener('click', async () => {
+  try { render(await send('dismissNotice')); } catch (err) { showError(err); }
+});
 load();

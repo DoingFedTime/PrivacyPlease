@@ -340,6 +340,29 @@ input:checked + .slider:before {
   color: #b03a2e;
 }
 
+.update-note {
+  margin: 0 0 20px 0;
+  padding: 12px 16px;
+  border-left: 4px solid #2874a6;
+  border-radius: 4px;
+  background-color: #eaf2fb;
+  color: #1b2631;
+}
+
+.update-note[hidden] {
+  display: none;
+}
+
+.update-note h2 {
+  margin: 0 0 6px 0;
+  font-size: 16px;
+}
+
+.update-note p {
+  margin: 0 0 10px 0;
+  font-size: 14px;
+}
+
 .health-row {
   margin-top: 6px;
   padding: 0 10px 10px;

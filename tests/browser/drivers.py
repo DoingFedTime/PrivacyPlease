@@ -106,6 +106,9 @@ class ChromiumDriver:
     def ext_tab(self, path):
         return self.tab(f'{self.origin}/{path}')
 
+    def tab_count(self):
+        return len(self.ctx.pages)
+
     def stop(self):
         try:
             self.ctx.close()
@@ -250,6 +253,9 @@ class FirefoxDriver:
         while time.time() < deadline and not d.current_url.startswith('moz-extension://'):
             time.sleep(0.1)
         return tab
+
+    def tab_count(self):
+        return len(self.d.window_handles)
 
     def stop(self):
         self.d.quit()

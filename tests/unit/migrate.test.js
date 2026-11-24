@@ -99,3 +99,13 @@ test('with the master switch off nothing was redirecting, so nothing is reported
 test('every legacy instance is a normalized https address', () => {
   for (const u of M.LEGACY_INSTANCES) assert.equal(PP.normalizeInstance(u), u, u);
 });
+
+test('update note: built from the migration, or from the previous version when nothing was saved', () => {
+  const migrated = M.fromLegacy({ redirectSettings: live }, 'firefox');
+  assert.deepEqual(M.updateNotice(migrated, undefined, 'firefox'), { removed: ['TikTok', 'Facebook', 'IMDb'] });
+  assert.deepEqual(M.updateNotice({ found: false }, '1.0.0', 'firefox'), { removed: ['Instagram', 'TikTok', 'Facebook', 'IMDb'] });
+  assert.deepEqual(M.updateNotice(null, '1.0.4', 'chrome'), { removed: ['Instagram', 'TikTok', 'IMDb'] });
+  assert.equal(M.updateNotice(null, '1.1.0', 'chrome'), null, 'no note for an update from 1.1.x');
+  assert.equal(M.updateNotice(null, undefined, 'firefox'), null);
+  assert.equal(M.updateNotice({ found: true, removed: [] }, '1.0.0', 'firefox'), null, 'nothing to say when nothing the user had on is gone');
+});

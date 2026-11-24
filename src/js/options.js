@@ -14,6 +14,7 @@ const checkBtn = document.getElementById('check-btn');
 const fixBtn = document.getElementById('fix-btn');
 const sitesContainer = document.getElementById('sites-container');
 const messageBox = document.getElementById('message');
+const updateNote = document.getElementById('update-note');
 let state = { extensionEnabled: true, stripTracking: true, sites: {} };
 const health = {}; // instance URL -> { up, ms } once checked
 const CHECK_TIMEOUT_MS = 8000;
@@ -188,7 +189,18 @@ function siteCard(key, site) {
   return card;
 }
 
+/** The note about an update from 1.0.x. It only reports what changed; nothing in it is a setting. */
+function showUpdateNote(notice) {
+  updateNote.hidden = !notice;
+  if (!notice) return;
+  const list = notice.removed.join(', ');
+  let text = 'No longer redirected: ' + list + '. No working privacy front end could be found for ' + (notice.removed.length === 1 ? 'it' : 'them') + ', so links to ' + (notice.removed.length === 1 ? 'it open' : 'them open') + ' the normal site.';
+  if (notice.removed.includes('Facebook')) text += ' The old Facebook redirect only went to its mobile site, which is still Facebook.';
+  document.getElementById('update-note-text').textContent = text;
+}
+
 function render() {
+  showUpdateNote(state.notice);
   masterToggle.checked = state.extensionEnabled;
   stripToggle.checked = state.stripTracking;
   fixBtn.hidden = !Object.values(state.sites).some((s) => health[s.preferredInstance] && !health[s.preferredInstance].up && firstWorking(s));
@@ -236,6 +248,9 @@ fixBtn.addEventListener('click', () => {
   }
   render();
   say('Switched ' + n + ' site' + (n === 1 ? '' : 's') + '. Press Save Settings to keep the change.');
+});
+document.getElementById('update-note-dismiss').addEventListener('click', async () => {
+  try { state = await send('dismissNotice'); render(); } catch (err) { say('Could not dismiss: ' + err.message, true); }
 });
 document.getElementById('save-btn').addEventListener('click', save);
 document.getElementById('reset-btn').addEventListener('click', reset);
