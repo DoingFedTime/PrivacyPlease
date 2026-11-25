@@ -308,9 +308,14 @@
   /**
    * The site whose redirect rules would send `instance` somewhere else, or null. An address that any site's rules redirect
    * cannot be an instance: it would bounce between the two sites, or through a chain, instead of reaching a front end.
+   * Neither can an address on a host the extension acts on at all. Checking the address itself is not enough for that: the
+   * Google, Wikipedia and Stack Overflow rules only match some pages, so "https://www.google.com" passes, and then every
+   * search is sent to https://www.google.com/search?q=..., which the same rule sends there again, without end.
    */
   function loopOwner(instance) {
-    return SITES.find((s) => redirectForSite(s, instance + '/', 'https://loop.invalid') !== null) || null;
+    const byRule = SITES.find((s) => redirectForSite(s, instance + '/', 'https://loop.invalid') !== null);
+    if (byRule) return byRule;
+    try { return siteForHost(new URL(instance).hostname); } catch (e) { return null; }
   }
 
   function loopMessage(instance, owner) {
@@ -872,11 +877,25 @@
     if (data.app === EXPORT_APP) importOwn(next, data, report);
     else if (SITES.some((s) => LIBREDIRECT[s.key] && Array.isArray(own(data, LIBREDIRECT[s.key][1])))) importLibRedirect(next, data, report);
     else throw new Error('This is not a Privacy Please or LibRedirect settings file');
-    if (report.skipped.length > MAX_IMPORT_SKIPPED) {
-      const more = report.skipped.length - (MAX_IMPORT_SKIPPED - 1);
-      report.skipped = report.skipped.slice(0, MAX_IMPORT_SKIPPED - 1).concat(['and ' + more + ' more']);
+    const result = normalize(next);
+    // Say what the file changed that decides where links go, so that a file passed around by someone else cannot quietly
+    // add an address and make every link of a site go there: every new address and every changed choice is listed.
+    const before = normalize(current);
+    report.added = [];
+    report.selected = [];
+    for (const site of SITES) {
+      const was = before.siteSettings[site.key];
+      const now = result.siteSettings[site.key];
+      for (const url of now.customInstances) if (!was.customInstances.includes(url)) report.added.push(site.label + ': ' + url);
+      if (now.preferredInstance !== was.preferredInstance) report.selected.push(site.label + ': ' + now.preferredInstance);
     }
-    return { settings: normalize(next), report };
+    for (const list of ['skipped', 'added', 'selected']) {
+      if (report[list].length > MAX_IMPORT_SKIPPED) {
+        const more = report[list].length - (MAX_IMPORT_SKIPPED - 1);
+        report[list] = report[list].slice(0, MAX_IMPORT_SKIPPED - 1).concat(['and ' + more + ' more']);
+      }
+    }
+    return { settings: result, report };
   }
 
   const PP = {

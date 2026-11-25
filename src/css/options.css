@@ -539,3 +539,12 @@ input:checked + .slider:before {
 .health-row button[hidden] {
   display: none;
 }
+
+.import-title {
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+.import-title:first-child {
+  margin-top: 0;
+}

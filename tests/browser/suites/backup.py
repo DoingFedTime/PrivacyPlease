@@ -63,7 +63,11 @@ def run(drv, mock, ck):
     ck.eq(st['sites']['reddit.com']['preferredInstance'], 'https://redlib.mine.example', 'and the chosen one')
     ck.eq(st['sites']['youtube.com']['customInstances'], ['https://inv.mine.example'], 'the Invidious list reached YouTube')
     ck.eq(st['sites']['youtube.com']['enabled'], False, "LibRedirect's on and off choices are not imported")
-    ck.eq(opts.count('#import-report li'), 2, 'the two unusable addresses are listed')
+    ck.eq(opts.count('#import-report .import-skipped li'), 2, 'the two unusable addresses are listed')
+    added = opts.eval('return [...document.querySelectorAll("#import-report .import-added li")].map((li) => li.textContent)')
+    ck.eq(sorted(added), ['Reddit: https://redlib.mine.example', 'YouTube: https://inv.mine.example'], 'every address the file added is listed, so a file cannot add one unseen')
+    ck.eq(opts.eval('return [...document.querySelectorAll("#import-report .import-selected li")].map((li) => li.textContent)'), ['YouTube: https://inv.mine.example', 'Reddit: https://redlib.mine.example'],
+          'and so is every instance in use that it changed')
     end = time.time() + 15
     while time.time() < end and not c.applied(opts, 'reddit.com', True, 'https://redlib.mine.example', None):
         time.sleep(0.2)

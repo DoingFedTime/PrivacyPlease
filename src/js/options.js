@@ -423,15 +423,27 @@ async function exportFile() {
   } catch (err) { say('Could not export: ' + err.message, true); }
 }
 
+/** One heading and a list under it, in the import report. */
+function reportList(box, className, title, lines) {
+  if (!lines || !lines.length) return;
+  box.appendChild(el('div', 'import-title', title));
+  const list = document.createElement('ul');
+  list.className = className;
+  for (const line of lines) list.appendChild(el('li', '', line));
+  box.appendChild(list);
+}
+
 function showImportReport(report) {
   const box = document.getElementById('import-report');
   box.textContent = '';
-  box.hidden = !report || !report.skipped.length;
+  const added = report ? report.added : [];
+  const selected = report ? report.selected : [];
+  const skipped = report ? report.skipped : [];
+  box.hidden = !added.length && !selected.length && !skipped.length;
   if (box.hidden) return;
-  box.appendChild(el('div', '', report.skipped.length + ' entr' + (report.skipped.length === 1 ? 'y was' : 'ies were') + ' skipped:'));
-  const list = document.createElement('ul');
-  for (const line of report.skipped) list.appendChild(el('li', '', line));
-  box.appendChild(list);
+  reportList(box, 'import-added', (added.length === 1 ? '1 address was' : added.length + ' addresses were') + ' added. Links of that site can now go there, so keep only the ones you know:', added);
+  reportList(box, 'import-selected', 'The instance in use changed for:', selected);
+  reportList(box, 'import-skipped', skipped.length + ' entr' + (skipped.length === 1 ? 'y was' : 'ies were') + ' skipped:', skipped);
 }
 
 async function importFile(file) {
