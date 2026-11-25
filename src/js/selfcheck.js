@@ -83,6 +83,7 @@ function show(r) {
     actions.hidden = false;
   } else row('Access', 'The browser did not say.');
   row('Instance in use', describeInstance(r));
+  if (r.unavailable && r.unavailable.length) row('Missing in this browser', 'This browser does not offer ' + r.unavailable.join(', ') + '. The extension works without ' + (r.unavailable.length === 1 ? 'it' : 'them') + ', but ' + (r.unavailable.some((n) => n.startsWith('webRequest')) ? 'it cannot redirect anything.' : 'some features may be missing.'));
   if (r.rules) row('Browser rules', r.rules.held === r.rules.expected ? 'The browser holds all ' + r.rules.expected + ' rules this extension gave it.' : 'The browser holds ' + r.rules.held + ' of the ' + r.rules.expected + ' rules this extension gave it. Switching a setting in Options or reloading the extension rebuilds them.');
   else row('Browser rules', 'Firefox asks this extension about every request to these sites, so there are no stored rules.');
 
@@ -105,7 +106,9 @@ form.addEventListener('submit', (e) => {
   const text = input.value.trim();
   run(text, text === openedFrom.url ? openedFrom.tab : null);
 });
-document.getElementById('open-options').addEventListener('click', () => api.runtime.openOptionsPage());
+document.getElementById('open-options').addEventListener('click', async () => {
+  try { await api.runtime.openOptionsPage(); } catch (e) { await api.tabs.create({ url: api.runtime.getURL('html/options.html') }).catch(() => {}); }
+});
 
 input.value = openedFrom.url;
 if (openedFrom.url) run(openedFrom.url, openedFrom.tab);

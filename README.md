@@ -69,6 +69,8 @@ This writes the two unpacked extensions to `build/chrome` and `build/firefox` an
 
 **SponsorBlock or Return YouTube Dislike stopped working.** They work on YouTube. While a link is being sent to a front end you are no longer on YouTube, and browsers run those extensions only on YouTube pages, so they cannot run on Invidious or any other front end. Switch YouTube off in the popup if you need them; the extension then leaves YouTube pages alone.
 
+**Does it run on Firefox for Android?** The manifest allows Firefox for Android 142 or newer. What is tested without a phone: the manifest and the API namespaces the code uses, that the extension keeps working when a browser lacks one of the APIs it asks for, and that the popup, Options and the page that checks an address fit a 360 pixel wide screen. It has not been run on a phone or an emulator, so touch, the look of the popup panel and Android's permission dialog are untested.
+
 **A redirect lands on a page that asks me to prove I am human.** That instance has a bot check. Choose another instance for that site in Options, or add your own.
 
 **Does it leave bookmarks and typed addresses alone?** No. Every address you open in a tab on a listed site is redirected, however you got there.

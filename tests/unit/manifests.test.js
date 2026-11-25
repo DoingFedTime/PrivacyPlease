@@ -53,3 +53,31 @@ test('a check can only ask the browser for the servers of the built-in instances
     for (const p of extra) assert.equal(m.host_permissions.includes(p), false, p);
   }
 });
+
+// ---- Firefox for Android: what can be checked without a phone or an emulator ----
+
+test('Firefox for Android is declared, with a minimum that is not below the desktop one', () => {
+  const desktop = parseFloat(firefox.browser_specific_settings.gecko.strict_min_version);
+  const android = firefox.browser_specific_settings.gecko_android;
+  assert.ok(android, 'gecko_android is declared');
+  assert.ok(parseFloat(android.strict_min_version) >= desktop, 'Android minimum ' + android.strict_min_version + ' against desktop ' + desktop);
+  assert.equal(chrome.browser_specific_settings, undefined, 'the Chrome manifest carries no Firefox settings');
+});
+
+test('the Firefox manifest uses no manifest key that Firefox for Android does not have', () => {
+  for (const key of ['sidebar_action', 'commands', 'devtools_page', 'omnibox', 'chrome_url_overrides', 'protocol_handlers', 'search_provider', 'user_scripts', 'theme', 'devtools']) {
+    assert.equal(firefox[key], undefined, key);
+  }
+  assert.equal(firefox.options_ui.open_in_tab, true, 'Options opens in a tab, which is the only place a phone shows it');
+  assert.ok(firefox.action.default_popup, 'the popup is an action popup');
+});
+
+test('the code uses only extension API namespaces that Firefox for Android has, and the Chrome-only one only for Chrome', () => {
+  const dir = path.join(__dirname, '..', '..', 'src', 'js');
+  const used = new Set();
+  for (const file of fs.readdirSync(dir)) for (const m of fs.readFileSync(path.join(dir, file), 'utf8').matchAll(/\bapi\.([A-Za-z]+)\b/g)) used.add(m[1]);
+  const android = new Set(['runtime', 'storage', 'tabs', 'permissions', 'webRequest']);
+  for (const name of used) assert.ok(android.has(name) || name === 'declarativeNetRequest', name + ' is not known to exist on Firefox for Android');
+  assert.ok(used.has('webRequest') && used.has('declarativeNetRequest'));
+  assert.equal(firefox.permissions.includes('declarativeNetRequest') || firefox.permissions.includes('declarativeNetRequestWithHostAccess'), false);
+});

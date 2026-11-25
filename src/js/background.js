@@ -21,6 +21,21 @@ let notice = null;          // "what changed" note for people who updated from 1
 let migrated = null;        // result of the one-time migration on this start, if it ran
 const PLATFORM = HAS_DNR ? 'chrome' : 'firefox';
 
+// Not every browser has every API: Firefox for Android lacks several that the desktop has. A listener is registered only where
+// its event exists, so a missing one cannot throw and stop the registrations after it (the message listener most of all), and
+// storage.session, which only keeps small notes for the session, is optional too. What is missing is reported by the self-check.
+const unavailable = [];
+function listen(name, event, fn, ...rest) {
+  if (event && typeof event.addListener === 'function') event.addListener(fn, ...rest);
+  else unavailable.push(name);
+}
+async function sessionGet(key) {
+  try { return (await api.storage.session.get(key))[key]; } catch (e) { return undefined; }
+}
+async function sessionSet(key, value) {
+  try { await api.storage.session.set({ [key]: value }); } catch (e) { /* no session storage: kept in memory only */ }
+}
+
 /**
  * Every change to the settings (and to the note about an update) runs through this queue, one after the other, in the order
  * the requests arrived. The popup and the Options page never write storage themselves, they send a message, so this one
@@ -51,7 +66,7 @@ async function applyRules() {
 async function settle() {
   picks = PP.updatePicks(settings, health, picks, Date.now());
   active = PP.withPicks(settings, picks);
-  try { await api.storage.session.set({ [PICKS_KEY]: picks }); } catch (e) { /* no session storage: the draw is repeated when the background restarts */ }
+  await sessionSet(PICKS_KEY, picks);
   await applyRules();
 }
 
@@ -59,7 +74,7 @@ const ready = exclusive(async () => {
   const stored = await api.storage.local.get(KEYS.concat(NOTICE_KEY, HEALTH_KEY));
   notice = stored[NOTICE_KEY] || null;
   health = PP.normalizeHealth(stored[HEALTH_KEY]);
-  try { picks = (await api.storage.session.get(PICKS_KEY))[PICKS_KEY] || {}; } catch (e) { picks = {}; }
+  picks = (await sessionGet(PICKS_KEY)) || {};
   if (!stored.siteSettings && stored.extensionEnabled === undefined) {
     // First start of this version. Versions before 1.1 kept their settings in storage.sync (Chrome: extensionEnabled and
     // siteSettings, Firefox: redirectSettings). Take them over once; settings now stay on this device.
@@ -82,7 +97,7 @@ async function setNotice(next) {
 }
 
 // People who updated from 1.0.x without ever saving a setting have nothing to migrate; the install event still tells us.
-api.runtime.onInstalled.addListener(async (details) => {
+listen('runtime.onInstalled', api.runtime.onInstalled, async (details) => {
   if (details.reason !== 'update') return;
   await ready;
   await exclusive(async () => {
@@ -112,17 +127,15 @@ async function view() {
 const TAB_KEY = 'tabState';
 const tabState = { skip: [], originals: {} };
 const tabsLoaded = (async () => {
-  try {
-    const saved = (await api.storage.session.get(TAB_KEY))[TAB_KEY];
-    if (saved && Array.isArray(saved.skip) && saved.originals && typeof saved.originals === 'object') Object.assign(tabState, saved);
-  } catch (e) { /* no session storage: memory only */ }
+  const saved = await sessionGet(TAB_KEY);
+  if (saved && Array.isArray(saved.skip) && saved.originals && typeof saved.originals === 'object') Object.assign(tabState, saved);
 })();
-const saveTabs = () => api.storage.session.set({ [TAB_KEY]: tabState }).catch(() => {});
+const saveTabs = () => sessionSet(TAB_KEY, tabState);
 const SESSION_RULE_BASE = 1000000;
 const sessionRuleId = (tabId) => SESSION_RULE_BASE + tabId;
 
 if (!HAS_DNR) {
-  api.webRequest.onBeforeRequest.addListener(
+  listen('webRequest.onBeforeRequest', api.webRequest && api.webRequest.onBeforeRequest,
     async (details) => {
       await ready;
       await tabsLoaded;
@@ -144,7 +157,7 @@ async function releaseTab(tabId) {
   saveTabs();
   if (HAS_DNR) { try { await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: [sessionRuleId(tabId)] }); } catch (e) { /* none */ } }
 }
-api.tabs.onRemoved.addListener((tabId) => { releaseTab(tabId); });
+listen('tabs.onRemoved', api.tabs && api.tabs.onRemoved, (tabId) => { releaseTab(tabId); });
 
 /** Where `tabId` came from: what Firefox saw when it redirected the tab, or (Chrome) rebuilt from the tab's address. */
 async function originalOf(tabId, url) {
@@ -184,6 +197,7 @@ async function selfCheck(tabId, url) {
   const report = PP.explain(url, settings, { active, permission, health, now: Date.now() });
   report.permission = permission;
   report.engine = PLATFORM;
+  report.unavailable = unavailable.slice();
   report.tab = null;
   if (Number.isInteger(tabId) && tabId >= 0) {
     await tabsLoaded;
@@ -221,7 +235,7 @@ async function recordHealth(results) {
   return answer;
 }
 
-api.runtime.onMessage.addListener((message, sender, sendResponse) => {
+listen('runtime.onMessage', api.runtime.onMessage, (message, sender, sendResponse) => {
   if (sender.id !== api.runtime.id || !message) return false;
   (async () => {
     await ready;

@@ -295,13 +295,20 @@ input:checked + .slider:before {
   font-size: 12px;
 }
 
+.custom-instance-item span {
+  min-width: 0;
+  margin-right: 8px;
+  overflow-wrap: anywhere;
+}
+
 .remove-custom-btn {
+  flex: 0 0 auto;
   background-color: #c0392b;
   color: white;
   border: none;
   border-radius: 50%;
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   cursor: pointer;
   font-size: 14px;
   display: flex;
@@ -323,6 +330,10 @@ input:checked + .slider:before {
   font-weight: normal;
   font-size: 13px;
   color: #596668;
+}
+
+.message, .update-note li, .import-report, .health-detail, .mode-hint, .permission-text {
+  overflow-wrap: anywhere;
 }
 
 .message {

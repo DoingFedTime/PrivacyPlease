@@ -51,6 +51,7 @@ function renderUnlessTyping() {
  */
 async function askPermission(origins) {
   if (!navigator.userActivation || !navigator.userActivation.isActive) throw new Error('Access can only be requested from a click');
+  if (!api.permissions || typeof api.permissions.request !== 'function') throw new Error('This browser has no way to ask for access');
   return api.permissions.request({ origins });
 }
 

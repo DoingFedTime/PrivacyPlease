@@ -111,7 +111,13 @@ stripToggle.addEventListener('change', () => change({ stripTracking: stripToggle
 sitesList.addEventListener('change', (e) => {
   if (e.target.matches('input[type="checkbox"]')) change({ sites: { [e.target.dataset.site]: { enabled: e.target.checked } } });
 });
-document.getElementById('options-btn').addEventListener('click', () => api.runtime.openOptionsPage());
+/** Opens Options; a browser without runtime.openOptionsPage gets the page in a tab instead. */
+async function openOptions() {
+  try { await api.runtime.openOptionsPage(); } catch (e) {
+    try { await api.tabs.create({ url: api.runtime.getURL('html/options.html') }); } catch (err) { showError(err, 'Could not open Options: '); }
+  }
+}
+document.getElementById('options-btn').addEventListener('click', openOptions);
 document.getElementById('open-original').addEventListener('click', async () => {
   try { await send('openOriginal', { tabId: openTab.id, url: openTab.url }); window.close(); } catch (err) { showError(err, 'Could not open the original: '); }
 });
@@ -126,7 +132,7 @@ document.getElementById('selfcheck-btn').addEventListener('click', async () => {
     window.close();
   } catch (err) { showError(err, 'Could not open the check: '); }
 });
-document.getElementById('notice-details').addEventListener('click', () => api.runtime.openOptionsPage());
+document.getElementById('notice-details').addEventListener('click', openOptions);
 document.getElementById('notice-dismiss').addEventListener('click', async () => {
   try { render(await send('dismissNotice')); } catch (err) { showError(err); }
 });
