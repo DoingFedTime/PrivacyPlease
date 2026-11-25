@@ -88,7 +88,7 @@ test('the instance in use and what the last check found about it', () => {
   const url = first('youtube.com');
   const health = { [url]: { state: 'down', reason: 'HTTP 502', ms: 5, at: now - 3600 * 1000 } };
   const r = PP.explain(YT, s, { health, now });
-  assert.deepEqual(r.instance, { url, mode: 'auto', builtin: true, health: { state: 'down', reason: 'HTTP 502', at: now - 3600 * 1000, fresh: true } });
+  assert.deepEqual(r.instance, { url, mode: 'auto', builtin: true, dead: 0, health: { state: 'down', reason: 'HTTP 502', at: now - 3600 * 1000, fresh: true } });
   assert.equal(PP.explain(YT, s, { health: { [url]: Object.assign({}, health[url], { at: now - 30 * 24 * 3600 * 1000 }) }, now }).instance.health.fresh, false);
   assert.equal(PP.explain(YT, s, { now }).instance.health, null);
   const custom = PP.applyChange(settings(), { sites: { 'youtube.com': { customInstances: ['https://my.example.org'], preferredInstance: 'https://my.example.org' } } });

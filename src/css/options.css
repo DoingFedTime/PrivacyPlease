@@ -548,3 +548,61 @@ input:checked + .slider:before {
 .import-title:first-child {
   margin-top: 0;
 }
+
+.dead-box {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.dead-box summary {
+  cursor: pointer;
+  color: #1f618d;
+  font-weight: 600;
+}
+
+.dead-hint {
+  margin: 6px 0;
+  font-size: 12px;
+  color: #596668;
+  overflow-wrap: anywhere;
+}
+
+.dead-list {
+  list-style: none;
+  margin: 6px 0 0 0;
+  padding: 0;
+}
+
+.dead-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  margin-bottom: 4px;
+  background-color: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 4px;
+}
+
+.dead-url {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dead-toggle {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 4px;
+  background-color: #596668;
+  color: #fff;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.dead-toggle:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

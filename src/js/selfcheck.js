@@ -49,10 +49,11 @@ function ago(at) {
 function describeInstance(r) {
   const i = r.instance;
   const how = { fixed: 'Fixed', auto: 'Auto', random: 'Random' }[i.mode];
-  if (!i.builtin) return i.url + ' (' + how + '). It is an address you added, so it cannot be checked.';
-  if (!i.health) return i.url + ' (' + how + '). It has not been checked yet; press a check button in Options to find out.';
+  const dead = i.dead ? ' ' + i.dead + (i.dead === 1 ? ' instance of this site is' : ' instances of this site are') + ' marked dead and never used.' : '';
+  if (!i.builtin) return i.url + ' (' + how + '). It is an address you added, so it cannot be checked.' + dead;
+  if (!i.health) return i.url + ' (' + how + '). It has not been checked yet; press a check button in Options to find out.' + dead;
   const when = i.health.fresh ? 'checked ' + ago(i.health.at) : 'last checked ' + ago(i.health.at) + ', too old to rely on';
-  return i.url + ' (' + how + '). ' + STATE_TEXT[i.health.state] + ', ' + when + ': ' + i.health.reason + '.';
+  return i.url + ' (' + how + '). ' + STATE_TEXT[i.health.state] + ', ' + when + ': ' + i.health.reason + '.' + dead;
 }
 
 function show(r) {

@@ -34,7 +34,9 @@ OPTIONS_STATES = {
       const yt = f.contentWindow.PP.SITES.find((s) => s.key === "youtube.com").instances;
       await api.runtime.sendMessage({ action: "saveSettings", data: { sites: { "youtube.com": { customInstances: [%s], preferredInstance: %s, mode: "random" } } } });
       await api.runtime.sendMessage({ action: "recordHealth", data: [{ url: yt[0], state: "down", reason: "HTTP 502", ms: 5 }, { url: yt[1], state: "challenge", reason: "HTTP 200, bot check page: Just a moment...", ms: 5 }, { url: yt[2], state: "content", reason: "HTTP 200, 4000 bytes, Video", ms: 5 }] });
-      await f.contentWindow.load();''' % (json.dumps(LONG_HOST), json.dumps(LONG_HOST)),
+      await api.runtime.sendMessage({ action: "saveSettings", data: { sites: { "youtube.com": { deadInstances: [yt[3]] } } } });
+      await f.contentWindow.load();
+      d.querySelector('.site-card[data-site="youtube.com"] details').open = true;''' % (json.dumps(LONG_HOST), json.dumps(LONG_HOST)),
 }
 CHECK_STATES = {
     'the check page with a long address': '''

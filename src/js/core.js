@@ -324,7 +324,7 @@
 
   function defaultSettings() {
     const siteSettings = {};
-    for (const s of SITES) siteSettings[s.key] = { enabled: true, mode: 'fixed', preferredInstance: s.instances[0], customInstances: [] };
+    for (const s of SITES) siteSettings[s.key] = { enabled: true, mode: 'fixed', preferredInstance: s.instances[0], customInstances: [], deadInstances: [] };
     return { extensionEnabled: true, stripTracking: true, siteSettings };
   }
 
@@ -347,10 +347,14 @@
         if (n && !loopOwner(n) && s.instances.indexOf(n) < 0 && custom.indexOf(n) < 0 && custom.length < MAX_CUSTOM) custom.push(n);
       }
       cur.customInstances = custom;
+      // Instances the user marked dead stay out until the user clears the mark. One instance always has to stay in use.
+      const all = s.instances.concat(custom);
+      const dead = [];
+      for (const d of Array.isArray(prev.deadInstances) ? prev.deadInstances : []) if (typeof d === 'string' && all.indexOf(d) >= 0 && dead.indexOf(d) < 0) dead.push(d);
+      cur.deadInstances = all.some((u) => dead.indexOf(u) < 0) ? dead : [];
       // An old default that is no longer offered falls back to the new default instead of a dead host.
-      if (typeof prev.preferredInstance === 'string' && s.instances.concat(custom).indexOf(prev.preferredInstance) >= 0) {
-        cur.preferredInstance = prev.preferredInstance;
-      }
+      if (typeof prev.preferredInstance === 'string' && all.indexOf(prev.preferredInstance) >= 0) cur.preferredInstance = prev.preferredInstance;
+      if (cur.deadInstances.indexOf(cur.preferredInstance) >= 0) cur.preferredInstance = firstLive(s, cur);
     }
     return out;
   }
@@ -405,7 +409,7 @@
       const cur = settings.siteSettings[s.key];
       sites[s.key] = {
         label: s.label, frontend: s.frontend, instances: s.instances.slice(),
-        enabled: cur.enabled, mode: cur.mode, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice(),
+        enabled: cur.enabled, mode: cur.mode, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice(), deadInstances: cur.deadInstances.slice(),
         inUse: inUse.siteSettings[s.key].preferredInstance, checkPatterns: instancePatternsOf([s]),
         needsPermission: !!s.optional && !given.includes(s.key), permissionPatterns: s.optional ? patternsOf([s]) : []
       };
@@ -441,14 +445,25 @@
         if (custom.length > MAX_CUSTOM) throw new Error('At most ' + MAX_CUSTOM + ' custom instances per site');
         cur.customInstances = custom;
       }
-      if (typeof want.preferredInstance === 'string') {
-        if (site.instances.concat(cur.customInstances).indexOf(want.preferredInstance) < 0) {
-          throw new Error('Unknown instance for ' + site.label + ': ' + want.preferredInstance);
+      const all = site.instances.concat(cur.customInstances);
+      if (Array.isArray(want.deadInstances)) {
+        const dead = [];
+        for (const d of want.deadInstances) {
+          if (typeof d !== 'string' || all.indexOf(d) < 0) throw new Error('Not an instance of ' + site.label + ': ' + clip(d));
+          if (dead.indexOf(d) < 0) dead.push(d);
         }
+        cur.deadInstances = dead;
+      }
+      cur.deadInstances = cur.deadInstances.filter((u) => all.indexOf(u) >= 0); // a custom address that was removed takes its mark with it
+      if (all.every((u) => cur.deadInstances.indexOf(u) >= 0)) throw new Error('At least one instance of ' + site.label + ' has to stay in use');
+      if (typeof want.preferredInstance === 'string') {
+        if (all.indexOf(want.preferredInstance) < 0) throw new Error('Unknown instance for ' + site.label + ': ' + want.preferredInstance);
+        if (cur.deadInstances.indexOf(want.preferredInstance) >= 0) throw new Error(want.preferredInstance + ' is marked dead. Clear the mark to use it');
         cur.preferredInstance = want.preferredInstance;
-      } else if (site.instances.concat(cur.customInstances).indexOf(cur.preferredInstance) < 0) {
+      } else if (all.indexOf(cur.preferredInstance) < 0) {
         cur.preferredInstance = site.instances[0];
       }
+      if (cur.deadInstances.indexOf(cur.preferredInstance) >= 0) cur.preferredInstance = firstLive(site, cur);
     }
     return next;
   }
@@ -562,9 +577,19 @@
     return HEALTH_STATES.indexOf(h.state);
   }
 
-  /** The instances of a site that a mode may choose from. */
-  function choices(site, cfg) {
+  /** Every instance of a site: the built-in ones, then the ones the user added. */
+  function allChoices(site, cfg) {
     return site.instances.concat(cfg.customInstances);
+  }
+
+  /** The instances of a site that a mode may choose from: all of them except the ones the user marked dead. */
+  function choices(site, cfg) {
+    return allChoices(site, cfg).filter((u) => cfg.deadInstances.indexOf(u) < 0);
+  }
+
+  /** The first instance of the site that is not marked dead. */
+  function firstLive(site, cfg) {
+    return choices(site, cfg)[0];
   }
 
   /**
@@ -686,7 +711,7 @@
     const known = c.health && c.health[inUse];
     const now = typeof c.now === 'number' ? c.now : Date.now();
     out.instance = {
-      url: inUse, mode: cfg.mode, builtin: site.instances.includes(inUse),
+      url: inUse, mode: cfg.mode, builtin: site.instances.includes(inUse), dead: cfg.deadInstances.length,
       health: known ? { state: known.state, reason: known.reason, at: known.at, fresh: rankOf(known, now) !== null } : null
     };
     return out;
@@ -792,7 +817,7 @@
     const sites = {};
     for (const s of SITES) {
       const cur = settings.siteSettings[s.key];
-      sites[s.key] = { enabled: cur.enabled, mode: cur.mode, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice() };
+      sites[s.key] = { enabled: cur.enabled, mode: cur.mode, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice(), deadInstances: cur.deadInstances.slice() };
     }
     return { app: EXPORT_APP, format: EXPORT_FORMAT, version: version || '', extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, sites };
   }
@@ -827,6 +852,16 @@
         if (want.customInstances.length > MAX_IMPORT_ENTRIES) report.skipped.push(site.label + ': only the first ' + MAX_IMPORT_ENTRIES + ' addresses were read');
         for (const c of want.customInstances.slice(0, MAX_IMPORT_ENTRIES)) { const why = addCustom(site, custom, c); if (why) report.skipped.push(site.label + ': ' + why); }
         cur.customInstances = custom;
+      }
+      if (Array.isArray(want.deadInstances)) {
+        const all = site.instances.concat(cur.customInstances);
+        const dead = [];
+        for (const d of want.deadInstances.slice(0, MAX_IMPORT_ENTRIES)) {
+          const n = typeof d === 'string' ? normalizeInstance(d) : null;
+          if (n && all.indexOf(n) >= 0) { if (dead.indexOf(n) < 0) dead.push(n); } else report.skipped.push(site.label + ': "' + clip(d) + '" is not an instance of this site, so it was not marked dead');
+        }
+        if (all.every((u) => dead.indexOf(u) >= 0)) report.skipped.push(site.label + ': every instance was marked dead, so the marks were ignored');
+        else cur.deadInstances = dead;
       }
       const pick = typeof want.preferredInstance === 'string' ? normalizeInstance(want.preferredInstance) : null;
       if (pick && site.instances.concat(cur.customInstances).indexOf(pick) >= 0) cur.preferredInstance = pick;
@@ -900,7 +935,7 @@
 
   const PP = {
     SITES, MAX_CUSTOM, TRACKING_PARAMS, TRACK_CHUNK, MODES, HEALTH_STATES, HEALTH_MAX_AGE_MS, CHECK_GAP_MS, matchPatterns, instancePatterns,
-    classifyProbe, probeVerdict, healthOf, cleanText, normalizeHealth, mergeHealth, rankOf, autoTarget, applyAuto, updatePicks, withPicks, siteForHost, explain, normalizeInstance, patternsFor: (site) => patternsOf([site]), requiredPatterns, optionalPatterns, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
+    classifyProbe, probeVerdict, healthOf, cleanText, normalizeHealth, mergeHealth, rankOf, autoTarget, applyAuto, updatePicks, withPicks, siteForHost, explain, firstLive, normalizeInstance, patternsFor: (site) => patternsOf([site]), requiredPatterns, optionalPatterns, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
     redirectForSite, buildDnrRules, activeRules, stripParams, describe, applyChange, originalFor, exportSettings, importSettings
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = PP;

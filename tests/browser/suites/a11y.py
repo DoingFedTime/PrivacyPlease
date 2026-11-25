@@ -20,13 +20,15 @@ PREP_OPTIONS = {
       }
       const box = document.getElementById("import-report"); box.hidden = false; box.textContent = "1 entry was skipped:";
       const row = document.querySelector(".custom-input-container"); row.style.display = "block";''',
-    'Options with check results, Auto and Random sites and a bot check detail': '''
+    'Options with check results, Auto and Random sites, a dead instance and a bot check detail': '''
       const api = globalThis.browser || chrome;
       const yt = PP.SITES.find((s) => s.key === "youtube.com").instances;
       await api.runtime.sendMessage({ action: "recordHealth", data: [
         { url: yt[0], state: "down", reason: "HTTP 502", ms: 20 }, { url: yt[1], state: "challenge", reason: "HTTP 200, bot check page: Just a moment...", ms: 30 },
         { url: yt[2], state: "content", reason: "HTTP 200, 4000 bytes, Video", ms: 40 }] });
+      await api.runtime.sendMessage({ action: "saveSettings", data: { sites: { "youtube.com": { deadInstances: [yt[3]] } } } });
       await load();
+      document.querySelector('.site-card[data-site="youtube.com"] details').open = true;
       for (const key of ["youtube.com", "reddit.com"]) {
         const m = document.getElementById("mode-" + key); m.value = key === "youtube.com" ? "auto" : "random"; m.dispatchEvent(new Event("change"));
       }

@@ -21,7 +21,7 @@ from check import Check  # noqa: E402
 from drivers import make_driver  # noqa: E402
 from mockweb import MockWeb  # noqa: E402
 
-SUITES = ['network', 'health', 'controls', 'redirects', 'wikipedia', 'backup', 'original', 'custom', 'addons', 'hostile', 'regex', 'concurrent', 'selfcheck', 'narrow']
+SUITES = ['network', 'health', 'controls', 'redirects', 'wikipedia', 'backup', 'original', 'custom', 'addons', 'hostile', 'regex', 'concurrent', 'selfcheck', 'narrow', 'dead']
 # not in the default run: needs AXE_CORE_JS (a path to axe.min.js)
 OPTIONAL = ['a11y']
 # helper add-ons a suite needs loaded next to the extension

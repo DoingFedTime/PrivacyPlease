@@ -24,6 +24,7 @@ const MODE_TEXT = { fixed: 'Fixed', auto: 'Auto', random: 'Random' };
 const STATE_TEXT = { content: 'serves content', challenge: 'needs a browser check', down: 'down' };
 let messageTimer = null;
 let running = null; // { stop } while a check is under way
+const deadOpen = new Set(); // sites whose list of dead instances is open
 
 function say(text, isError, sticky) {
   messageBox.textContent = text;
@@ -71,7 +72,7 @@ function stateText(url) {
 }
 
 function firstWorking(site) {
-  return site.instances.concat(site.customInstances).find(isUp);
+  return site.instances.concat(site.customInstances).find((u) => isUp(u) && !site.deadInstances.includes(u));
 }
 
 function instanceLabel(url) {
@@ -151,7 +152,8 @@ async function runCheck(keys) {
   if (!granted) return say('Access was not granted, so nothing was checked and no server was contacted.', true);
   running = { stop: false };
   setChecking(true);
-  const total = new Set(keys.flatMap((k) => state.sites[k].instances)).size;
+  const asked = (key) => state.sites[key].instances.filter((u) => !state.sites[key].deadInstances.includes(u));
+  const total = new Set(keys.flatMap(asked)).size;
   const done = new Set();
   const found = { content: 0, challenge: 0, down: 0 };
   const moves = [];
@@ -161,7 +163,7 @@ async function runCheck(keys) {
     for (const key of keys) {
       const site = PP.SITES.find((s) => s.key === key);
       const batch = [];
-      for (const url of site.instances) {
+      for (const url of asked(key)) {
         if (running.stop || done.has(url)) continue;
         say('Checking ' + site.label + ': ' + url.replace('https://', '') + ' (' + (done.size + 1) + ' of ' + total + ')...', false, true);
         const result = await probeInstance(site, url);
@@ -207,6 +209,42 @@ async function requestAccess(site) {
     render();
     say('Access to ' + domainsOf(site.permissionPatterns) + ' granted');
   } catch (err) { say('Could not ask for access: ' + err.message, true); }
+}
+
+/** The instances of a site that the user can mark dead. A dead instance is never used or chosen, and not asked in a check, until the mark is cleared. */
+function deadBox(key, site) {
+  const box = document.createElement('details');
+  box.className = 'dead-box';
+  box.open = deadOpen.has(key);
+  box.addEventListener('toggle', () => { if (box.open) deadOpen.add(key); else deadOpen.delete(key); });
+  box.appendChild(el('summary', '', 'Mark instances as dead (' + site.deadInstances.length + ' marked)'));
+  box.appendChild(el('p', 'dead-hint', 'An instance you mark dead is never used, never picked by Auto or Random and not asked in a check, until you clear the mark here. Press Save Settings to keep the change.'));
+  const list = document.createElement('ul');
+  list.className = 'dead-list';
+  const all = site.instances.concat(site.customInstances);
+  const live = all.filter((u) => !site.deadInstances.includes(u));
+  for (const url of all) {
+    const dead = site.deadInstances.includes(url);
+    const item = document.createElement('li');
+    item.appendChild(el('span', 'dead-url', url + (dead ? ' (marked dead)' : '')));
+    const toggle = el('button', 'dead-toggle', dead ? 'Clear mark' : 'Mark dead');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-label', (dead ? 'Clear the dead mark of ' : 'Mark as dead: ') + url);
+    toggle.disabled = !dead && live.length < 2;
+    if (toggle.disabled) toggle.title = 'One instance has to stay in use';
+    toggle.addEventListener('click', () => {
+      if (dead) site.deadInstances = site.deadInstances.filter((u) => u !== url);
+      else {
+        site.deadInstances = site.deadInstances.concat(url);
+        if (site.preferredInstance === url) site.preferredInstance = all.find((u) => !site.deadInstances.includes(u));
+      }
+      render();
+    });
+    item.appendChild(toggle);
+    list.appendChild(item);
+  }
+  box.appendChild(list);
+  return box;
 }
 
 function siteCard(key, site) {
@@ -261,11 +299,17 @@ function siteCard(key, site) {
   const select = el('select', 'instance-select');
   select.id = 'instance-' + key;
   label.htmlFor = select.id;
-  for (const url of site.instances) select.appendChild(new Option(instanceLabel(url), url, false, url === site.preferredInstance));
+  const optionFor = (url) => {
+    const dead = site.deadInstances.includes(url);
+    const option = new Option(dead ? url + ' (marked dead)' : instanceLabel(url), url, false, url === site.preferredInstance);
+    option.disabled = dead;
+    return option;
+  };
+  for (const url of site.instances) select.appendChild(optionFor(url));
   if (site.customInstances.length) {
     const group = document.createElement('optgroup');
     group.label = 'Custom (these cannot be checked)';
-    for (const url of site.customInstances) group.appendChild(new Option(instanceLabel(url), url, false, url === site.preferredInstance));
+    for (const url of site.customInstances) group.appendChild(optionFor(url));
     select.appendChild(group);
   }
   select.value = site.preferredInstance;
@@ -295,6 +339,7 @@ function siteCard(key, site) {
   check.disabled = !!running;
   check.addEventListener('click', () => runCheck([key]));
   body.appendChild(check);
+  body.appendChild(deadBox(key, site));
 
   const section = el('div', 'custom-instance-section');
   const addCustom = el('button', 'add-custom-btn', '+ Add Custom Instance');
@@ -341,7 +386,8 @@ function siteCard(key, site) {
       remove.setAttribute('aria-label', 'Remove ' + url);
       remove.addEventListener('click', () => {
         site.customInstances = site.customInstances.filter((u) => u !== url);
-        if (site.preferredInstance === url) site.preferredInstance = site.instances[0];
+        site.deadInstances = site.deadInstances.filter((u) => u !== url);
+        if (site.preferredInstance === url) site.preferredInstance = site.instances.find((u) => !site.deadInstances.includes(u));
         render();
       });
       item.appendChild(remove);
@@ -392,7 +438,7 @@ async function load() {
 async function save() {
   const sites = {};
   for (const [key, s] of Object.entries(state.sites)) {
-    sites[key] = { enabled: s.enabled, mode: s.mode, preferredInstance: s.preferredInstance, customInstances: s.customInstances };
+    sites[key] = { enabled: s.enabled, mode: s.mode, preferredInstance: s.preferredInstance, customInstances: s.customInstances, deadInstances: s.deadInstances };
   }
   try {
     state = await send('saveSettings', { extensionEnabled: masterToggle.checked, stripTracking: stripToggle.checked, sites });
