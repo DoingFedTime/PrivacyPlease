@@ -2,7 +2,7 @@
 
 | What | How |
 |---|---|
-| Unit tests (site table, rules, migration, import and export, hostile addresses, README and manifest checks) | `node --test "tests/unit/*.test.js"` |
+| Unit tests (site table, rules, migration, import and export, hostile addresses, the background against a stand-in browser API, README and manifest checks) | `node --test "tests/unit/*.test.js"` |
 | Browser suites, Chromium | `python3 tests/browser/run.py --browser chromium --ext build/chrome` |
 | Browser suites, Firefox | `python3 tests/browser/run.py --browser firefox --ext build/firefox` |
 | Update from an older version | `python3 tests/browser/upgrade.py --browser firefox --from <1.0.0 package> --to build/firefox`, or `--browser chromium --from <unpacked 1.0.4> --to build/chrome` |

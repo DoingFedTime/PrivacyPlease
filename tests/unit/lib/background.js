@@ -1,0 +1,112 @@
+'use strict';
+// Runs src/js/background.js against a small stand-in for the browser's extension API, so that what the background does
+// with messages, storage and rules can be tested without a browser. `PP_SRC` points at another copy of the sources
+// (a folder with core.js, migrate.js and background.js) to run the same test against older code.
+//
+// The stand-in keeps every storage write and every rule change in order and can delay them, which is how a race between two
+// messages is made to happen on purpose.
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const SRC = process.env.PP_SRC || path.join(__dirname, '..', '..', '..', 'src', 'js');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+
+/**
+ * options:
+ *   platform  'chrome' (declarativeNetRequest) or 'firefox' (webRequest)
+ *   local, sync  what the storage areas hold when the background starts
+ *   storageDelay  milliseconds every storage call takes
+ *   ruleDelay     milliseconds every rule change takes
+ *   missing   dotted names of API members to leave out, for example 'storage.session' or 'tabs.onRemoved'
+ *   granted   host patterns the browser reports as granted
+ */
+function makeApi(options = {}) {
+  const platform = options.platform || 'chrome';
+  const storageDelay = options.storageDelay === undefined ? 2 : options.storageDelay;
+  const ruleDelay = options.ruleDelay === undefined ? 2 : options.ruleDelay;
+  const data = { local: clone(options.local) || {}, sync: clone(options.sync) || {}, session: {} };
+  const calls = { storageSets: [], ruleChanges: [], listeners: {}, tabUpdates: [] };
+  const area = (name) => ({
+    async get(keys) {
+      await wait(storageDelay);
+      const list = keys == null ? Object.keys(data[name]) : [].concat(keys);
+      const out = {};
+      for (const k of list) if (k in data[name]) out[k] = clone(data[name][k]);
+      return out;
+    },
+    async set(obj) {
+      await wait(storageDelay);
+      calls.storageSets.push({ area: name, keys: Object.keys(obj) });
+      Object.assign(data[name], clone(obj));
+    },
+    async remove(keys) {
+      await wait(storageDelay);
+      for (const k of [].concat(keys)) delete data[name][k];
+    }
+  });
+  const event = (name) => ({ addListener(fn, ...rest) { (calls.listeners[name] = calls.listeners[name] || []).push({ fn, rest }); } });
+  let rules = [];
+  const api = {
+    runtime: { id: 'test-id', onInstalled: event('runtime.onInstalled'), onMessage: event('runtime.onMessage'), getManifest: () => ({ version: '1.1.0' }) },
+    storage: { local: area('local'), sync: area('sync'), session: area('session') },
+    permissions: { contains: async ({ origins }) => origins.every((o) => (options.granted || []).includes(o)) },
+    tabs: { onRemoved: event('tabs.onRemoved'), update: async (id, props) => { calls.tabUpdates.push({ id, props }); } }
+  };
+  if (platform === 'chrome') {
+    api.declarativeNetRequest = {
+      async getDynamicRules() { return clone(rules); },
+      async updateDynamicRules({ removeRuleIds = [], addRules = [] }) {
+        await wait(ruleDelay);
+        const next = rules.filter((r) => !removeRuleIds.includes(r.id));
+        for (const r of addRules) {
+          if (next.some((x) => x.id === r.id)) throw new Error('Rule with id ' + r.id + ' does not have a unique ID');
+          next.push(clone(r));
+        }
+        rules = next;
+        calls.ruleChanges.push(rules.length);
+      },
+      async updateSessionRules() {}
+    };
+  } else {
+    api.webRequest = { onBeforeRequest: event('webRequest.onBeforeRequest') };
+  }
+  for (const name of options.missing || []) {
+    const parts = name.split('.');
+    let node = api;
+    for (const p of parts.slice(0, -1)) node = node && node[p];
+    if (node) delete node[parts[parts.length - 1]];
+  }
+  return { api, data, calls, rules: () => clone(rules) };
+}
+
+/** Loads core.js, migrate.js and background.js into one context the way the browser does. Returns what the tests need. */
+async function load(options = {}) {
+  const fake = makeApi(options);
+  const errors = [];
+  const sandbox = {
+    console: { log() {}, warn() {}, error: (...a) => errors.push(a.map(String).join(' ')) },
+    setTimeout, clearTimeout, URL
+  };
+  sandbox[options.platform === 'firefox' ? 'browser' : 'chrome'] = fake.api;
+  vm.createContext(sandbox);
+  let thrown = null;
+  for (const file of ['core.js', 'migrate.js', 'background.js']) {
+    try { vm.runInContext(fs.readFileSync(path.join(SRC, file), 'utf8'), sandbox, { filename: file }); } catch (e) { thrown = e; break; }
+  }
+  const listener = (name) => (fake.calls.listeners[name] || [])[0];
+  /** Sends a message the way the popup and the options page do, and resolves with the background's answer. */
+  const send = (message) => new Promise((resolve, reject) => {
+    const entry = listener('runtime.onMessage');
+    if (!entry) return reject(new Error('the background registered no message listener'));
+    const keep = entry.fn(message, { id: 'test-id' }, resolve);
+    if (keep !== true) reject(new Error('the message listener did not keep the channel open'));
+  });
+  return Object.assign(fake, { sandbox, errors, thrown, send, listener, PP: sandbox.PP });
+}
+
+/** What the background hands back lives in another realm; this makes it comparable with deepEqual. */
+const plain = (v) => clone(v);
+
+module.exports = { load, makeApi, wait, plain };

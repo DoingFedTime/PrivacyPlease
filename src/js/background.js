@@ -16,6 +16,19 @@ let notice = null;          // "what changed" note for people who updated from 1
 let migrated = null;        // result of the one-time migration on this start, if it ran
 const PLATFORM = HAS_DNR ? 'chrome' : 'firefox';
 
+/**
+ * Every change to the settings (and to the note about an update) runs through this queue, one after the other, in the order
+ * the requests arrived. The popup and the Options page never write storage themselves, they send a message, so this one
+ * queue is the lock all three share. It is a plain promise chain, so it does not depend on navigator.locks. A task that
+ * fails passes its error to the caller and the queue moves on.
+ */
+let queue = Promise.resolve();
+function exclusive(task) {
+  const run = queue.then(task);
+  queue = run.then(() => {}, () => {});
+  return run;
+}
+
 async function persist(next) {
   await api.storage.local.set({ extensionEnabled: next.extensionEnabled, stripTracking: next.stripTracking, siteSettings: next.siteSettings });
 }
@@ -29,7 +42,7 @@ async function applyRules() {
   await api.declarativeNetRequest.updateDynamicRules({ removeRuleIds: current.map((r) => r.id), addRules: wanted });
 }
 
-const ready = (async () => {
+const ready = exclusive(async () => {
   const stored = await api.storage.local.get(KEYS.concat(NOTICE_KEY));
   notice = stored[NOTICE_KEY] || null;
   if (!stored.siteSettings && stored.extensionEnabled === undefined) {
@@ -45,7 +58,7 @@ const ready = (async () => {
     settings = PP.normalize(stored);
   }
   await applyRules();
-})().catch((e) => console.error('Privacy Please: startup failed', e));
+}).catch((e) => console.error('Privacy Please: startup failed', e));
 
 async function setNotice(next) {
   notice = next;
@@ -57,9 +70,11 @@ async function setNotice(next) {
 api.runtime.onInstalled.addListener(async (details) => {
   if (details.reason !== 'update') return;
   await ready;
-  if (migrated && migrated.found) return;
-  const next = PPMigrate.updateNotice(null, details.previousVersion, PLATFORM);
-  if (next && !notice) await setNotice(next);
+  await exclusive(async () => {
+    if (migrated && migrated.found) return;
+    const next = PPMigrate.updateNotice(null, details.previousVersion, PLATFORM);
+    if (next && !notice) await setNotice(next);
+  });
 });
 
 /** Keys of the optional sites the user has granted the browser permission for. */
@@ -153,17 +168,21 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return { url: message.action === 'originalFor' ? await originalOf(tabId, address) : await openOriginal(tabId, address) };
     }
     if (message.action === 'exportSettings') return PP.exportSettings(settings, api.runtime.getManifest().version);
-    if (message.action === 'dismissNotice') { await setNotice(null); return await view(); }
-    let next;
-    let report = null;
-    if (message.action === 'saveSettings') next = PP.applyChange(settings, message.data);
-    else if (message.action === 'reset') next = PP.defaultSettings();
-    else if (message.action === 'importSettings') ({ settings: next, report } = PP.importSettings(settings, message.data));
-    else throw new Error('Unknown action: ' + message.action);
-    // Store first: if that fails (disk full) neither the rules nor what the UI shows change.
-    await persist(next);
-    settings = next;
-    await applyRules();
+    if (message.action === 'dismissNotice') { await exclusive(() => setNotice(null)); return await view(); }
+    if (message.action !== 'saveSettings' && message.action !== 'reset' && message.action !== 'importSettings') throw new Error('Unknown action: ' + message.action);
+    // Read, change, store, apply: nothing else may change the settings in between, or its change would be lost.
+    const report = await exclusive(async () => {
+      let next;
+      let found = null;
+      if (message.action === 'saveSettings') next = PP.applyChange(settings, message.data);
+      else if (message.action === 'reset') next = PP.defaultSettings();
+      else ({ settings: next, report: found } = PP.importSettings(settings, message.data));
+      // Store first: if that fails (disk full) neither the rules nor what the UI shows change.
+      await persist(next);
+      settings = next;
+      await applyRules();
+      return found;
+    });
     return report ? Object.assign(await view(), { report }) : await view();
   })().then(
     (result) => sendResponse({ ok: true, result }),
