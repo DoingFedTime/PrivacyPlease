@@ -77,6 +77,14 @@ def save(tab):
     tab.click('#save-btn')
 
 
+def save_and_wait(tab, seconds=15):
+    """Presses Save and waits until the page has drawn the saved settings. The page says so last ("Settings saved"), after it has
+    replaced its cards, so a click on a card before that can land on an element that is about to be replaced."""
+    tab.eval('document.getElementById("message").textContent = ""')
+    tab.click('#save-btn')
+    return wait_for(tab, 'return document.getElementById("message").textContent === "Settings saved"', seconds)
+
+
 def applied(tab, site, enabled, instance=None, master=None):
     """True once the background has taken the change over: the settings it reports match and, on Chrome, the browser's
     redirect rules are exactly the ones those settings imply. Builds that do not answer in the current shape (1.0.4) just get a pause."""
