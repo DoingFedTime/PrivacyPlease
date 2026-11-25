@@ -48,6 +48,7 @@ function makeApi(options = {}) {
   });
   const event = (name) => ({ addListener(fn, ...rest) { (calls.listeners[name] = calls.listeners[name] || []).push({ fn, rest }); } });
   let rules = [];
+  let session = [];
   const api = {
     runtime: { id: 'test-id', onInstalled: event('runtime.onInstalled'), onMessage: event('runtime.onMessage'), getManifest: () => ({ version: '1.1.0' }) },
     storage: { local: area('local'), sync: area('sync'), session: area('session') },
@@ -67,7 +68,10 @@ function makeApi(options = {}) {
         rules = next;
         calls.ruleChanges.push(rules.length);
       },
-      async updateSessionRules() {}
+      async updateSessionRules({ removeRuleIds = [], addRules = [] }) {
+        session = session.filter((r) => !removeRuleIds.includes(r.id)).concat(clone(addRules));
+      },
+      async getSessionRules() { return clone(session); }
     };
   } else {
     api.webRequest = { onBeforeRequest: event('webRequest.onBeforeRequest') };

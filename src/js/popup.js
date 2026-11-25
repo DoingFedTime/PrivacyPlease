@@ -115,6 +115,17 @@ document.getElementById('options-btn').addEventListener('click', () => api.runti
 document.getElementById('open-original').addEventListener('click', async () => {
   try { await send('openOriginal', { tabId: openTab.id, url: openTab.url }); window.close(); } catch (err) { showError(err, 'Could not open the original: '); }
 });
+document.getElementById('selfcheck-btn').addEventListener('click', async () => {
+  const q = new URLSearchParams();
+  if (openTab && Number.isInteger(openTab.id) && openTab.id >= 0) {
+    q.set('tab', String(openTab.id));
+    if (openTab.url) q.set('url', openTab.url);
+  }
+  try {
+    await api.tabs.create({ url: api.runtime.getURL('html/selfcheck.html') + (q.toString() ? '?' + q : '') });
+    window.close();
+  } catch (err) { showError(err, 'Could not open the check: '); }
+});
 document.getElementById('notice-details').addEventListener('click', () => api.runtime.openOptionsPage());
 document.getElementById('notice-dismiss').addEventListener('click', async () => {
   try { render(await send('dismissNotice')); } catch (err) { showError(err); }

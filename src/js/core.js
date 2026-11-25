@@ -620,6 +620,73 @@
     return out;
   }
 
+  // ---- the self-check: what this extension does with one address, and why ----------------------------------------------------
+
+  /** The site of the table whose hosts include `hostname`, or null. */
+  function siteForHost(hostname) {
+    return SITES.find((s) => s.hosts.some((h) => matchesHost(h, hostname))) || null;
+  }
+
+  /**
+   * Says what happens to `url` and why, from the settings alone. `ctx` carries what only the browser knows:
+   *   active      the settings the rules are built from (a Random site uses its draw); default `settings`
+   *   permission  true or false: whether the browser gives this extension access to the site's hosts (null: not known)
+   *   health      what the last checks found (see normalizeHealth)
+   *   now         the time, for the age of a check
+   * Returns { verdict, site, rule, target, removed, blockers, instance, cameFrom }:
+   *   verdict  'redirected' (it goes to `target`), 'blocked' (a rule matches but something stops it, see `blockers`),
+   *            'left alone' (no rule of the site applies, or the rule says to leave it), 'not handled' (not an address of a listed site)
+   *   rule     the first rule of the site that matches the address, whatever the switches say: { kind: 'redirect' | 'leave alone', pattern }
+   *   blockers any of 'master off', 'site off', 'no access'
+   *   removed  tracking parameters that are taken out of the address
+   */
+  function explain(url, settings, ctx) {
+    const c = ctx || {};
+    const active = c.active || settings;
+    const out = { verdict: 'not handled', address: null, site: null, rule: null, target: null, removed: [], blockers: [], instance: null, cameFrom: null };
+    let u;
+    try { u = new URL(String(url)); } catch (e) { return out; }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return out;
+    out.address = { host: u.hostname, path: u.pathname };
+    const site = siteForHost(u.hostname);
+    if (!site) {
+      const from = originalFor(u.href, settings);
+      if (from) out.cameFrom = new URL(from).hostname;
+      return out;
+    }
+    const cfg = settings.siteSettings[site.key];
+    out.site = { key: site.key, label: site.label, frontend: site.frontend, enabled: cfg.enabled, mode: cfg.mode, optional: !!site.optional };
+    const href = u.href;
+    const hit = site.rules.find((r) => matchRule(r, href));
+    if (hit) out.rule = { kind: hit.allow ? 'leave alone' : 'redirect', pattern: hit.regex };
+    // What would happen with every switch on, to tell "no rule applies" from "a rule applies but is switched off".
+    const allOn = JSON.parse(JSON.stringify(active));
+    allOn.extensionEnabled = true;
+    allOn.siteSettings[site.key].enabled = true;
+    const wanted = computeRedirect(href, allOn);
+    const real = computeRedirect(href, active);
+    if (!settings.extensionEnabled) out.blockers.push('master off');
+    if (!cfg.enabled) out.blockers.push('site off');
+    if (c.permission === false) out.blockers.push('no access');
+    if (wanted && !out.blockers.length) { out.verdict = 'redirected'; out.target = real; } else if (wanted) { out.verdict = 'blocked'; out.target = wanted; } else {
+      out.verdict = 'left alone';
+      out.blockers = [];
+    }
+    if (settings.stripTracking && trackingRules(site).some((r) => matchRule(r, href))) {
+      const names = TRACKING_PARAMS.concat(site.trackParams || []);
+      const present = u.search.slice(1).split('&').map((pair) => pair.split('=')[0]).filter((k) => names.includes(k));
+      out.removed = Array.from(new Set(present));
+    }
+    const inUse = active.siteSettings[site.key].preferredInstance;
+    const known = c.health && c.health[inUse];
+    const now = typeof c.now === 'number' ? c.now : Date.now();
+    out.instance = {
+      url: inUse, mode: cfg.mode, builtin: site.instances.includes(inUse),
+      health: known ? { state: known.state, reason: known.reason, at: known.at, fresh: rankOf(known, now) !== null } : null
+    };
+    return out;
+  }
+
   // ---- the way back ---------------------------------------------------------------------------------------------------
 
   const hostUrl = (host, rest) => 'https://' + host + rest;
@@ -814,7 +881,7 @@
 
   const PP = {
     SITES, MAX_CUSTOM, TRACKING_PARAMS, TRACK_CHUNK, MODES, HEALTH_STATES, HEALTH_MAX_AGE_MS, CHECK_GAP_MS, matchPatterns, instancePatterns,
-    classifyProbe, probeVerdict, healthOf, cleanText, normalizeHealth, mergeHealth, rankOf, autoTarget, applyAuto, updatePicks, withPicks, normalizeInstance, patternsFor: (site) => patternsOf([site]), requiredPatterns, optionalPatterns, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
+    classifyProbe, probeVerdict, healthOf, cleanText, normalizeHealth, mergeHealth, rankOf, autoTarget, applyAuto, updatePicks, withPicks, siteForHost, explain, normalizeInstance, patternsFor: (site) => patternsOf([site]), requiredPatterns, optionalPatterns, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
     redirectForSite, buildDnrRules, activeRules, stripParams, describe, applyChange, originalFor, exportSettings, importSettings
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = PP;

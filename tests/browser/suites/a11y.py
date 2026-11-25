@@ -47,6 +47,21 @@ PREP_POPUP = {
 }
 
 
+PREP_SELFCHECK = {
+    'Check page as it opens': '',
+    'Check page with a result': '''
+      document.getElementById("address").value = "https://www.youtube.com/watch?v=abc123&si=1";
+      document.getElementById("form").requestSubmit();
+      for (let i = 0; i < 50 && document.getElementById("result").hidden; i++) await new Promise((r) => setTimeout(r, 100));''',
+    'Check page with a blocked result, missing access, a stale check and a tab note': '''
+      show({ address: { host: "en.wikipedia.org", path: "/wiki/Foo" }, site: { key: "wikipedia.org", label: "Wikipedia", frontend: "Wikiless", optional: true, enabled: true, mode: "random" },
+        rule: { kind: "redirect", pattern: "^https?://x" }, verdict: "blocked", blockers: ["no access", "site off"], target: "https://w.example/wiki/Foo", removed: ["si"], permission: false,
+        instance: { url: "https://w.example", mode: "random", builtin: true, health: { state: "down", reason: "HTTP 502", at: Date.now() - 20 * 86400000, fresh: false } },
+        rules: { expected: 5, held: 3 }, tab: { skipped: false, cameFrom: null }, engine: "chrome", cameFrom: null });''',
+    'Check page with an error': 'document.getElementById("error").hidden = false; document.getElementById("error").textContent = "Could not check: nope";',
+}
+
+
 def scan(tab, prep, ck, label):
     res = tab.eval(f'''
       {prep}
@@ -81,3 +96,8 @@ def run(drv, mock, ck):
         pop = c.popup(drv)
         scan(pop, prep, ck, label)
         pop.close()
+    ck.section('Check page')
+    for label, prep in PREP_SELFCHECK.items():
+        page = drv.ext_tab('html/selfcheck.html')
+        scan(page, prep, ck, label)
+        page.close()

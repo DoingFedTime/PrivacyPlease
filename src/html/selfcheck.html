@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Privacy Please: check a page</title>
+  <link rel="stylesheet" href="../css/selfcheck.css">
+</head>
+<body>
+  <main class="container">
+    <h1>Check a page</h1>
+    <p class="lead">Says what Privacy Please does with an address and why. Nothing on this page contacts any server.</p>
+
+    <form id="form" class="form">
+      <label for="address">Address</label>
+      <input id="address" type="text" inputmode="url" autocomplete="off" spellcheck="false">
+      <button id="go" type="submit">Check</button>
+    </form>
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <section id="result" aria-labelledby="result-title" hidden>
+      <h2 id="result-title">What happens to this address</h2>
+      <p id="verdict" class="verdict" role="status"></p>
+      <dl id="rows"></dl>
+      <div id="actions" class="actions" hidden>
+        <button id="open-options" type="button">Open Options</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="unknown-title">
+      <h2 id="unknown-title">What this page cannot know</h2>
+      <ul>
+        <li>Which other extensions are installed. Browsers show that only to an extension that asks for the "management" permission, and this one does not.</li>
+        <li>Whether another extension, a browser policy or a filter on your network redirected, blocked or changed the page before this extension saw it. The browser does not say who acted.</li>
+        <li>Whether an instance works for you right now. Only a check in Options asks it, and that shows the last result.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script src="../js/core.js"></script>
+  <script src="../js/selfcheck.js"></script>
+</body>
+</html>

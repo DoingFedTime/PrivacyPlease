@@ -188,7 +188,7 @@ h2 {
   gap: 8px;
 }
 
-#options-btn {
+#options-btn, #selfcheck-btn {
   background-color: #2471a3;
   color: white;
   border: none;
@@ -199,7 +199,7 @@ h2 {
   transition: background-color 0.3s;
 }
 
-#options-btn:hover {
+#options-btn:hover, #selfcheck-btn:hover {
   background-color: #1f618d;
 }
 

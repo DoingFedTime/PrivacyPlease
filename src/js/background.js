@@ -172,6 +172,36 @@ async function openOriginal(tabId, url) {
 }
 
 /**
+ * What the self-check page shows for one address: the explanation from the settings, plus what only the browser can say here,
+ * whether it gives this extension access to the site, whether it holds the rules we gave it, and what happened to this tab.
+ */
+async function selfCheck(tabId, url) {
+  if (typeof url !== 'string' || url.length > 4096) throw new Error('Not an address');
+  let site = null;
+  try { site = PP.siteForHost(new URL(url).hostname); } catch (e) { /* explain says it is not an address */ }
+  let permission = null;
+  if (site) { try { permission = await api.permissions.contains({ origins: PP.patternsFor(site) }); } catch (e) { permission = null; } }
+  const report = PP.explain(url, settings, { active, permission, health, now: Date.now() });
+  report.permission = permission;
+  report.engine = PLATFORM;
+  report.tab = null;
+  if (Number.isInteger(tabId) && tabId >= 0) {
+    await tabsLoaded;
+    let skipped = tabState.skip.includes(tabId);
+    if (HAS_DNR) {
+      try { skipped = (await api.declarativeNetRequest.getSessionRules()).some((r) => r.id === sessionRuleId(tabId)); } catch (e) { /* keep what we know */ }
+    }
+    const from = await originalOf(tabId, url);
+    report.tab = { skipped, cameFrom: from ? new URL(from).hostname : null };
+  }
+  if (HAS_DNR) {
+    const held = await api.declarativeNetRequest.getDynamicRules();
+    report.rules = { expected: PP.buildDnrRules(active).length, held: held.length };
+  }
+  return report;
+}
+
+/**
  * Stores the results of a check, [{ url, state, reason, ms }], and lets Auto sites move off an instance that does not serve
  * content. Answers with what is known now and which sites moved.
  */
@@ -205,6 +235,7 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.action === 'exportSettings') return PP.exportSettings(settings, api.runtime.getManifest().version);
     if (message.action === 'dismissNotice') { await exclusive(() => setNotice(null)); return await view(); }
     if (message.action === 'recordHealth') return await recordHealth(message.data);
+    if (message.action === 'selfCheck') { const { tabId, url } = message.data || {}; return await selfCheck(tabId, url); }
     if (message.action === 'clearHealth') {
       await exclusive(async () => { await api.storage.local.remove(HEALTH_KEY); health = {}; await settle(); });
       return await view();

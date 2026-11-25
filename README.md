@@ -34,6 +34,7 @@ Each front end has a built-in list of public instances. Pick another one per sit
 - Removes tracking parameters (`utm_*`, `fbclid`, `gclid`, `msclkid` and similar) from the links it redirects. This can be switched off.
 - Leaves the rest of a site alone: Google Maps, Drive and Mail stay on Google, YouTube's own `/redirect` link wrapper is not touched, Stack Overflow is redirected for question pages only.
 - "Open the original" in the popup sends a redirected tab back to the original address and leaves that tab alone until you close it.
+- "Check this page" in the popup opens a page that says what happens to the address of the current tab (or one you type) and why: which rule matches, whether a switch or a missing browser permission stops it, which instance is used and what the last check found about it. It also lists what it cannot know, such as which other extensions are installed. It contacts no server.
 - Export and import settings as a file, and import the instance lists from a LibRedirect settings file.
 - Per site, the instance can be Fixed (the one you pick), Auto (stays on the one you pick until a check finds that it does not serve content and another does, then moves to that one and stays there) or Random (one of the instances that served content in your last check, drawn once per browser session). Fixed is the default and nothing changes until you choose otherwise.
 - Wikipedia needs one extra browser permission, which you grant from a button in Options. Until then Wikipedia links open normally.
