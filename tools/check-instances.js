@@ -27,29 +27,10 @@ const GAP_MS = 1000;
 const MAX_BYTES = 262144;
 const MAX_REDIRECTS = 3;
 
-// One page of the kind each front end serves. null: the home page is the only page worth asking for.
-const SAMPLE = {
-  'youtube.com': '/watch?v=dQw4w9WgXcQ',
-  'music.youtube.com': '/explore',
-  'twitter.com': '/jack',
-  'x.com': '/jack',
-  'reddit.com': '/r/privacy',
-  'translate.google.com': '/en/de/hello',
-  'google.com': '/search?q=privacy',
-  'medium.com': null,
-  'imgur.com': '/user/imgur',
-  'quora.com': '/topic/Privacy',
-  'stackoverflow.com': '/questions/11227809/why-is-processing-a-sorted-array-faster-than-processing-an-unsorted-array',
-  'wikipedia.org': '/wiki/Privacy?lang=en',
-  'tumblr.com': '/staff',
-  'twitch.tv': '/twitch'
-};
-
-// What a bot check looks like. Words in the body only count for a short page: a front end's normal page may mention anything.
-const CHALLENGE_BODY = [/Making sure you.?re not a bot/i, /\/\.within\.website\//i, /<title>\s*Just a moment/i, /cdn-cgi\/challenge-platform/i,
-  /<title>[^<]*Checking your browser/i, /Attention Required! \| Cloudflare/i, /Verifying you are human/i, /<title>[^<]*DDoS-Guard/i];
-const CHALLENGE_URL = [/\.gandalf\//, /\/cdn-cgi\/(?:challenge|l\/chk)/];
-const SHORT_PAGE = 30000;
+// One page of the kind each front end serves comes from the site table (site.sample); null: the home page is the only page worth asking for.
+const SAMPLE = Object.fromEntries(PP.SITES.map((s) => [s.key, s.sample]));
+// What counts as content, a bot check, a moved address or an error is decided in src/js/core.js, the same code the extension's own check uses.
+const classify = PP.classifyProbe;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -77,22 +58,6 @@ function get(url, timeoutMs, redirects = 0) {
   });
 }
 
-function classify(res, expectedHost) {
-  if (res.error) return { class: 'error', reason: res.error };
-  const urlMark = CHALLENGE_URL.find((re) => re.test(res.finalUrl));
-  if (urlMark) return { class: 'challenge', reason: 'sent to a check page: ' + new URL(res.finalUrl).pathname.slice(0, 40) };
-  const title = (/<title[^>]*>([^<]*)/i.exec(res.body) || [])[1] || '';
-  const bodyMark = CHALLENGE_BODY.find((re) => re.test(res.body));
-  if (bodyMark && (res.bytes < SHORT_PAGE || bodyMark.test('<title>' + title))) {
-    return { class: 'challenge', reason: 'HTTP ' + res.status + ', bot check page' + (title ? ': ' + title.trim().slice(0, 50) : '') };
-  }
-  const host = new URL(res.finalUrl).hostname;
-  if (res.status < 200 || res.status >= 300) return { class: 'error', reason: 'HTTP ' + res.status };
-  if (res.bytes < 300) return { class: 'error', reason: 'only ' + res.bytes + ' bytes' };
-  if (host !== expectedHost) return { class: 'moved', reason: 'now at ' + host };
-  return { class: 'content', reason: 'HTTP ' + res.status + ', ' + res.bytes + ' bytes' + (title ? ', ' + title.trim().slice(0, 40) : '') };
-}
-
 async function probe(site, base, timeoutMs, state) {
   const host = new URL(base).hostname;
   const paceThenGet = async (url) => {
@@ -110,9 +75,7 @@ async function probe(site, base, timeoutMs, state) {
     const res = await paceThenGet(base + samplePath);
     sample = Object.assign({ url: base + samplePath, status: res.status || null, ms: res.ms }, classify(res, host));
   }
-  let verdict = root.class;
-  if (root.class === 'content' && sample) verdict = sample.class === 'content' ? 'content' : sample.class === 'challenge' ? 'challenge' : 'home page only';
-  return { site, instance: base, verdict, root, sample };
+  return { site, instance: base, verdict: PP.probeVerdict(root, sample), root, sample };
 }
 
 async function main() {

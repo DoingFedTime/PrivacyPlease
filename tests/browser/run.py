@@ -21,7 +21,7 @@ from check import Check  # noqa: E402
 from drivers import make_driver  # noqa: E402
 from mockweb import MockWeb  # noqa: E402
 
-SUITES = ['network', 'controls', 'redirects', 'wikipedia', 'backup', 'original', 'custom', 'addons', 'hostile', 'regex', 'concurrent']
+SUITES = ['network', 'health', 'controls', 'redirects', 'wikipedia', 'backup', 'original', 'custom', 'addons', 'hostile', 'regex', 'concurrent']
 # not in the default run: needs AXE_CORE_JS (a path to axe.min.js)
 OPTIONAL = ['a11y']
 # helper add-ons a suite needs loaded next to the extension
@@ -32,8 +32,10 @@ def fresh_settings(drv):
     """Puts the extension back to its defaults, so that what one suite changes does not leak into the next."""
     tab = drv.ext_tab('html/options.html')
     try:
-        tab.eval('''if (typeof PP === 'undefined') return null;  // an older page that does not know the message
-          return await (globalThis.browser || chrome).runtime.sendMessage({ action: 'reset' });''')
+        tab.eval('''if (typeof PP === 'undefined') return null;  // an older page that does not know the messages
+          const api = globalThis.browser || chrome;
+          await api.runtime.sendMessage({ action: 'clearHealth' });
+          return await api.runtime.sendMessage({ action: 'reset' });''')
     finally:
         tab.close()
 

@@ -16,7 +16,7 @@ const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)
 /**
  * options:
  *   platform  'chrome' (declarativeNetRequest) or 'firefox' (webRequest)
- *   local, sync  what the storage areas hold when the background starts
+ *   local, sync, session  what the storage areas hold when the background starts
  *   storageDelay  milliseconds every storage call takes
  *   ruleDelay     milliseconds every rule change takes
  *   missing   dotted names of API members to leave out, for example 'storage.session' or 'tabs.onRemoved'
@@ -26,7 +26,7 @@ function makeApi(options = {}) {
   const platform = options.platform || 'chrome';
   const storageDelay = options.storageDelay === undefined ? 2 : options.storageDelay;
   const ruleDelay = options.ruleDelay === undefined ? 2 : options.ruleDelay;
-  const data = { local: clone(options.local) || {}, sync: clone(options.sync) || {}, session: {} };
+  const data = { local: clone(options.local) || {}, sync: clone(options.sync) || {}, session: clone(options.session) || {} };
   const calls = { storageSets: [], ruleChanges: [], listeners: {}, tabUpdates: [] };
   const area = (name) => ({
     async get(keys) {

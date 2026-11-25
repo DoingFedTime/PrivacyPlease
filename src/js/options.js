@@ -11,15 +11,19 @@ async function send(action, data) {
 const masterToggle = document.getElementById('master-toggle');
 const stripToggle = document.getElementById('strip-toggle');
 const checkBtn = document.getElementById('check-btn');
+const stopBtn = document.getElementById('check-stop');
+const forgetBtn = document.getElementById('forget-btn');
 const fixBtn = document.getElementById('fix-btn');
 const sitesContainer = document.getElementById('sites-container');
 const messageBox = document.getElementById('message');
 const updateNote = document.getElementById('update-note');
-let state = { extensionEnabled: true, stripTracking: true, sites: {} };
-const health = {}; // instance URL -> { up, ms } once checked
-const CHECK_TIMEOUT_MS = 8000;
-const CHECK_PARALLEL = 6;
+let state = { extensionEnabled: true, stripTracking: true, sites: {}, health: {} };
+const CHECK_TIMEOUT_MS = 10000;
+const CHECK_MAX_BYTES = 262144;
+const MODE_TEXT = { fixed: 'Fixed', auto: 'Auto', random: 'Random' };
+const STATE_TEXT = { content: 'serves content', challenge: 'needs a browser check', down: 'down' };
 let messageTimer = null;
+let running = null; // { stop } while a check is under way
 
 function say(text, isError, sticky) {
   messageBox.textContent = text;
@@ -35,49 +39,156 @@ function el(tag, className, text) {
   return node;
 }
 
-/** Does the server answer at all? A no-cors fetch needs no host permission; the response is opaque, so only network errors count as down. */
-async function ping(base) {
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), CHECK_TIMEOUT_MS);
-  const started = Date.now();
-  try {
-    await fetch(base + '/', { mode: 'no-cors', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal });
-    return { up: true, ms: Date.now() - started };
-  } catch (e) {
-    return { up: false };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /** Redraw, unless the user is typing a custom instance (a redraw would wipe it). */
 function renderUnlessTyping() {
   if (!document.querySelector('.custom-input-container[style*="block"]')) render();
 }
 
-async function checkAll(urls) {
-  const queue = Array.from(new Set(urls));
-  checkBtn.disabled = true;
-  const workers = Array.from({ length: CHECK_PARALLEL }, async () => {
-    while (queue.length) {
-      const url = queue.shift();
-      health[url] = await ping(url);
-      renderUnlessTyping();
-    }
-  });
-  await Promise.all(workers);
-  checkBtn.disabled = false;
-  renderUnlessTyping();
+/**
+ * Asks the browser for access to some hosts. Only ever called from a click: the browser requires that, and a request that
+ * nobody clicked for would be a request the user could not explain. Where the page can tell it was not started by the user it
+ * refuses without asking.
+ */
+async function askPermission(origins) {
+  if (!navigator.userActivation || !navigator.userActivation.isActive) throw new Error('Access can only be requested from a click');
+  return api.permissions.request({ origins });
+}
+
+const healthOf = (url) => state.health[url] || null;
+const isUp = (url) => PP.rankOf(healthOf(url), Date.now()) === 0;
+
+function ago(at) {
+  const days = Math.floor((Date.now() - at) / 86400000);
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago';
+}
+
+function stateText(url) {
+  const h = healthOf(url);
+  if (!h) return '';
+  if (PP.rankOf(h, Date.now()) === null) return 'last checked ' + ago(h.at) + ', too old to rely on';
+  return STATE_TEXT[h.state] + ', checked ' + ago(h.at);
 }
 
 function firstWorking(site) {
-  return site.instances.concat(site.customInstances).find((u) => health[u] && health[u].up);
+  return site.instances.concat(site.customInstances).find(isUp);
 }
 
 function instanceLabel(url) {
-  const h = health[url];
-  if (!h) return url;
-  return url + (h.up ? ' (answers, ' + h.ms + ' ms)' : ' (not answering)');
+  const text = stateText(url);
+  return text ? url + ' (' + text + ')' : url;
+}
+
+/** One request a second, however many checks run: the next request waits until a second has passed since the last one started. */
+let lastRequestAt = 0;
+async function pace() {
+  const wait = lastRequestAt + PP.CHECK_GAP_MS - Date.now();
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  lastRequestAt = Date.now();
+}
+
+/** Reads at most CHECK_MAX_BYTES of an answer. */
+async function readLimited(res) {
+  const reader = res.body ? res.body.getReader() : null;
+  const chunks = [];
+  let bytes = 0;
+  while (reader && bytes < CHECK_MAX_BYTES) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    bytes += value.length;
+  }
+  if (reader) reader.cancel().catch(() => {});
+  const all = new Uint8Array(Math.min(bytes, CHECK_MAX_BYTES));
+  let at = 0;
+  for (const c of chunks) { const part = c.subarray(0, all.length - at); all.set(part, at); at += part.length; if (at >= all.length) break; }
+  return { bytes: all.length, body: new TextDecoder('utf-8').decode(all) };
+}
+
+/** One plain GET with no cookies and no referrer. Resolves with what came back, or { error }; never throws. */
+async function fetchPage(url) {
+  await pace();
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), CHECK_TIMEOUT_MS);
+  const started = Date.now();
+  try {
+    const res = await fetch(url, { redirect: 'follow', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal, headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' } });
+    if (!/^https:\/\//.test(res.url)) return { error: 'sent to an address that is not https', ms: Date.now() - started };
+    const page = await readLimited(res);
+    return { status: res.status, finalUrl: res.url, bytes: page.bytes, body: page.body, ms: Date.now() - started };
+  } catch (e) {
+    return { error: e && e.name === 'AbortError' ? 'no answer within ' + CHECK_TIMEOUT_MS / 1000 + ' seconds' : 'no readable answer (no connection, a certificate problem, or sent to another server)', ms: Date.now() - started };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The home page, then (when that serves content) one page of the kind the site sends people to. At most two requests. */
+async function probeInstance(site, base) {
+  const host = new URL(base).hostname;
+  const rootRes = await fetchPage(base + '/');
+  const root = PP.classifyProbe(rootRes, host);
+  const sample = site.sample && root.class === 'content' ? PP.classifyProbe(await fetchPage(base + site.sample), host) : null;
+  const verdict = PP.healthOf(root, sample);
+  return { url: base, state: verdict.state, reason: verdict.reason, ms: rootRes.ms };
+}
+
+function setChecking(on) {
+  for (const b of document.querySelectorAll('#check-btn, .check-site-btn')) b.disabled = on;
+  stopBtn.hidden = !on;
+}
+
+/**
+ * Checks the built-in instances of the given sites. Runs from a click: the browser is asked for access to just those servers
+ * first (a refusal ends it, nothing is contacted), then every instance is asked for its home page and one sample page, a second
+ * apart. The results go to the background, which keeps them on this device and lets Auto sites move.
+ */
+async function runCheck(keys) {
+  if (running) return;
+  const origins = Array.from(new Set(keys.flatMap((k) => state.sites[k].checkPatterns)));
+  let granted;
+  try { granted = await askPermission(origins); } catch (err) { return say('Could not ask for access: ' + err.message, true); }
+  if (!granted) return say('Access was not granted, so nothing was checked and no server was contacted.', true);
+  running = { stop: false };
+  setChecking(true);
+  const total = new Set(keys.flatMap((k) => state.sites[k].instances)).size;
+  const done = new Set();
+  const found = { content: 0, challenge: 0, down: 0 };
+  const moves = [];
+  let summary = '';
+  let failed = false;
+  try {
+    for (const key of keys) {
+      const site = PP.SITES.find((s) => s.key === key);
+      const batch = [];
+      for (const url of site.instances) {
+        if (running.stop || done.has(url)) continue;
+        say('Checking ' + site.label + ': ' + url.replace('https://', '') + ' (' + (done.size + 1) + ' of ' + total + ')...', false, true);
+        const result = await probeInstance(site, url);
+        done.add(url);
+        found[result.state]++;
+        batch.push(result);
+      }
+      if (!batch.length) continue;
+      const answer = await send('recordHealth', batch);
+      state.health = answer.health;
+      for (const m of answer.switched || []) {
+        moves.push(m.label + ' moved from ' + m.from.replace('https://', '') + ' to ' + m.to.replace('https://', ''));
+        if (state.sites[m.key] && state.sites[m.key].preferredInstance === m.from) state.sites[m.key].preferredInstance = m.to;
+      }
+      renderUnlessTyping();
+    }
+    summary = (running.stop ? 'Stopped. ' : '') + 'Checked ' + done.size + ' instances: ' + found.content + ' serve content, ' + found.challenge + ' need a browser check, ' + found.down + ' down.' +
+      (moves.length ? ' Auto: ' + moves.join('; ') + '.' : '');
+  } catch (err) {
+    summary = 'The check stopped: ' + err.message;
+    failed = true;
+  } finally {
+    running = null;
+    setChecking(false);
+    renderUnlessTyping();
+  }
+  // Said last: once the result is on the page the buttons are back and the page will not be redrawn again.
+  say(summary, failed, true);
 }
 
 /** "*://*.wikipedia.org/*" -> "wikipedia.org" */
@@ -88,7 +199,7 @@ function domainsOf(patterns) {
 /** Asks the browser for access to an optional site. Runs straight from the click, as browsers require. */
 async function requestAccess(site) {
   try {
-    const granted = await api.permissions.request({ origins: site.permissionPatterns });
+    const granted = await askPermission(site.permissionPatterns);
     if (!granted) return say('Access was not granted, so ' + site.label + ' links stay on ' + site.label + '.', true);
     const fresh = await send('getSettings');
     for (const [key, s] of Object.entries(state.sites)) s.needsPermission = fresh.sites[key].needsPermission; // keep unsaved edits
@@ -126,28 +237,47 @@ function siteCard(key, site) {
     row.appendChild(allow);
     body.appendChild(row);
   }
+  const modeRow = el('div', 'mode-row');
+  const modeLabel = el('label', '', 'Instance choice:');
+  const modeSelect = el('select', 'mode-select');
+  modeSelect.id = 'mode-' + key;
+  modeLabel.htmlFor = modeSelect.id;
+  for (const mode of PP.MODES) modeSelect.appendChild(new Option(MODE_TEXT[mode], mode, false, mode === site.mode));
+  modeSelect.value = site.mode;
+  modeSelect.addEventListener('change', () => { site.mode = modeSelect.value; renderUnlessTyping(); });
+  modeRow.append(modeLabel, modeSelect);
+  body.appendChild(modeRow);
+  const modeHint = el('p', 'mode-hint');
+  if (site.mode === 'auto') modeHint.textContent = 'Stays on the instance below. When a check finds that it does not serve content and another one does, it moves to that one and stays there.';
+  else if (site.mode === 'random') {
+    modeHint.textContent = 'Uses one of the instances that served content in your last check, drawn once per browser session. The instance below is used until an instance has been checked.' +
+      (site.inUse !== site.preferredInstance ? ' In use now: ' + site.inUse + '.' : '');
+  } else modeHint.textContent = 'Always uses the instance below.';
+  body.appendChild(modeHint);
+
   const selector = el('div', 'instance-selector');
-  const label = el('label', '', 'Preferred Instance:');
+  const label = el('label', '', site.mode === 'random' ? 'Instance until one has been checked:' : 'Preferred Instance:');
   const select = el('select', 'instance-select');
   select.id = 'instance-' + key;
   label.htmlFor = select.id;
   for (const url of site.instances) select.appendChild(new Option(instanceLabel(url), url, false, url === site.preferredInstance));
   if (site.customInstances.length) {
     const group = document.createElement('optgroup');
-    group.label = 'Custom';
+    group.label = 'Custom (these cannot be checked)';
     for (const url of site.customInstances) group.appendChild(new Option(instanceLabel(url), url, false, url === site.preferredInstance));
     select.appendChild(group);
   }
   select.value = site.preferredInstance;
-  select.addEventListener('change', () => { site.preferredInstance = select.value; });
+  select.addEventListener('change', () => { site.preferredInstance = select.value; renderUnlessTyping(); });
   const badge = el('span', 'health-badge');
-  const mine = health[site.preferredInstance];
-  if (mine) {
-    badge.textContent = mine.up ? 'answers' : 'not answering';
-    badge.classList.add(mine.up ? 'up' : 'down');
+  const mine = healthOf(site.preferredInstance);
+  if (mine && PP.rankOf(mine, Date.now()) !== null) {
+    badge.textContent = STATE_TEXT[mine.state];
+    badge.classList.add(mine.state === 'content' ? 'up' : mine.state === 'challenge' ? 'warn' : 'down');
   }
   selector.append(label, select, badge);
-  if (mine && !mine.up) {
+  const worse = mine && PP.rankOf(mine, Date.now()) > 0;
+  if (worse) {
     const better = firstWorking(site);
     if (better) {
       const use = el('button', 'use-working-btn', 'Use ' + better.replace('https://', ''));
@@ -157,6 +287,13 @@ function siteCard(key, site) {
     }
   }
   body.appendChild(selector);
+  if (mine && PP.rankOf(mine, Date.now()) !== null) body.appendChild(el('p', 'health-detail', 'Last check of this instance: ' + mine.reason));
+
+  const check = el('button', 'check-site-btn', 'Check ' + site.label + ' instances');
+  check.type = 'button';
+  check.disabled = !!running;
+  check.addEventListener('click', () => runCheck([key]));
+  body.appendChild(check);
 
   const section = el('div', 'custom-instance-section');
   const addCustom = el('button', 'add-custom-btn', '+ Add Custom Instance');
@@ -241,20 +378,20 @@ function render() {
   showUpdateNote(state.notice);
   masterToggle.checked = state.extensionEnabled;
   stripToggle.checked = state.stripTracking;
-  fixBtn.hidden = !Object.values(state.sites).some((s) => health[s.preferredInstance] && !health[s.preferredInstance].up && firstWorking(s));
+  fixBtn.hidden = !Object.values(state.sites).some((s) => PP.rankOf(healthOf(s.preferredInstance), Date.now()) > 0 && firstWorking(s));
   sitesContainer.textContent = '';
   for (const [key, site] of Object.entries(state.sites)) sitesContainer.appendChild(siteCard(key, site));
 }
 
 async function load() {
-  // Opening this page contacts nobody. Instances are only asked when the user presses "Check instances".
+  // Opening this page contacts nobody. Instances are only asked when the user presses one of the check buttons.
   try { state = await send('getSettings'); render(); } catch (err) { say('Could not load settings: ' + err.message, true); }
 }
 
 async function save() {
   const sites = {};
   for (const [key, s] of Object.entries(state.sites)) {
-    sites[key] = { enabled: s.enabled, preferredInstance: s.preferredInstance, customInstances: s.customInstances };
+    sites[key] = { enabled: s.enabled, mode: s.mode, preferredInstance: s.preferredInstance, customInstances: s.customInstances };
   }
   try {
     state = await send('saveSettings', { extensionEnabled: masterToggle.checked, stripTracking: stripToggle.checked, sites });
@@ -318,18 +455,15 @@ async function reset() {
 
 masterToggle.addEventListener('change', () => { state.extensionEnabled = masterToggle.checked; });
 stripToggle.addEventListener('change', () => { state.stripTracking = stripToggle.checked; });
-checkBtn.addEventListener('click', () => {
-  say('Checking every instance...');
-  checkAll(Object.values(state.sites).flatMap((s) => s.instances.concat(s.customInstances))).then(() => {
-    const up = Object.keys(health).filter((u) => health[u].up).length;
-    say(up + ' of ' + Object.keys(health).length + ' instances answered', false, true);
-  });
+checkBtn.addEventListener('click', () => runCheck(Object.keys(state.sites)));
+stopBtn.addEventListener('click', () => { if (running) running.stop = true; });
+forgetBtn.addEventListener('click', async () => {
+  try { state.health = (await send('clearHealth')).health; render(); say('Check results forgotten'); } catch (err) { say('Could not forget: ' + err.message, true); }
 });
 fixBtn.addEventListener('click', () => {
   let n = 0;
   for (const s of Object.values(state.sites)) {
-    const h = health[s.preferredInstance];
-    const better = h && !h.up ? firstWorking(s) : null;
+    const better = PP.rankOf(healthOf(s.preferredInstance), Date.now()) > 0 ? firstWorking(s) : null;
     if (better) { s.preferredInstance = better; n++; }
   }
   render();

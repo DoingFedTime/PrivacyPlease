@@ -107,6 +107,18 @@ def wait_ready(drv, site='youtube.com'):
     tab.close()
 
 
+def auto_grant(drv):
+    """Firefox: lets a permission request from a click be granted without the dialog nobody can answer headless.
+    Chromium has no such switch; its suites run on a copy that already holds the permissions (run.py --grant-optional)."""
+    if drv.name != 'firefox':
+        return
+    drv.d.set_context('chrome')
+    try:
+        drv.d.execute_script("Services.prefs.setBoolPref('extensions.webextOptionalPermissionPrompts', false)")
+    finally:
+        drv.d.set_context('content')
+
+
 def load_cases():
     from pathlib import Path
     return json.loads((Path(__file__).resolve().parents[2] / 'cases.json').read_text())['cases']

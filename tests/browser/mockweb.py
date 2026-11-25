@@ -3,7 +3,9 @@
 Every request a browser makes while a test runs ends up here, so a test can say exactly which hosts were
 contacted. CONNECT tunnels are answered with a self-signed certificate (the browsers are started with
 certificate errors ignored), and every host serves a tiny page whose title is its own host and path.
-`down.example` accepts the connection and then drops it, like a dead instance.
+`down.example` accepts the connection and then drops it, like a dead instance. A test can make any other host behave
+differently with MockWeb.behave(host, fn): `fn(path)` returns (status, body) or (status, body, headers), or None to drop the
+connection after the TLS handshake. It is how a test plays an instance that answers 502, a bot check page or a redirect.
 """
 import socket
 import socketserver
@@ -95,18 +97,29 @@ class _Handler(socketserver.BaseRequestHandler):
             headers[k.strip().lower()] = v.strip()
         return lines[0], headers
 
-    @staticmethod
-    def _respond(sock, host, path):
+    REASONS = {200: 'OK', 301: 'Moved Permanently', 403: 'Forbidden', 404: 'Not Found', 429: 'Too Many Requests',
+               502: 'Bad Gateway', 503: 'Service Unavailable', 530: 'Origin DNS error'}
+
+    def _respond(self, sock, host, path):
         if host.startswith('down.'):
             return
-        body = page(host, path).encode()
-        sock.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\nContent-Length: '
-                     + str(len(body)).encode() + b'\r\n\r\n' + body)
+        behave = self.server.mock.behaviours.get(host)
+        if behave is not None:
+            answer = behave(path)
+            if answer is None:
+                return
+            status, text = answer[0], answer[1]
+            extra = ''.join(f'{k}: {v}\r\n' for k, v in (answer[2] if len(answer) > 2 else {}).items())
+        else:
+            status, text, extra = 200, page(host, path), ''
+        body = text.encode()
+        sock.sendall(f'HTTP/1.1 {status} {self.REASONS.get(status, "Status")}\r\nContent-Type: text/html; charset=utf-8\r\n{extra}Connection: close\r\nContent-Length: {len(body)}\r\n\r\n'.encode() + body)
 
 
 class MockWeb:
     def __init__(self):
         self.entries = []
+        self.behaviours = {}
         self._lock = threading.Lock()
         self._tmp = tempfile.TemporaryDirectory(prefix='pp-mockweb-')
         cert, key = Path(self._tmp.name) / 'cert.pem', Path(self._tmp.name) / 'key.pem'
@@ -128,6 +141,16 @@ class MockWeb:
     def clear(self):
         with self._lock:
             self.entries.clear()
+
+    def behave(self, host, fn):
+        """Makes `host` answer with fn(path) from now on (see the top of this file); fn=None puts it back to the default page."""
+        if fn is None:
+            self.behaviours.pop(host, None)
+        else:
+            self.behaviours[host] = fn
+
+    def reset_behaviours(self):
+        self.behaviours.clear()
 
     def hosts(self, ignore=()):
         """Every distinct host contacted since the last clear(), except hosts under the `ignore` domains."""

@@ -30,7 +30,7 @@ test('no update address and no extra identity fields', () => {
 test('host permissions are exactly the hosts the site table needs, and Wikipedia is asked for from a button', () => {
   for (const m of [chrome, firefox]) {
     assert.deepEqual([...m.host_permissions].sort(), PP.requiredPatterns().sort());
-    assert.deepEqual([...m.optional_host_permissions].sort(), PP.optionalPatterns().sort());
+    assert.deepEqual([...m.optional_host_permissions].sort(), PP.optionalPatterns().concat(PP.instancePatterns()).sort());
     assert.deepEqual(PP.optionalPatterns(), ['*://*.wikipedia.org/*']);
     assert.equal(m.host_permissions.some((h) => h.includes('wikipedia')), false, 'an update must not add a warning');
   }
@@ -40,4 +40,16 @@ test('host permissions are exactly the hosts the site table needs, and Wikipedia
 test('Chrome asks only for what the redirects need', () => {
   assert.deepEqual([...chrome.permissions].sort(), ['activeTab', 'declarativeNetRequestWithHostAccess', 'storage']);
   assert.deepEqual([...firefox.permissions].sort(), ['storage', 'webRequest', 'webRequestBlocking']);
+});
+
+test('a check can only ask the browser for the servers of the built-in instances, one https host each, never a wildcard', () => {
+  const hosts = new Set(PP.SITES.flatMap((s) => s.instances.map((u) => new URL(u).host)));
+  assert.deepEqual(PP.instancePatterns().sort(), [...hosts].map((h) => 'https://' + h + '/*').sort());
+  for (const m of [chrome, firefox]) {
+    const extra = m.optional_host_permissions.filter((p) => !PP.optionalPatterns().includes(p));
+    assert.deepEqual(extra.sort(), PP.instancePatterns().sort());
+    for (const p of extra) assert.match(p, /^https:\/\/[a-z0-9.-]+\/\*$/, p);
+    // optional permissions carry no install or update warning, so nothing of them may appear among the required ones
+    for (const p of extra) assert.equal(m.host_permissions.includes(p), false, p);
+  }
 });

@@ -448,9 +448,51 @@ input:checked + .slider:before {
   color: #1e8449;
 }
 
+.health-badge.warn {
+  color: #7a4f00;
+  font-weight: bold;
+}
+
 .health-badge.down {
   color: #b03a2e;
   font-weight: bold;
+}
+
+.mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.mode-select {
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid #ddd;
+  background-color: #fff;
+}
+
+.mode-hint, .health-detail {
+  margin: 6px 0 0 0;
+  font-size: 12px;
+  color: #596668;
+}
+
+.check-site-btn {
+  margin-top: 10px;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 4px;
+  background-color: #2471a3;
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.check-site-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .use-working-btn {

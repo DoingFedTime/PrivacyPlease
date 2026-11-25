@@ -10,8 +10,13 @@ const HAS_DNR = !!(api.declarativeNetRequest && api.declarativeNetRequest.update
 
 const KEYS = ['extensionEnabled', 'stripTracking', 'siteSettings'];
 const NOTICE_KEY = 'updateNotice';
+const HEALTH_KEY = 'instanceHealth';   // what the last checks found: instance -> { state, reason, ms, at }. Stays on this device.
+const PICKS_KEY = 'picks';             // the instance each Random site uses in this browser session (storage.session)
 const LEGACY_KEYS = ['redirectSettings', 'extensionEnabled', 'siteSettings'];
 let settings = PP.defaultSettings();
+let health = {};            // see HEALTH_KEY
+let picks = {};             // see PICKS_KEY
+let active = settings;      // what the rules are built from: `settings`, with each Random site on the instance it drew
 let notice = null;          // "what changed" note for people who updated from 1.0.x; null once dismissed
 let migrated = null;        // result of the one-time migration on this start, if it ran
 const PLATFORM = HAS_DNR ? 'chrome' : 'firefox';
@@ -33,18 +38,28 @@ async function persist(next) {
   await api.storage.local.set({ extensionEnabled: next.extensionEnabled, stripTracking: next.stripTracking, siteSettings: next.siteSettings });
 }
 
-/** Makes the browser's redirect rules match `settings`. No-op on Firefox, which asks us per request. */
+/** Makes the browser's redirect rules match `active`. No-op on Firefox, which asks us per request. */
 async function applyRules() {
   if (!HAS_DNR) return;
-  const wanted = PP.buildDnrRules(settings);
+  const wanted = PP.buildDnrRules(active);
   const current = await api.declarativeNetRequest.getDynamicRules();
   if (JSON.stringify(current) === JSON.stringify(wanted)) return;
   await api.declarativeNetRequest.updateDynamicRules({ removeRuleIds: current.map((r) => r.id), addRules: wanted });
 }
 
+/** Works out which instance every Random site uses, then brings the rules in line. Call after anything that changed the settings or the results of a check. */
+async function settle() {
+  picks = PP.updatePicks(settings, health, picks, Date.now());
+  active = PP.withPicks(settings, picks);
+  try { await api.storage.session.set({ [PICKS_KEY]: picks }); } catch (e) { /* no session storage: the draw is repeated when the background restarts */ }
+  await applyRules();
+}
+
 const ready = exclusive(async () => {
-  const stored = await api.storage.local.get(KEYS.concat(NOTICE_KEY));
+  const stored = await api.storage.local.get(KEYS.concat(NOTICE_KEY, HEALTH_KEY));
   notice = stored[NOTICE_KEY] || null;
+  health = PP.normalizeHealth(stored[HEALTH_KEY]);
+  try { picks = (await api.storage.session.get(PICKS_KEY))[PICKS_KEY] || {}; } catch (e) { picks = {}; }
   if (!stored.siteSettings && stored.extensionEnabled === undefined) {
     // First start of this version. Versions before 1.1 kept their settings in storage.sync (Chrome: extensionEnabled and
     // siteSettings, Firefox: redirectSettings). Take them over once; settings now stay on this device.
@@ -57,7 +72,7 @@ const ready = exclusive(async () => {
   } else {
     settings = PP.normalize(stored);
   }
-  await applyRules();
+  await settle();
 }).catch((e) => console.error('Privacy Please: startup failed', e));
 
 async function setNotice(next) {
@@ -88,7 +103,7 @@ async function grantedSites() {
 
 /** What the popup and options page render: the settings, which optional sites are usable, and the note if there is one. */
 async function view() {
-  return Object.assign(PP.describe(settings, await grantedSites()), { notice });
+  return Object.assign(PP.describe(settings, await grantedSites(), { health, inUse: active }), { notice });
 }
 
 // "Open the original" for one tab. Firefox decides per request, so it keeps a list of tabs to leave alone and remembers
@@ -112,7 +127,7 @@ if (!HAS_DNR) {
       await ready;
       await tabsLoaded;
       if (tabState.skip.includes(details.tabId)) return {};
-      const to = PP.computeRedirect(details.url, settings);
+      const to = PP.computeRedirect(details.url, active);
       if (!to) return {};
       if (details.tabId >= 0) { tabState.originals[details.tabId] = details.url; saveTabs(); }
       return { redirectUrl: to };
@@ -156,6 +171,26 @@ async function openOriginal(tabId, url) {
   return original;
 }
 
+/**
+ * Stores the results of a check, [{ url, state, reason, ms }], and lets Auto sites move off an instance that does not serve
+ * content. Answers with what is known now and which sites moved.
+ */
+async function recordHealth(results) {
+  const switched = await exclusive(async () => {
+    const now = Date.now();
+    const merged = PP.mergeHealth(health, results, now);
+    await api.storage.local.set({ [HEALTH_KEY]: merged });
+    health = merged;
+    const auto = PP.applyAuto(settings, health, now);
+    if (auto.switched.length) { await persist(auto.settings); settings = auto.settings; }
+    await settle();
+    return auto.switched;
+  });
+  const answer = await view();
+  answer.switched = switched;
+  return answer;
+}
+
 api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (sender.id !== api.runtime.id || !message) return false;
   (async () => {
@@ -169,21 +204,30 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     if (message.action === 'exportSettings') return PP.exportSettings(settings, api.runtime.getManifest().version);
     if (message.action === 'dismissNotice') { await exclusive(() => setNotice(null)); return await view(); }
+    if (message.action === 'recordHealth') return await recordHealth(message.data);
+    if (message.action === 'clearHealth') {
+      await exclusive(async () => { await api.storage.local.remove(HEALTH_KEY); health = {}; await settle(); });
+      return await view();
+    }
     if (message.action !== 'saveSettings' && message.action !== 'reset' && message.action !== 'importSettings') throw new Error('Unknown action: ' + message.action);
     // Read, change, store, apply: nothing else may change the settings in between, or its change would be lost.
-    const report = await exclusive(async () => {
+    const done = await exclusive(async () => {
       let next;
-      let found = null;
+      let report = null;
       if (message.action === 'saveSettings') next = PP.applyChange(settings, message.data);
       else if (message.action === 'reset') next = PP.defaultSettings();
-      else ({ settings: next, report: found } = PP.importSettings(settings, message.data));
+      else ({ settings: next, report } = PP.importSettings(settings, message.data));
+      // A site on Auto that is on an instance the last check found wanting moves at once, not at the next check.
+      const auto = PP.applyAuto(next, health, Date.now());
       // Store first: if that fails (disk full) neither the rules nor what the UI shows change.
-      await persist(next);
-      settings = next;
-      await applyRules();
-      return found;
+      await persist(auto.settings);
+      settings = auto.settings;
+      await settle();
+      return { report, switched: auto.switched };
     });
-    return report ? Object.assign(await view(), { report }) : await view();
+    const answer = await view();
+    if (done.switched.length) answer.switched = done.switched;
+    return done.report ? Object.assign(answer, { report: done.report }) : answer;
   })().then(
     (result) => sendResponse({ ok: true, result }),
     (err) => sendResponse({ ok: false, error: String(err && err.message ? err.message : err) })

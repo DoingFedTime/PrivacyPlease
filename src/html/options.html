@@ -42,9 +42,11 @@
           <span>Remove tracking parameters (utm_*, fbclid, gclid, si and similar) from redirected links</span>
         </div>
         <div class="health-row">
-          <button id="check-btn" class="secondary-btn" type="button">Check instances</button>
-          <button id="fix-btn" class="secondary-btn" type="button" hidden>Switch unreachable ones to the first working instance</button>
-          <p class="hint">Opening this page contacts nobody. The button asks every instance in the lists for its home page, so each of those servers sees your address, the same as when a redirect sends you there. The request carries no cookies and nothing about what you browse. It cannot see HTTP errors or bot-check pages, only whether the server answers at all.</p>
+          <button id="check-btn" class="secondary-btn" type="button">Check all instances</button>
+          <button id="check-stop" class="secondary-btn" type="button" hidden>Stop checking</button>
+          <button id="fix-btn" class="secondary-btn" type="button" hidden>Move every site whose instance does not serve content to one that does</button>
+          <button id="forget-btn" class="secondary-btn" type="button">Forget check results</button>
+          <p class="hint">Opening this page contacts nobody. A check starts only when you press one of the check buttons, and the browser first asks your permission to reach the servers of the instances in the list. It then asks each of them for its home page and for one sample page, one request a second, with no cookies and nothing about what you browse. Each of those servers sees your address, the same as when a redirect sends you there. The result for each instance is one of "serves content", "needs a browser check" (a bot check page came back) or "down" (no answer, or an error such as 502 or 530), and it is kept on this device only. Nothing is sent anywhere else and no list is downloaded. Addresses you add yourself are not checked.</p>
         </div>
       </div>
 

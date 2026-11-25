@@ -10,6 +10,15 @@
   const MAX_CUSTOM = 10;       // custom instances per site
   const MAX_IMPORT_ENTRIES = 100; // addresses read per site from an imported file
   const MAX_INSTANCE_LEN = 200;
+  // How a site picks its instance. fixed: the one chosen in Options. auto: the chosen one, until a check shows it does not serve
+  // content and another instance does, then that one (and it stays until the same happens to it). random: one of the instances
+  // that served content in the last check, drawn once per browser session.
+  const MODES = ['fixed', 'auto', 'random'];
+  // What a check can say about an instance. Results older than HEALTH_MAX_AGE_MS count as unknown.
+  const HEALTH_STATES = ['content', 'challenge', 'down'];
+  const HEALTH_MAX_AGE_MS = 14 * 24 * 3600 * 1000;
+  const CHECK_GAP_MS = 1000;   // at most one request a second while checking
+  const MAX_REASON_LEN = 90;
   // Query parameters that only exist to follow you around. Removed on redirect when "remove tracking" is on.
   // Values that matter to the page (YouTube v= and t=, search q=) are never in this list.
   const TRACKING_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'utm_id', 'utm_name', 'utm_brand',
@@ -45,9 +54,11 @@
   // instance and \1 \2 are capture groups. Regexes must stay inside the RE2 subset (no lookahead).
   // declarativeNetRequest only replaces the part of the URL the regex matched and keeps the rest, so every
   // redirect regex must consume the whole URL (up to a #fragment); tests/unit enforces it.
+  // `sample` is one page of the kind the front end serves, which a check asks for after the home page (null: the home page only).
   const SITES = [
     {
       key: 'youtube.com', label: 'YouTube', frontend: 'Invidious',
+      sample: '/watch?v=dQw4w9WgXcQ',
       hosts: ['youtube.com', 'www.youtube.com', 'm.youtube.com'],
       track: '^https?://(?:www\\.|m\\.)?youtube\\.com/',
       trackParams: ['si', 'feature', 'pp'],
@@ -60,6 +71,7 @@
     },
     {
       key: 'music.youtube.com', label: 'YouTube Music', frontend: 'Beatbump',
+      sample: '/explore',
       hosts: ['music.youtube.com'],
       track: '^https?://music\\.youtube\\.com/',
       trackParams: ['si', 'feature', 'pp'],
@@ -68,6 +80,7 @@
     },
     {
       key: 'twitter.com', label: 'Twitter', frontend: 'Nitter',
+      sample: '/jack',
       hosts: ['twitter.com', 'www.twitter.com', 'mobile.twitter.com'],
       track: '^https?://(?:www\\.|mobile\\.)?twitter\\.com/',
       trackParams: ['s', 't'],
@@ -76,6 +89,7 @@
     },
     {
       key: 'x.com', label: 'X', frontend: 'Nitter',
+      sample: '/jack',
       hosts: ['x.com', 'www.x.com'],
       track: '^https?://(?:www\\.)?x\\.com/',
       trackParams: ['s', 't'],
@@ -84,6 +98,7 @@
     },
     {
       key: 'reddit.com', label: 'Reddit', frontend: 'Redlib',
+      sample: '/r/privacy',
       hosts: ['reddit.com', 'www.reddit.com', 'old.reddit.com', 'new.reddit.com', 'np.reddit.com'],
       track: '^https?://(?:www\\.|old\\.|new\\.|np\\.)?reddit\\.com/',
       trackParams: ['share_id', 'ref', 'ref_source', 'rdt', 'correlation_id'],
@@ -93,6 +108,7 @@
     },
     {
       key: 'translate.google.com', label: 'Google Translate', frontend: 'Lingva',
+      sample: '/en/de/hello',
       hosts: ['translate.google.com'],
       instances: ['https://lingva.ml', 'https://lingva.garudalinux.org'],
       track: '^https?://translate\\.google\\.com/',
@@ -101,6 +117,7 @@
     },
     {
       key: 'google.com', label: 'Google Search', frontend: 'SearXNG',
+      sample: '/search?q=privacy',
       hosts: ['google.com', 'www.google.com'],
       track: '^https?://(?:www\\.)?google\\.com/search',
       trackTail: '\\?',
@@ -112,6 +129,7 @@
     },
     {
       key: 'medium.com', label: 'Medium', frontend: 'Scribe',
+      sample: null,
       hosts: ['medium.com', 'www.medium.com'],
       track: '^https?://(?:www\\.)?medium\\.com/',
       trackParams: ['source', 'sk'],
@@ -120,6 +138,7 @@
     },
     {
       key: 'imgur.com', label: 'Imgur', frontend: 'rimgo',
+      sample: '/user/imgur',
       hosts: ['imgur.com', 'www.imgur.com'],
       track: '^https?://(?:www\\.)?imgur\\.com/',
       trackParams: [],
@@ -128,6 +147,7 @@
     },
     {
       key: 'stackoverflow.com', label: 'Stack Overflow', frontend: 'AnonymousOverflow',
+      sample: '/questions/11227809/why-is-processing-a-sorted-array-faster-than-processing-an-unsorted-array',
       hosts: ['stackoverflow.com', 'www.stackoverflow.com'],
       track: '^https?://(?:www\\.)?stackoverflow\\.com/questions/[0-9]',
       trackParams: [],
@@ -137,6 +157,7 @@
     },
     {
       key: 'wikipedia.org', label: 'Wikipedia', frontend: 'Wikiless',
+      sample: '/wiki/Privacy?lang=en',
       hosts: ['*.wikipedia.org'],
       // Added after 1.0.x: asking for it at update time would make Chrome switch the extension off until the user agrees,
       // so the browser permission is requested from a button in Options instead.
@@ -152,6 +173,7 @@
     },
     {
       key: 'tumblr.com', label: 'Tumblr', frontend: 'Priviblur',
+      sample: '/staff',
       hosts: ['tumblr.com', '*.tumblr.com'],
       track: '^https?://(?:(?:www\\.)?tumblr\\.com|[a-z0-9-]+\\.tumblr\\.com)/',
       trackParams: [],
@@ -164,6 +186,7 @@
     },
     {
       key: 'twitch.tv', label: 'Twitch', frontend: 'SafeTwitch',
+      sample: '/twitch',
       hosts: ['twitch.tv', 'www.twitch.tv'],
       track: '^https?://(?:www\\.)?twitch\\.tv/',
       trackParams: [],
@@ -296,7 +319,7 @@
 
   function defaultSettings() {
     const siteSettings = {};
-    for (const s of SITES) siteSettings[s.key] = { enabled: true, preferredInstance: s.instances[0], customInstances: [] };
+    for (const s of SITES) siteSettings[s.key] = { enabled: true, mode: 'fixed', preferredInstance: s.instances[0], customInstances: [] };
     return { extensionEnabled: true, stripTracking: true, siteSettings };
   }
 
@@ -312,6 +335,7 @@
       if (!prev || typeof prev !== 'object') continue;
       const cur = out.siteSettings[s.key];
       if (typeof prev.enabled === 'boolean') cur.enabled = prev.enabled;
+      if (MODES.includes(prev.mode)) cur.mode = prev.mode;
       const custom = [];
       for (const c of Array.isArray(prev.customInstances) ? prev.customInstances : []) {
         const n = normalizeInstance(c);
@@ -367,18 +391,21 @@
    * The shape the popup and options page render. `granted` lists the keys of optional sites the browser has granted access to;
    * a site that needs permission and is not in it is reported with `needsPermission: true` and its patterns.
    */
-  function describe(settings, granted) {
+  function describe(settings, granted, extra) {
     const sites = {};
     const given = Array.isArray(granted) ? granted : [];
+    const more = extra || {};
+    const inUse = more.inUse || settings;
     for (const s of SITES) {
       const cur = settings.siteSettings[s.key];
       sites[s.key] = {
         label: s.label, frontend: s.frontend, instances: s.instances.slice(),
-        enabled: cur.enabled, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice(),
+        enabled: cur.enabled, mode: cur.mode, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice(),
+        inUse: inUse.siteSettings[s.key].preferredInstance, checkPatterns: instancePatternsOf([s]),
         needsPermission: !!s.optional && !given.includes(s.key), permissionPatterns: s.optional ? patternsOf([s]) : []
       };
     }
-    return { extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, sites };
+    return { extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, sites, health: normalizeHealth(more.health, more.now) };
   }
 
   /** Applies a UI change (the options page "Save", a popup toggle) to `settings`, validating everything. */
@@ -393,6 +420,10 @@
       const want = sites[key] || {};
       const cur = next.siteSettings[key];
       if (typeof want.enabled === 'boolean') cur.enabled = want.enabled;
+      if (want.mode !== undefined) {
+        if (!MODES.includes(want.mode)) throw new Error('Unknown way of choosing an instance for ' + site.label + ': ' + clip(want.mode));
+        cur.mode = want.mode;
+      }
       if (Array.isArray(want.customInstances)) {
         const custom = [];
         for (const c of want.customInstances) {
@@ -415,6 +446,178 @@
       }
     }
     return next;
+  }
+
+  // ---- instance health: what a check found, and what the sites do with it -----------------------------------------------
+
+  const BUILTIN_INSTANCES = new Set(SITES.flatMap((s) => s.instances));
+  const isObjectValue = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+  /** Text that came from a server, made safe to show: no control or direction characters, one line, short. */
+  function cleanText(text, max) {
+    let plain = '';
+    for (const ch of String(text === undefined || text === null ? '' : text)) {
+      const c = ch.codePointAt(0);
+      const unsafe = c < 0x20 || (c >= 0x7f && c <= 0x9f) || (c >= 0x200b && c <= 0x200f) || (c >= 0x2028 && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069) || c === 0xfeff;
+      plain += unsafe ? ' ' : ch;
+    }
+    return plain.replace(/\s+/g, ' ').trim().slice(0, max || MAX_REASON_LEN);
+  }
+
+  /** The match patterns a check needs for these sites: the origin of each built-in instance (manifest optional_host_permissions). */
+  function instancePatternsOf(sites) {
+    return Array.from(new Set(sites.flatMap((s) => s.instances.map((u) => new URL(u).origin + '/*'))));
+  }
+
+  /** Every pattern a check can ask the browser for. */
+  function instancePatterns() {
+    return instancePatternsOf(SITES);
+  }
+
+  // What a bot check looks like. Words in the body only count for a short page: a front end's normal page may mention anything.
+  const CHALLENGE_BODY = [/Making sure you.?re not a bot/i, /\/\.within\.website\//i, /<title>\s*Just a moment/i, /cdn-cgi\/challenge-platform/i,
+    /<title>[^<]*Checking your browser/i, /Attention Required! \| Cloudflare/i, /Verifying you are human/i, /<title>[^<]*DDoS-Guard/i];
+  const CHALLENGE_URL = [/\.gandalf\//, /\/cdn-cgi\/(?:challenge|l\/chk)/];
+  const SHORT_PAGE = 30000;
+
+  /**
+   * Reads one answer the way a person meets it. `res` is { status, finalUrl, bytes, body } or { error }; `expectedHost` is the
+   * host that was asked. Returns { class, reason } where class is
+   *   content    a normal page came back
+   *   challenge  a bot check (Anubis, Cloudflare, Gandalf, a captcha) came back, whatever the status; a person with a browser usually passes it
+   *   moved      the address redirects to another host
+   *   error      no answer, a certificate or HTTP error (502, 530 and the like), or an empty page
+   */
+  function classifyProbe(res, expectedHost) {
+    if (!res || res.error) return { class: 'error', reason: cleanText(res && res.error ? res.error : 'no answer') };
+    let host;
+    try { host = new URL(res.finalUrl).hostname; } catch (e) { return { class: 'error', reason: 'bad address in the answer' }; }
+    const body = typeof res.body === 'string' ? res.body : '';
+    const urlMark = CHALLENGE_URL.find((re) => re.test(res.finalUrl));
+    if (urlMark) return { class: 'challenge', reason: 'sent to a check page: ' + cleanText(new URL(res.finalUrl).pathname, 40) };
+    const title = (/<title[^>]*>([^<]*)/i.exec(body) || [])[1] || '';
+    const bodyMark = CHALLENGE_BODY.find((re) => re.test(body));
+    if (bodyMark && (res.bytes < SHORT_PAGE || bodyMark.test('<title>' + title))) {
+      return { class: 'challenge', reason: 'HTTP ' + res.status + ', bot check page' + (title.trim() ? ': ' + cleanText(title, 50) : '') };
+    }
+    if (!(res.status >= 200 && res.status < 300)) return { class: 'error', reason: 'HTTP ' + res.status };
+    if (res.bytes < 300) return { class: 'error', reason: 'only ' + res.bytes + ' bytes' };
+    if (host !== expectedHost) return { class: 'moved', reason: 'now at ' + cleanText(host, 60) };
+    return { class: 'content', reason: 'HTTP ' + res.status + ', ' + res.bytes + ' bytes' + (title.trim() ? ', ' + cleanText(title, 40) : '') };
+  }
+
+  /** The verdict for an instance from its home page and its sample page (null: none asked): content, challenge, home page only, moved or error. */
+  function probeVerdict(root, sample) {
+    if (root.class !== 'content') return root.class;
+    if (!sample) return 'content';
+    return sample.class === 'content' ? 'content' : sample.class === 'challenge' ? 'challenge' : 'home page only';
+  }
+
+  /** The three things the extension acts on: { state: content | challenge | down, reason }. */
+  function healthOf(root, sample) {
+    const verdict = probeVerdict(root, sample);
+    if (verdict === 'content') return { state: 'content', reason: root.reason };
+    if (verdict === 'challenge') return { state: 'challenge', reason: (root.class === 'challenge' ? root : sample).reason };
+    if (verdict === 'home page only') return { state: 'down', reason: 'the home page works, the sample page does not: ' + sample.reason };
+    return { state: 'down', reason: root.reason };
+  }
+
+  const finiteMs = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 && v <= 600000 ? Math.round(v) : null);
+
+  /** What storage may hold: one entry per built-in instance, with a known state, a short plain reason and the time of the check. */
+  function normalizeHealth(stored, now) {
+    const out = {};
+    const clock = typeof now === 'number' ? now : Date.now();
+    if (!isObjectValue(stored)) return out;
+    for (const url of Object.keys(stored)) {
+      const h = stored[url];
+      if (!BUILTIN_INSTANCES.has(url) || !isObjectValue(h) || !HEALTH_STATES.includes(h.state)) continue;
+      if (typeof h.at !== 'number' || !isFinite(h.at) || h.at <= 0 || h.at > clock + 24 * 3600 * 1000) continue;
+      out[url] = { state: h.state, reason: cleanText(h.reason, MAX_REASON_LEN), ms: finiteMs(h.ms), at: Math.round(h.at) };
+    }
+    return out;
+  }
+
+  /** Adds the results of a check, [{ url, state, reason, ms }], to what is known. Refuses anything that is not a result for a built-in instance. */
+  function mergeHealth(previous, results, now) {
+    if (!Array.isArray(results) || results.length > 200) throw new Error('Not a list of check results');
+    const out = normalizeHealth(previous, now);
+    for (const r of results) {
+      if (!isObjectValue(r) || typeof r.url !== 'string' || !BUILTIN_INSTANCES.has(r.url) || !HEALTH_STATES.includes(r.state)) {
+        throw new Error('Not a usable check result: ' + clip(isObjectValue(r) ? r.url : r));
+      }
+      out[r.url] = { state: r.state, reason: cleanText(r.reason, MAX_REASON_LEN), ms: finiteMs(r.ms), at: now };
+    }
+    return out;
+  }
+
+  /** 0 serves content, 1 needs a browser check, 2 down; null when nothing is known or the result is too old to rely on. */
+  function rankOf(h, now) {
+    if (!h || !HEALTH_STATES.includes(h.state) || now - h.at > HEALTH_MAX_AGE_MS) return null;
+    return HEALTH_STATES.indexOf(h.state);
+  }
+
+  /** The instances of a site that a mode may choose from. */
+  function choices(site, cfg) {
+    return site.instances.concat(cfg.customInstances);
+  }
+
+  /**
+   * Where an Auto site should be: where it is, unless that instance is known not to serve content and another one is known to
+   * do better. The first instance of the best kind wins, and nothing moves on unknown results. Custom addresses are never
+   * checked, so Auto never moves onto one and never leaves one.
+   */
+  function autoTarget(site, cfg, health, now) {
+    const here = rankOf(health[cfg.preferredInstance], now);
+    if (here === null || here === 0) return cfg.preferredInstance;
+    let best = cfg.preferredInstance;
+    let bestRank = here;
+    for (const url of choices(site, cfg)) {
+      const r = rankOf(health[url], now);
+      if (r !== null && r < bestRank) { best = url; bestRank = r; }
+    }
+    return best;
+  }
+
+  /** Moves every Auto site off an instance that stopped serving content. Returns { settings, switched: [{ key, label, from, to }] }. */
+  function applyAuto(settings, health, now) {
+    const next = JSON.parse(JSON.stringify(settings));
+    const switched = [];
+    for (const site of SITES) {
+      const cfg = next.siteSettings[site.key];
+      if (cfg.mode !== 'auto') continue;
+      const to = autoTarget(site, cfg, health, now);
+      if (to !== cfg.preferredInstance) { switched.push({ key: site.key, label: site.label, from: cfg.preferredInstance, to }); cfg.preferredInstance = to; }
+    }
+    return { settings: next, switched };
+  }
+
+  /**
+   * One instance per Random site: the one drawn before while it still serves content, otherwise a new draw from the instances
+   * that served content in the last check, otherwise none (the site then uses its chosen instance). `rand` is for tests.
+   */
+  function updatePicks(settings, health, picks, now, rand) {
+    const out = {};
+    for (const site of SITES) {
+      const cfg = settings.siteSettings[site.key];
+      if (cfg.mode !== 'random') continue;
+      const eligible = choices(site, cfg).filter((u) => rankOf(health[u], now) === 0);
+      const kept = picks && typeof picks[site.key] === 'string' ? picks[site.key] : null;
+      if (kept && eligible.includes(kept)) out[site.key] = kept;
+      else if (eligible.length) out[site.key] = eligible[Math.min(eligible.length - 1, Math.floor((rand || Math.random)() * eligible.length))];
+    }
+    return out;
+  }
+
+  /** The settings the rules are built from: a Random site uses its draw in place of its chosen instance. */
+  function withPicks(settings, picks) {
+    const out = JSON.parse(JSON.stringify(settings));
+    for (const site of SITES) {
+      const cfg = out.siteSettings[site.key];
+      const pick = picks ? picks[site.key] : null;
+      if (cfg.mode === 'random' && typeof pick === 'string' && choices(site, cfg).includes(pick)) cfg.preferredInstance = pick;
+    }
+    return out;
   }
 
   // ---- the way back ---------------------------------------------------------------------------------------------------
@@ -517,7 +720,7 @@
     const sites = {};
     for (const s of SITES) {
       const cur = settings.siteSettings[s.key];
-      sites[s.key] = { enabled: cur.enabled, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice() };
+      sites[s.key] = { enabled: cur.enabled, mode: cur.mode, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice() };
     }
     return { app: EXPORT_APP, format: EXPORT_FORMAT, version: version || '', extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, sites };
   }
@@ -545,6 +748,8 @@
       if (!isObject(want)) continue;
       const cur = next.siteSettings[site.key];
       if (typeof want.enabled === 'boolean') cur.enabled = want.enabled;
+      if (MODES.includes(want.mode)) cur.mode = want.mode;
+      else if (want.mode !== undefined) report.skipped.push(site.label + ': unknown way of choosing an instance "' + clip(want.mode) + '"');
       if (Array.isArray(want.customInstances)) {
         const custom = [];
         if (want.customInstances.length > MAX_IMPORT_ENTRIES) report.skipped.push(site.label + ': only the first ' + MAX_IMPORT_ENTRIES + ' addresses were read');
@@ -608,7 +813,8 @@
   }
 
   const PP = {
-    SITES, MAX_CUSTOM, TRACKING_PARAMS, TRACK_CHUNK, matchPatterns, normalizeInstance, patternsFor: (site) => patternsOf([site]), requiredPatterns, optionalPatterns, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
+    SITES, MAX_CUSTOM, TRACKING_PARAMS, TRACK_CHUNK, MODES, HEALTH_STATES, HEALTH_MAX_AGE_MS, CHECK_GAP_MS, matchPatterns, instancePatterns,
+    classifyProbe, probeVerdict, healthOf, cleanText, normalizeHealth, mergeHealth, rankOf, autoTarget, applyAuto, updatePicks, withPicks, normalizeInstance, patternsFor: (site) => patternsOf([site]), requiredPatterns, optionalPatterns, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
     redirectForSite, buildDnrRules, activeRules, stripParams, describe, applyChange, originalFor, exportSettings, importSettings
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = PP;

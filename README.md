@@ -35,6 +35,7 @@ Each front end has a built-in list of public instances. Pick another one per sit
 - Leaves the rest of a site alone: Google Maps, Drive and Mail stay on Google, YouTube's own `/redirect` link wrapper is not touched, Stack Overflow is redirected for question pages only.
 - "Open the original" in the popup sends a redirected tab back to the original address and leaves that tab alone until you close it.
 - Export and import settings as a file, and import the instance lists from a LibRedirect settings file.
+- Per site, the instance can be Fixed (the one you pick), Auto (stays on the one you pick until a check finds that it does not serve content and another does, then moves to that one and stays there) or Random (one of the instances that served content in your last check, drawn once per browser session). Fixed is the default and nothing changes until you choose otherwise.
 - Wikipedia needs one extra browser permission, which you grant from a button in Options. Until then Wikipedia links open normally.
 
 Earlier versions also redirected Instagram, TikTok, Facebook, IMDb and Quora. They were removed because no working front end could be found for them.
@@ -43,10 +44,10 @@ Earlier versions also redirected Instagram, TikTok, Facebook, IMDb and Quora. Th
 
 | Browser | Permissions |
 |---|---|
-| Firefox | `storage`, `webRequest`, `webRequestBlocking`, and the hosts of the sites in the table |
-| Chrome | `storage`, `declarativeNetRequestWithHostAccess`, `activeTab`, and the hosts of the sites in the table |
+| Firefox | `storage`, `webRequest`, `webRequestBlocking`, and the hosts of the sites in the table; optional: Wikipedia and the servers of the built-in instances (asked for when you press a check button) |
+| Chrome | `storage`, `declarativeNetRequestWithHostAccess`, `activeTab`, and the hosts of the sites in the table; optional: Wikipedia and the servers of the built-in instances (asked for when you press a check button) |
 
-Opening the popup or Options contacts nobody. The only requests the extension makes are the ones you start with the "Check instances" button in Options, which asks each listed instance for its home page. Nothing is sent anywhere else.
+Opening the popup or Options contacts nobody. The only requests the extension makes are the ones you start with a check button in Options. The browser first asks your permission to reach the servers of the instances to be checked (they are optional permissions, so installing or updating shows no extra warning). A check then asks each of those servers for its home page and one sample page, one request a second, with no cookies and nothing about what you browse. The result for each instance (serves content, needs a browser check, or down) is kept on this device and sent nowhere; "Forget check results" removes it. No list is downloaded. Addresses you add yourself are not checked.
 
 ## Install
 
