@@ -13,7 +13,7 @@ Run `./build.sh` first: the browser tests load `build/<browser>`. Python needs `
 
 `--ext` accepts any build, so a suite can be run against an older one to see it fail. `--suite` picks suites (default: all but `a11y`). `--grant-optional` runs a copy whose optional Wikipedia permission is already granted, which is the state after the user agrees (Chromium cannot answer that prompt headless).
 
-The unit tests read `CORE_JS` if set, to run them against another copy of `core.js`.
+The unit tests read `CORE_JS` if set, to run them against another copy of `core.js`, and `PP_SRC` (a folder holding `core.js`, `migrate.js` and `background.js`) to run the background tests against older sources. `tests/unit/lint.test.js` runs the AMO linter on the Firefox build, and on copies with a lower minimum Firefox, when `WEB_EXT` is the path of `web-ext`; without it those four tests are skipped.
 
 `tests/cases.json` (one link per service and what it must become) and `tests/fixtures/hostile.json` are shared by the unit tests and the browser suites. `tests/fixtures/live-1.0.0-redirectSettings.json` is what the published Firefox 1.0.0 wrote after its own Options page saved.
 

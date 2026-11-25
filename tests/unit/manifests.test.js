@@ -81,3 +81,26 @@ test('the code uses only extension API namespaces that Firefox for Android has, 
   assert.ok(used.has('webRequest') && used.has('declarativeNetRequest'));
   assert.equal(firefox.permissions.includes('declarativeNetRequest') || firefox.permissions.includes('declarativeNetRequestWithHostAccess'), false);
 });
+
+// ---- the Firefox minimum versions ----
+
+// The first Firefox (desktop, Android) that supports each manifest key the Firefox build uses, as the AMO linter knows it
+// (web-ext lint reports KEY_FIREFOX_UNSUPPORTED_BY_MIN_VERSION when strict_min_version is lower). MV3 host permissions are
+// granted at install from Firefox 127; before that an MV3 extension has no host access until the user grants it by hand.
+const FIREFOX_NEEDS = [
+  { key: 'browser_specific_settings.gecko.data_collection_permissions', used: (m) => !!m.browser_specific_settings.gecko.data_collection_permissions, desktop: 140, android: 142 },
+  { key: 'optional_host_permissions', used: (m) => Array.isArray(m.optional_host_permissions) && m.optional_host_permissions.length > 0, desktop: 128, android: 128 },
+  { key: 'host_permissions granted at install (Manifest V3)', used: (m) => m.manifest_version === 3 && m.host_permissions.length > 0, desktop: 127, android: 127 }
+];
+
+test('the Firefox minimum is not lower than what any key it uses needs, and the highest need is the one that sets it', () => {
+  const gecko = firefox.browser_specific_settings.gecko;
+  const android = firefox.browser_specific_settings.gecko_android;
+  const used = FIREFOX_NEEDS.filter((n) => n.used(firefox));
+  for (const n of used) {
+    assert.ok(parseFloat(gecko.strict_min_version) >= n.desktop, n.key + ' needs Firefox ' + n.desktop);
+    assert.ok(parseFloat(android.strict_min_version) >= n.android, n.key + ' needs Firefox for Android ' + n.android);
+  }
+  assert.equal(parseFloat(gecko.strict_min_version), Math.max(...used.map((n) => n.desktop)), 'the desktop minimum is exactly what the keys need: 140 stays while data_collection_permissions is declared');
+  assert.equal(parseFloat(android.strict_min_version), Math.max(...used.map((n) => n.android)));
+});
