@@ -310,6 +310,10 @@ class FirefoxDriver:
         deadline = time.time() + 10
         while time.time() < deadline and not d.current_url.startswith('moz-extension://'):
             time.sleep(0.1)
+        # The address changes before the page's scripts have run; a test that uses the page at once would find none of its
+        # globals (PP, the page's own functions). Chromium's goto already waits for the load event.
+        while time.time() < deadline and d.execute_script('return document.readyState') != 'complete':
+            time.sleep(0.1)
         return tab
 
     def tab_count(self):
