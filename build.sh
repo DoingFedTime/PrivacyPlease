@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds both extensions from src/ and manifests/ into build/<browser> and packs
 # dist/privacy-please-<version>-<browser>.zip. The zips are reproducible: the same
-# tree gives the same bytes (sorted entries, fixed timestamps and modes, no extra fields).
+# tree gives the same bytes (sorted entries, fixed timestamps and modes, no extra fields), and an edit always reaches the zip.
 # Usage: ./build.sh [chrome|firefox ...]   (default: both)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -27,14 +27,17 @@ for target in "${targets[@]}"; do
   [ -f "manifests/$target.json" ] || { echo "build: unknown target $target" >&2; exit 1; }
   dir="$OUT_BUILD/$target"
   mkdir -p "$dir"
-  # Mirror the sources into the build folder (stale files from an earlier build are dropped), then add the manifest and licence.
-  rsync -a --delete --chmod=D755,F644 --exclude=/manifest.json --exclude=/LICENSE src/ "$dir/"
+  # Nothing is taken over from an earlier build on the strength of a file's size and time: every file in the folder gets the
+  # same fixed time, so an edit that keeps a file's size would look like no edit at all. The folder is mirrored from the sources
+  # by content (stale files are dropped), and the zip is written as a new file and then put in place of the old one.
+  rsync -a --checksum --delete --chmod=D755,F644 --exclude=/manifest.json --exclude=/LICENSE src/ "$dir/"
   install -m 644 "manifests/$target.json" "$dir/manifest.json"
   install -m 644 LICENSE "$dir/LICENSE"
   find "$dir" -exec touch -d "@$STAMP" {} +
   zip_path="$OUT_DIST/privacy-please-$version-$target.zip"
-  # -FS makes zip rewrite an existing archive to exactly this file list.
-  (cd "$dir" && find . -type f | sed 's|^\./||' | sort | zip -X -D -q -FS -@ "$zip_path")
+  part="$(mktemp -u "$OUT_DIST/.privacy-please-$target.XXXXXX")"
+  (cd "$dir" && find . -type f | sed 's|^\./||' | sort | zip -X -D -q -@ "$part")
+  mv -f "$part" "$zip_path"
   echo "built $zip_path"
 done
 (cd "$OUT_DIST" && sha256sum privacy-please-"$version"-*.zip > SHA256SUMS)
