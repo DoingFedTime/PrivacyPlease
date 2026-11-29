@@ -146,10 +146,15 @@ class ChromiumDriver:
         return None
 
     def stop(self):
+        # Also runs after a start that failed half way: whatever was not made yet is not closed, so the error that
+        # stopped the start is the one the person reads, not one about a missing attribute.
+        ctx, pw = getattr(self, 'ctx', None), getattr(self, 'pw', None)
         try:
-            self.ctx.close()
+            if ctx is not None:
+                ctx.close()
         finally:
-            self.pw.stop()
+            if pw is not None:
+                pw.stop()
 
 
 class FirefoxTab:
@@ -346,7 +351,9 @@ class FirefoxDriver:
         return None
 
     def stop(self):
-        self.d.quit()
+        d = getattr(self, 'd', None)  # not there when the browser did not start
+        if d is not None:
+            d.quit()
 
 
 def make_driver(browser, ext_dir, mock, scratch, profile=None, extras=()):

@@ -7,6 +7,7 @@
 | Browser suites, Firefox | `python3 tests/browser/run.py --browser firefox --ext build/firefox` |
 | Update from an older version | `python3 tests/browser/upgrade.py --browser firefox --from <1.0.0 package> --to build/firefox`, or `--browser chromium --from <unpacked 1.0.4> --to build/chrome` |
 | What a store update would ask the user | `python3 tests/browser/permissions.py --browser chromium`, or `--browser firefox --live-xpi <1.0.0 package>` |
+| The harness itself (a browser that does not start is reported as that) | `python3 -m unittest tests/browser/test_drivers.py` |
 | Accessibility (axe-core) | `AXE_CORE_JS=<path to axe.min.js> python3 tests/browser/run.py --browser chromium --ext build/chrome --suite a11y` |
 
 Run `./build.sh` first: the browser tests load `build/<browser>`. Python needs `playwright` (with its Chromium) for Chromium and `selenium` with geckodriver and Firefox for Firefox; both run headless. Every request a browser makes goes through a local stand-in for the web (`tests/browser/mockweb.py`), so nothing leaves the machine and the tests can say which hosts were contacted.
