@@ -82,7 +82,7 @@ async function targetTab() {
   try {
     const [tab] = await api.tabs.query({ active: true, currentWindow: true });
     return tab ? { id: tab.id, url: tab.url } : null;
-  } catch (e) { return null; }
+  } catch { return null; }
 }
 
 let openTab = null;
@@ -98,7 +98,7 @@ async function showTab() {
     if (!found.url) return;
     document.getElementById('tab-text').textContent = 'This tab was sent here from ' + new URL(found.url).hostname + '.';
     box.hidden = false;
-  } catch (err) { /* nothing to offer */ }
+  } catch { /* nothing to offer */ }
 }
 
 async function load() {
@@ -113,7 +113,7 @@ sitesList.addEventListener('change', (e) => {
 });
 /** Opens Options; a browser without runtime.openOptionsPage gets the page in a tab instead. */
 async function openOptions() {
-  try { await api.runtime.openOptionsPage(); } catch (e) {
+  try { await api.runtime.openOptionsPage(); } catch {
     try { await api.tabs.create({ url: api.runtime.getURL('html/options.html') }); } catch (err) { showError(err, 'Could not open Options: '); }
   }
 }

@@ -157,7 +157,7 @@ async function fetchPage(url) {
   try {
     const res = await fetch(url, { redirect: 'manual', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal, headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' } });
     if (res.type === 'opaqueredirect') return { redirect: 'answers with a redirect, which the check does not follow', ms: Date.now() - started };
-    if (!/^https:\/\//.test(res.url)) return { error: 'answered from an address that is not https', ms: Date.now() - started };
+    if (!res.url.startsWith('https://')) return { error: 'answered from an address that is not https', ms: Date.now() - started };
     const page = await readLimited(res);
     return { status: res.status, finalUrl: res.url, bytes: page.bytes, body: page.body, ms: Date.now() - started };
   } catch (e) {
@@ -539,7 +539,7 @@ async function importFile(file) {
   if (!file) return;
   if (file.size > MAX_IMPORT_BYTES) return say('That file is too large to be a settings file', true);
   let data;
-  try { data = JSON.parse(await file.text()); } catch (err) { return say('That file is not valid JSON', true); }
+  try { data = JSON.parse(await file.text()); } catch { return say('That file is not valid JSON', true); }
   try {
     const result = await send('importSettings', data);
     adopt(result);

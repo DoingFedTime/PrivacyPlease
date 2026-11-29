@@ -108,7 +108,7 @@ form.addEventListener('submit', (e) => {
   run(text, text === openedFrom.url ? openedFrom.tab : null);
 });
 document.getElementById('open-options').addEventListener('click', async () => {
-  try { await api.runtime.openOptionsPage(); } catch (e) { await api.tabs.create({ url: api.runtime.getURL('html/options.html') }).catch(() => {}); }
+  try { await api.runtime.openOptionsPage(); } catch { await api.tabs.create({ url: api.runtime.getURL('html/options.html') }).catch(() => {}); }
 });
 
 input.value = openedFrom.url;

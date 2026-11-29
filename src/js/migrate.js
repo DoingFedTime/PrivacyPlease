@@ -120,7 +120,7 @@
    */
   function updateNotice(migration, previousVersion, platform) {
     const migrated = !!(migration && migration.found);
-    if (!migrated && !/^1\.0\./.test(previousVersion || '')) return null;
+    if (!migrated && !String(previousVersion || '').startsWith('1.0.')) return null;
     return {
       removed: migrated ? migration.removed.slice() : defaultRemoved(platform),
       replaced: migrated ? migration.replaced.map((r) => ({ label: r.label, from: r.from, to: r.to })) : [],

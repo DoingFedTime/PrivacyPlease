@@ -30,10 +30,10 @@ function listen(name, event, fn, ...rest) {
   else unavailable.push(name);
 }
 async function sessionGet(key) {
-  try { return (await api.storage.session.get(key))[key]; } catch (e) { return undefined; }
+  try { return (await api.storage.session.get(key))[key]; } catch { return undefined; }
 }
 async function sessionSet(key, value) {
-  try { await api.storage.session.set({ [key]: value }); } catch (e) { /* no session storage: kept in memory only */ }
+  try { await api.storage.session.set({ [key]: value }); } catch { /* no session storage: kept in memory only */ }
 }
 
 /**
@@ -79,7 +79,7 @@ const ready = exclusive(async () => {
     // First start of this version. Versions before 1.1 kept their settings in storage.sync (Chrome: extensionEnabled and
     // siteSettings, Firefox: redirectSettings). Take them over once; settings now stay on this device.
     let legacy = {};
-    try { legacy = await api.storage.sync.get(LEGACY_KEYS); } catch (e) { legacy = {}; }
+    try { legacy = await api.storage.sync.get(LEGACY_KEYS); } catch { legacy = {}; }
     migrated = PPMigrate.fromLegacy(legacy, PLATFORM);
     settings = migrated.found ? migrated.settings : PP.defaultSettings();
     await persist(settings);
@@ -111,7 +111,7 @@ listen('runtime.onInstalled', api.runtime.onInstalled, async (details) => {
 async function grantedSites() {
   const out = [];
   for (const site of PP.SITES.filter((s) => s.optional)) {
-    try { if (await api.permissions.contains({ origins: PP.patternsFor(site) })) out.push(site.key); } catch (e) { /* not granted */ }
+    try { if (await api.permissions.contains({ origins: PP.patternsFor(site) })) out.push(site.key); } catch { /* not granted */ }
   }
   return out;
 }
@@ -155,7 +155,7 @@ async function releaseTab(tabId) {
   tabState.skip = tabState.skip.filter((id) => id !== tabId);
   delete tabState.originals[tabId];
   saveTabs();
-  if (HAS_DNR) { try { await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: [sessionRuleId(tabId)] }); } catch (e) { /* none */ } }
+  if (HAS_DNR) { try { await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: [sessionRuleId(tabId)] }); } catch { /* none */ } }
 }
 listen('tabs.onRemoved', api.tabs && api.tabs.onRemoved, (tabId) => { releaseTab(tabId); });
 
@@ -191,9 +191,9 @@ async function openOriginal(tabId, url) {
 async function selfCheck(tabId, url) {
   if (typeof url !== 'string' || url.length > 4096) throw new Error('Not an address');
   let site = null;
-  try { site = PP.siteForHost(new URL(url).hostname); } catch (e) { /* explain says it is not an address */ }
+  try { site = PP.siteForHost(new URL(url).hostname); } catch { /* explain says it is not an address */ }
   let permission = null;
-  if (site) { try { permission = await api.permissions.contains({ origins: PP.patternsFor(site) }); } catch (e) { permission = null; } }
+  if (site) { try { permission = await api.permissions.contains({ origins: PP.patternsFor(site) }); } catch { permission = null; } }
   const report = PP.explain(url, settings, { active, permission, health, now: Date.now() });
   report.permission = permission;
   report.engine = PLATFORM;
@@ -203,7 +203,7 @@ async function selfCheck(tabId, url) {
     await tabsLoaded;
     let skipped = tabState.skip.includes(tabId);
     if (HAS_DNR) {
-      try { skipped = (await api.declarativeNetRequest.getSessionRules()).some((r) => r.id === sessionRuleId(tabId)); } catch (e) { /* keep what we know */ }
+      try { skipped = (await api.declarativeNetRequest.getSessionRules()).some((r) => r.id === sessionRuleId(tabId)); } catch { /* keep what we know */ }
     }
     const from = await originalOf(tabId, url);
     report.tab = { skipped, cameFrom: from ? new URL(from).hostname : null };

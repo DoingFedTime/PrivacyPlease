@@ -220,7 +220,7 @@
   function normalizeInstance(input) {
     if (typeof input !== 'string') return null;
     let u;
-    try { u = new URL(input.trim()); } catch (e) { return null; }
+    try { u = new URL(input.trim()); } catch { return null; }
     if (u.href.length > MAX_INSTANCE_LEN) return null;
     if (u.protocol !== 'https:' || !u.hostname || u.username || u.password || u.search || u.hash) return null;
     if (u.hostname.indexOf('.') < 0) return null;
@@ -317,7 +317,7 @@
   function loopOwner(instance) {
     const byRule = SITES.find((s) => redirectForSite(s, instance + '/', 'https://loop.invalid') !== null);
     if (byRule) return byRule;
-    try { return siteForHost(new URL(instance).hostname); } catch (e) { return null; }
+    try { return siteForHost(new URL(instance).hostname); } catch { return null; }
   }
 
   function loopMessage(instance, owner) {
@@ -515,7 +515,7 @@
     if (res && res.redirect) return { class: 'redirects', reason: cleanText(typeof res.redirect === 'string' ? res.redirect : 'answers with a redirect') };
     if (!res || res.error) return { class: 'error', reason: cleanText(res && res.error ? res.error : 'no answer') };
     let host;
-    try { host = new URL(res.finalUrl).hostname; } catch (e) { return { class: 'error', reason: 'bad address in the answer' }; }
+    try { host = new URL(res.finalUrl).hostname; } catch { return { class: 'error', reason: 'bad address in the answer' }; }
     const body = typeof res.body === 'string' ? res.body : '';
     const urlMark = CHALLENGE_URL.find((re) => re.test(res.finalUrl));
     if (urlMark) return { class: 'challenge', reason: 'sent to a check page: ' + cleanText(new URL(res.finalUrl).pathname, 40) };
@@ -680,7 +680,7 @@
     const active = c.active || settings;
     const out = { verdict: 'not handled', address: null, site: null, rule: null, target: null, removed: [], blockers: [], instance: null, cameFrom: null };
     let u;
-    try { u = new URL(String(url)); } catch (e) { return out; }
+    try { u = new URL(String(url)); } catch { return out; }
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return out;
     out.address = { host: u.hostname, path: u.pathname };
     const site = siteForHost(u.hostname);
@@ -771,7 +771,7 @@
    */
   function originalFor(url, settings) {
     let u;
-    try { u = new URL(url); } catch (e) { return null; }
+    try { u = new URL(url); } catch { return null; }
     if (u.protocol !== 'https:' || u.username || u.password) return null;
     for (const site of SITES) {
       const cur = settings.siteSettings[site.key];
@@ -782,12 +782,12 @@
         if (prefix && u.pathname !== prefix && !u.pathname.startsWith(prefix + '/')) continue;
         const rest = (u.pathname.slice(prefix.length) || '/') + u.search;
         let out;
-        try { out = ORIGINAL[site.key](rest); } catch (e) { out = null; }
+        try { out = ORIGINAL[site.key](rest); } catch { out = null; }
         if (!out) continue;
         try {
           const o = new URL(out);
           if (o.protocol === 'https:' && !o.username && SITES.some((s) => s.hosts.some((h) => matchesHost(h, o.hostname)))) return o.href;
-        } catch (e) { /* not a usable address */ }
+        } catch { /* not a usable address */ }
       }
     }
     return null;
