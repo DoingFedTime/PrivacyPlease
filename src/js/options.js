@@ -1,4 +1,4 @@
-/* Options page. Edits stay in `state` until Save; Save sends everything in one validated message. */
+/* Options page. Edits stay in `state` until Save; Save sends what was changed, in one validated message. */
 'use strict';
 const api = globalThis.browser || globalThis.chrome;
 
@@ -18,6 +18,9 @@ const sitesContainer = document.getElementById('sites-container');
 const messageBox = document.getElementById('message');
 const updateNote = document.getElementById('update-note');
 let state = { extensionEnabled: true, stripTracking: true, sites: {}, health: {} };
+// What the background held when this page last heard from it. Save sends the difference between `state` and this and nothing
+// else, so a switch someone else changed since (the popup, another Options tab) is not put back to what this page showed.
+let saved = snapshot(state);
 const CHECK_TIMEOUT_MS = 10000;
 const CHECK_MAX_BYTES = 262144;
 const MODE_TEXT = { fixed: 'Fixed', auto: 'Auto', random: 'Random' };
@@ -25,6 +28,39 @@ const STATE_TEXT = { content: 'serves content', challenge: 'needs a browser chec
 let messageTimer = null;
 let running = null; // { stop } while a check is under way
 const deadOpen = new Set(); // sites whose list of dead instances is open
+
+const SITE_VALUES = ['enabled', 'mode', 'preferredInstance'];
+const SITE_LISTS = ['customInstances', 'deadInstances'];
+
+/** The part of a view of the settings that Save can change, copied. */
+function snapshot(view) {
+  const sites = {};
+  for (const [key, s] of Object.entries(view.sites)) {
+    sites[key] = { enabled: s.enabled, mode: s.mode, preferredInstance: s.preferredInstance, customInstances: s.customInstances.slice(), deadInstances: s.deadInstances.slice() };
+  }
+  return { extensionEnabled: view.extensionEnabled, stripTracking: view.stripTracking, sites };
+}
+
+/** Takes what the background says as both what this page shows and what it last knew. */
+function adopt(view) {
+  state = view;
+  saved = snapshot(view);
+}
+
+/** What this page changed since it last heard from the background, in the shape `saveSettings` takes. */
+function pendingChange() {
+  const change = { sites: {} };
+  if (state.extensionEnabled !== saved.extensionEnabled) change.extensionEnabled = state.extensionEnabled;
+  if (state.stripTracking !== saved.stripTracking) change.stripTracking = state.stripTracking;
+  for (const [key, site] of Object.entries(state.sites)) {
+    const was = saved.sites[key] || {};
+    const part = {};
+    for (const field of SITE_VALUES) if (site[field] !== was[field]) part[field] = site[field];
+    for (const field of SITE_LISTS) if (JSON.stringify(site[field]) !== JSON.stringify(was[field])) part[field] = site[field];
+    if (Object.keys(part).length) change.sites[key] = part;
+  }
+  return change;
+}
 
 function say(text, isError, sticky) {
   messageBox.textContent = text;
@@ -176,6 +212,8 @@ async function runCheck(keys) {
       state.health = answer.health;
       for (const m of answer.switched || []) {
         moves.push(m.label + ' moved from ' + m.from.replace('https://', '') + ' to ' + m.to.replace('https://', ''));
+        // The background moved the stored choice, so the baseline moves with it; the page follows unless the user chose another meanwhile.
+        if (saved.sites[m.key] && saved.sites[m.key].preferredInstance === m.from) saved.sites[m.key].preferredInstance = m.to;
         if (state.sites[m.key] && state.sites[m.key].preferredInstance === m.from) state.sites[m.key].preferredInstance = m.to;
       }
       renderUnlessTyping();
@@ -432,16 +470,12 @@ function render() {
 
 async function load() {
   // Opening this page contacts nobody. Instances are only asked when the user presses one of the check buttons.
-  try { state = await send('getSettings'); render(); } catch (err) { say('Could not load settings: ' + err.message, true); }
+  try { adopt(await send('getSettings')); render(); } catch (err) { say('Could not load settings: ' + err.message, true); }
 }
 
 async function save() {
-  const sites = {};
-  for (const [key, s] of Object.entries(state.sites)) {
-    sites[key] = { enabled: s.enabled, mode: s.mode, preferredInstance: s.preferredInstance, customInstances: s.customInstances, deadInstances: s.deadInstances };
-  }
   try {
-    state = await send('saveSettings', { extensionEnabled: masterToggle.checked, stripTracking: stripToggle.checked, sites });
+    adopt(await send('saveSettings', pendingChange()));
     render();
     say('Settings saved');
   } catch (err) { say('Could not save: ' + err.message, true); }
@@ -500,7 +534,7 @@ async function importFile(file) {
   try { data = JSON.parse(await file.text()); } catch (err) { return say('That file is not valid JSON', true); }
   try {
     const result = await send('importSettings', data);
-    state = result;
+    adopt(result);
     render();
     showImportReport(result.report);
     say('Imported ' + (result.report.applied.length ? result.report.applied.join(', ') : 'nothing') + (result.report.skipped.length ? ', ' + result.report.skipped.length + ' skipped' : ''), false, true);
@@ -509,7 +543,7 @@ async function importFile(file) {
 
 async function reset() {
   if (!confirm('Reset every site and instance to the defaults?')) return;
-  try { state = await send('reset'); render(); say('Defaults restored'); } catch (err) { say('Could not reset: ' + err.message, true); }
+  try { adopt(await send('reset')); render(); say('Defaults restored'); } catch (err) { say('Could not reset: ' + err.message, true); }
 }
 
 masterToggle.addEventListener('change', () => { state.extensionEnabled = masterToggle.checked; });
@@ -529,7 +563,7 @@ fixBtn.addEventListener('click', () => {
   say('Switched ' + n + ' site' + (n === 1 ? '' : 's') + '. Press Save Settings to keep the change.');
 });
 document.getElementById('update-note-dismiss').addEventListener('click', async () => {
-  try { state = await send('dismissNotice'); render(); } catch (err) { say('Could not dismiss: ' + err.message, true); }
+  try { adopt(await send('dismissNotice')); render(); } catch (err) { say('Could not dismiss: ' + err.message, true); }
 });
 document.getElementById('export-btn').addEventListener('click', exportFile);
 document.getElementById('import-file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; importFile(f); });
