@@ -142,19 +142,25 @@ async function readLimited(res) {
   return { bytes: all.length, body: new TextDecoder('utf-8').decode(all) };
 }
 
-/** One plain GET with no cookies and no referrer. Resolves with what came back, or { error }; never throws. */
+/**
+ * One plain GET with no cookies and no referrer. Resolves with what came back, or { error }; never throws.
+ * A redirect is not followed: the browser would send the request to whatever server the instance names, which is not a
+ * server the user chose to check and may not be one this page has access to. The browser does not say where a redirect
+ * goes (the answer is "opaque"), so an instance that answers with one is reported as such, whichever server it names.
+ */
 async function fetchPage(url) {
   await pace();
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), CHECK_TIMEOUT_MS);
   const started = Date.now();
   try {
-    const res = await fetch(url, { redirect: 'follow', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal, headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' } });
-    if (!/^https:\/\//.test(res.url)) return { error: 'sent to an address that is not https', ms: Date.now() - started };
+    const res = await fetch(url, { redirect: 'manual', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal, headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' } });
+    if (res.type === 'opaqueredirect') return { error: 'answers with a redirect, which the check does not follow', ms: Date.now() - started };
+    if (!/^https:\/\//.test(res.url)) return { error: 'answered from an address that is not https', ms: Date.now() - started };
     const page = await readLimited(res);
     return { status: res.status, finalUrl: res.url, bytes: page.bytes, body: page.body, ms: Date.now() - started };
   } catch (e) {
-    return { error: e && e.name === 'AbortError' ? 'no answer within ' + CHECK_TIMEOUT_MS / 1000 + ' seconds' : 'no readable answer (no connection, a certificate problem, or sent to another server)', ms: Date.now() - started };
+    return { error: e && e.name === 'AbortError' ? 'no answer within ' + CHECK_TIMEOUT_MS / 1000 + ' seconds' : 'no readable answer (no connection or a certificate problem)', ms: Date.now() - started };
   } finally {
     clearTimeout(timer);
   }
