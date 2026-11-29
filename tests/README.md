@@ -17,6 +17,8 @@ The unit tests read `CORE_JS` if set, to run them against another copy of `core.
 
 `tests/cases.json` (one link per service and what it must become) and `tests/fixtures/hostile.json` are shared by the unit tests and the browser suites. `tests/fixtures/live-1.0.0-redirectSettings.json` is what the published Firefox 1.0.0 wrote after its own Options page saved.
 
+The `allcontrols` suite uses every control of the three pages with real clicks and key presses and checks what each does: the instance choice of every site, Reset to Defaults (asked twice, once answered no), the address row of every site, the button that moves sites off a dead instance, the popup's tracking switch and Options button, and the check page's address field and Check button.
+
 The `narrow` suite loads the popup, Options and the check page in a frame 360 pixels wide, which is what can be checked for Firefox for Android without a phone.
 
 `tests/browser/helpers/` holds two small extensions that only the tests load: one asks Chromium for its permission warnings, one stands in for add-ons that run on YouTube pages.

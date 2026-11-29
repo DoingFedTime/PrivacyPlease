@@ -57,6 +57,14 @@ class ChromiumTab:
     def fill(self, sel, text):
         self.page.fill(sel, text)
 
+    def select(self, sel, value):
+        """Chooses an option of a select the way a person does (the page gets input and change events)."""
+        self.page.select_option(sel, value)
+
+    def key(self, sel, name):
+        """Focuses `sel` and presses one key ('Enter', 'Escape') on it."""
+        self.page.press(sel, name)
+
     def count(self, sel):
         return self.page.locator(sel).count()
 
@@ -187,6 +195,14 @@ class FirefoxTab:
         el = self._find(sel)
         el.clear()
         el.send_keys(text)
+
+    def select(self, sel, value):
+        from selenium.webdriver.support.ui import Select
+        Select(self._find(sel)).select_by_value(value)
+
+    def key(self, sel, name):
+        from selenium.webdriver.common.keys import Keys
+        self._find(sel).send_keys({'Enter': Keys.ENTER, 'Escape': Keys.ESCAPE}[name])
 
     def count(self, sel):
         from selenium.webdriver.common.by import By

@@ -25,6 +25,11 @@ def run_upgraded(drv, tab, state, mock, ck):
     text = popup.eval('return document.getElementById("notice-text").textContent')
     ck.ok(all(label in text for label in want), 'the popup note names them: ' + text)
     ck.ok('replaced' in text and 'Tracking cleanup is on' in text, 'and mentions replaced instances and tracking cleanup: ' + text)
+    tabs = drv.tab_count()
+    popup.press('#notice-details')
+    time.sleep(1.0)
+    ck.eq(drv.tab_count(), tabs, 'Details brings up the Options page that is already open, in no new tab')
+    ck.ok(not popup.eval('return document.getElementById("notice").hidden'), 'and leaves the note where it is')
     popup.close()
     replaced = {r['label']: r for r in notice['replaced']}
     ck.ok(all(label in replaced for label in state['expectReplaced']), 'the note records the instances that were replaced: ' + ', '.join(replaced))
@@ -39,7 +44,7 @@ def run_upgraded(drv, tab, state, mock, ck):
     ck.ok(('Facebook' in want) == ('mobile site' in full), 'the Facebook explanation appears exactly when Facebook was affected')
 
     before = drv.tab_count()
-    tab.click('#update-note-dismiss')
+    tab.press('#update-note-dismiss')
     ck.ok(wait_for(tab, 'return document.getElementById("update-note").hidden'), 'Got it hides the note')
     after = tab.eval('return (await (globalThis.browser || chrome).runtime.sendMessage({ action: "getSettings" })).result.notice')
     ck.eq(after, None, 'the note is gone from the background, so it stays gone')
