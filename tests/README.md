@@ -6,6 +6,7 @@
 | Browser suites, Chromium | `python3 tests/browser/run.py --browser chromium --ext build/chrome` |
 | Browser suites, Firefox | `python3 tests/browser/run.py --browser firefox --ext build/firefox` |
 | Update from an older version | `python3 tests/browser/upgrade.py --browser firefox --from <1.0.0 package> --to build/firefox`, or `--browser chromium --from <unpacked 1.0.4> --to build/chrome` |
+| Sites whose host access became optional (Stack Overflow, Tumblr, Twitch): do they still redirect after an update, and if not, does the extension say so | `python3 tests/browser/optionalupdate.py --browser firefox --from <1.0.0 package or unpacked 1.0.4> --to build/firefox`, or `--browser chromium --from <unpacked Chrome 1.0.x> --to build/chrome`; add `--saved` to save settings in the old page first, `--revoke` to see it fail when access is taken away. Chrome 1.0.4 does not load in current Chromium (its YouTube rule uses a lookahead that Chrome refuses), so the copy used has that one rule removed |
 | What a store update would ask the user | `python3 tests/browser/permissions.py --browser chromium`, or `--browser firefox --live-xpi <1.0.0 package>` |
 | The harness itself (a browser that does not start is reported as that) | `python3 -m unittest tests/browser/test_drivers.py` |
 | Accessibility (axe-core) | `AXE_CORE_JS=<path to axe.min.js> python3 tests/browser/run.py --browser chromium --ext build/chrome --suite a11y` |
