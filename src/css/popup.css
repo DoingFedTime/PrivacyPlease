@@ -207,11 +207,13 @@ h2 {
 
 
 /* Switch styling */
+/* 44 x 24: a switch is a target (at least 24 x 24 CSS pixels), and it keeps its size in a row that has no room to spare. */
 .switch {
   position: relative;
   display: inline-block;
-  width: 40px;
-  height: 20px;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 24px;
 }
 
 .switch input {
@@ -234,8 +236,8 @@ h2 {
 .slider:before {
   position: absolute;
   content: "";
-  height: 16px;
-  width: 16px;
+  height: 20px;
+  width: 20px;
   left: 2px;
   bottom: 2px;
   background-color: white;
@@ -251,11 +253,11 @@ input:focus + .slider {
 }
 
 input:checked + .slider:before {
-  transform: translateX(10px);
+  transform: translateX(20px);
 }
 
 .slider.round {
-  border-radius: 20px;
+  border-radius: 24px;
 }
 
 .slider.round:before {

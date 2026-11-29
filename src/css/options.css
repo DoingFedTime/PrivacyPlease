@@ -147,11 +147,13 @@ footer a:hover {
 }
 
 /* Switch styling */
+/* 44 x 24: a switch is a target (at least 24 x 24 CSS pixels), and it keeps its size in a row that has no room to spare. */
 .switch {
   position: relative;
   display: inline-block;
-  width: 40px;
-  height: 20px;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 24px;
 }
 
 .switch input {
@@ -174,8 +176,8 @@ footer a:hover {
 .slider:before {
   position: absolute;
   content: "";
-  height: 16px;
-  width: 16px;
+  height: 20px;
+  width: 20px;
   left: 2px;
   bottom: 2px;
   background-color: white;
@@ -191,11 +193,11 @@ input:focus + .slider {
 }
 
 input:checked + .slider:before {
-  transform: translateX(10px);
+  transform: translateX(20px);
 }
 
 .slider.round {
-  border-radius: 20px;
+  border-radius: 24px;
 }
 
 .slider.round:before {
@@ -406,6 +408,16 @@ input:checked + .slider:before {
   margin-bottom: 20px;
 }
 
+/* The browse button of the native file picker is a target too. */
+input[type="file"] {
+  min-height: 28px;
+}
+
+input[type="file"]::file-selector-button {
+  min-height: 24px;
+  padding: 3px 10px;
+}
+
 .backup-row {
   display: flex;
   flex-wrap: wrap;
@@ -508,6 +520,7 @@ input:checked + .slider:before {
 
 .use-working-btn {
   margin-left: 10px;
+  min-height: 24px;
   padding: 4px 10px;
   border: none;
   border-radius: 4px;
@@ -558,6 +571,7 @@ input:checked + .slider:before {
   cursor: pointer;
   color: #1f618d;
   font-weight: 600;
+  padding: 6px 0;
 }
 
 .dead-hint {

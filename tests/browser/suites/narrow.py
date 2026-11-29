@@ -62,7 +62,7 @@ MEASURE = '''
   return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth, wide, clipped, small };'''
 
 
-def measure(host, page, prep, wait_for):
+def measure(host, page, prep, wait_for, script=None):
     return host.eval('''
       document.body.textContent = "";
       const f = document.createElement("iframe");
@@ -74,7 +74,7 @@ def measure(host, page, prep, wait_for):
       const d = f.contentDocument;
       %(prep)s
       await new Promise((r) => setTimeout(r, 200));
-    ''' % {'w': WIDTH, 'page': json.dumps(page), 'ready': wait_for, 'prep': prep} + MEASURE % {'w': WIDTH})
+    ''' % {'w': WIDTH, 'page': json.dumps(page), 'ready': wait_for, 'prep': prep} + (script or MEASURE % {'w': WIDTH}))
 
 
 def run(drv, mock, ck):
