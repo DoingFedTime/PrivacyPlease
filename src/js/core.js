@@ -731,7 +731,6 @@
     'reddit.com': (rest) => hostUrl('www.reddit.com', rest),
     'medium.com': (rest) => hostUrl('medium.com', rest),
     'imgur.com': (rest) => hostUrl('imgur.com', rest),
-    'quora.com': (rest) => hostUrl('www.quora.com', rest),
     'stackoverflow.com': (rest) => hostUrl('stackoverflow.com', rest),
     'twitch.tv': (rest) => hostUrl('www.twitch.tv', rest),
     'translate.google.com': (rest) => {
@@ -804,7 +803,7 @@
   const LIBREDIRECT = {
     'youtube.com': ['youtube', 'invidious'], 'twitter.com': ['twitter', 'nitter'], 'x.com': ['twitter', 'nitter'],
     'reddit.com': ['reddit', 'redlib'], 'google.com': ['search', 'searxng'], 'medium.com': ['medium', 'scribe'],
-    'imgur.com': ['imgur', 'rimgo'], 'quora.com': ['quora', 'quetre'], 'stackoverflow.com': ['stackOverflow', 'anonymousOverflow'],
+    'imgur.com': ['imgur', 'rimgo'], 'stackoverflow.com': ['stackOverflow', 'anonymousOverflow'],
     'wikipedia.org': ['wikipedia', 'wikiless'], 'tumblr.com': ['tumblr', 'priviblur'], 'twitch.tv': ['twitch', 'safetwitch']
   };
 
