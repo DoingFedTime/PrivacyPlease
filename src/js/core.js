@@ -151,6 +151,9 @@
       key: 'stackoverflow.com', label: 'Stack Overflow', frontend: 'AnonymousOverflow',
       sample: '/questions/11227809/why-is-processing-a-sorted-array-faster-than-processing-an-unsorted-array',
       hosts: ['stackoverflow.com', 'www.stackoverflow.com'],
+      // Added after 1.0.x, like Wikipedia: a required host would make Firefox ask for it again on update and Chrome switch the
+      // extension off until the user agrees, so the permission is asked for from a button in Options.
+      optional: true,
       track: '^https?://(?:www\\.)?stackoverflow\\.com/questions/[0-9]',
       trackParams: [],
       instances: ['https://overflow.hostux.net'],
@@ -177,6 +180,7 @@
       key: 'tumblr.com', label: 'Tumblr', frontend: 'Priviblur',
       sample: '/staff',
       hosts: ['tumblr.com', '*.tumblr.com'],
+      optional: true, // added after 1.0.x: see Stack Overflow
       track: '^https?://(?:(?:www\\.)?tumblr\\.com|[a-z0-9-]+\\.tumblr\\.com)/',
       trackParams: [],
       instances: ['https://priviblur.canine.tools', 'https://tumblr.nerdvpn.de', 'https://priviblur.privadency.com'],
@@ -190,6 +194,7 @@
       key: 'twitch.tv', label: 'Twitch', frontend: 'SafeTwitch',
       sample: '/twitch',
       hosts: ['twitch.tv', 'www.twitch.tv'],
+      optional: true, // added after 1.0.x: see Stack Overflow
       track: '^https?://(?:www\\.)?twitch\\.tv/',
       trackParams: [],
       instances: ['https://safetwitch.darkness.services', 'https://safetwitch.ducks.party', 'https://twitch.sudovanilla.org'],

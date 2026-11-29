@@ -128,7 +128,9 @@ def firefox(args, ck):
     ck.eq(out['diff']['data_collection'], [], 'no data collection to agree to')
     added = sorted({o.replace('*://', '').replace('www.', '').replace('*.', '').split('/')[0] for o in out['diff']['origins']})
     print('  new domains in the prompt:', added)
-    ck.ok(not any('wikipedia' in o for o in out['diff']['origins']), 'Wikipedia is not part of the prompt')
+    ck.ok(not any(site in o for o in out['diff']['origins'] for site in ('wikipedia', 'stackoverflow', 'tumblr', 'twitch')),
+          'Wikipedia, Stack Overflow, Tumblr and Twitch are not part of the prompt (they are optional permissions)')
+    ck.eq(added, [], 'the update asks for no new domain')
 
 
 def main():

@@ -50,16 +50,16 @@
     "*://medium.com/*",
     "*://www.medium.com/*",
     "*://imgur.com/*",
-    "*://www.imgur.com/*",
+    "*://www.imgur.com/*"
+  ],
+  "optional_host_permissions": [
+    "*://*.wikipedia.org/*",
     "*://stackoverflow.com/*",
     "*://www.stackoverflow.com/*",
     "*://tumblr.com/*",
     "*://*.tumblr.com/*",
     "*://twitch.tv/*",
-    "*://www.twitch.tv/*"
-  ],
-  "optional_host_permissions": [
-    "*://*.wikipedia.org/*",
+    "*://www.twitch.tv/*",
     "https://anonsearch.win/*",
     "https://beatbump.io/*",
     "https://imgur.artemislena.eu/*",

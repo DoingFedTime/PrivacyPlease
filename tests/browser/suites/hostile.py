@@ -20,6 +20,7 @@ def run(drv, mock, ck):
     opts = c.options(drv)
     defaults = opts.eval('return Object.fromEntries(PP.SITES.map((s) => [s.key, s.instances[0]]))')
     fixture = load()
+    waiting = opts.eval('return Object.entries((await (globalThis.browser || chrome).runtime.sendMessage({ action: "getSettings" })).result.sites).filter(([k, s]) => s.needsPermission).map(([k]) => k)')
 
     ck.section('The fixture')
     for e in fixture['urls']:
@@ -27,8 +28,8 @@ def run(drv, mock, ck):
             continue  # a browser tab cannot be sent to javascript:, data:, file: or its own pages by a link we could check
         if e.get('chromeDiffers') and drv.name == 'chromium':
             continue
-        if e['site'] == 'wikipedia.org' and e['to'] is not None:
-            continue  # needs the permission; the Wikipedia suite covers it
+        if e['site'] in waiting and e['to'] is not None:
+            continue  # the site needs the user's permission and has not got it; the wikipedia and optionalsites suites cover it
         target = e['url'] if e['to'] is None else e['to'].replace('{I}', defaults[e['site']])
         want = opts.eval(f'return new URL({json.dumps(target)}).href')
         ck.eq(c.visit(drv, e['url']), want, e['name'])

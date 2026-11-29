@@ -23,7 +23,8 @@ def run(drv, mock, ck):
         first = opts.eval('return PP.SITES.find((s) => s.key === "youtube.com").instances[0]')
         ck.ok(c.visit(drv, 'https://www.youtube.com/watch?v=abc123').startswith(first), 'the other sites still redirect')
         ck.eq(opts.count('.site-card[data-site="wikipedia.org"] .allow-btn'), 1, 'Options offers an "Allow access" button on the Wikipedia card')
-        ck.eq(opts.count('.allow-btn'), 1, 'and on no other card')
+        optional = opts.eval('return PP.SITES.filter((s) => s.optional).length')
+        ck.eq(opts.count('.allow-btn'), optional, f'and on no card of a site that needs nothing (one on each of the {optional} optional sites)')
         text = opts.eval('return document.querySelector(\'.site-card[data-site="wikipedia.org"] .permission-text\').textContent')
         ck.ok('wikipedia.org' in text and 'open normally' in text, 'it says what the permission is for: ' + text)
         pop = c.popup(drv)
@@ -39,7 +40,7 @@ def run(drv, mock, ck):
         drv.d.execute_script("Services.prefs.setBoolPref('extensions.webextOptionalPermissionPrompts', false)")
         drv.d.set_context('content')
         opts.press('.site-card[data-site="wikipedia.org"] .allow-btn')
-        ok = c.wait_for(opts, 'return document.querySelectorAll(".allow-btn").length === 0', 10)
+        ok = c.wait_for(opts, 'return document.querySelectorAll(\'.site-card[data-site="wikipedia.org"] .allow-btn\').length === 0', 10)
         ck.ok(ok, 'the button goes away once the browser has granted access')
         time.sleep(0.5)
 
@@ -48,7 +49,7 @@ def run(drv, mock, ck):
     ck.eq(c.visit(drv, 'https://de.m.wikipedia.org/wiki/Foo?x=1'), default + '/wiki/Foo?lang=de&x=1', 'the mobile site and other languages too')
     ck.eq(c.visit(drv, 'https://en.wikipedia.org/w/index.php?title=Foo&action=edit'), 'https://en.wikipedia.org/w/index.php?title=Foo&action=edit',
           'pages the front end cannot show stay on Wikipedia')
-    ck.eq(opts.count('.allow-btn'), 0, 'no "Allow access" button once allowed')
+    ck.eq(opts.count('.site-card[data-site="wikipedia.org"] .allow-btn'), 0, 'no "Allow access" button once allowed')
     pop = c.popup(drv)
     via = pop.eval('return [...document.querySelectorAll("#sites-list li")].map((li) => li.textContent).find((t) => t.includes("Wikipedia"))')
     ck.ok('needs permission' not in via, 'the popup no longer says it needs permission')

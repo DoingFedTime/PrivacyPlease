@@ -27,14 +27,33 @@ test('no update address and no extra identity fields', () => {
   assert.equal(firefox.browser_specific_settings.gecko.id.includes('sambent'), false);
 });
 
-test('host permissions are exactly the hosts the site table needs, and Wikipedia is asked for from a button', () => {
+// The sites added after the published 1.0.x versions. Each is an optional permission, asked for from a button in Options.
+const ADDED_AFTER_1_0 = ['wikipedia.org', 'stackoverflow.com', 'tumblr.com', 'twitch.tv'];
+
+test('host permissions are exactly the hosts the site table needs, and the sites added after 1.0.x are asked for from a button', () => {
+  assert.deepEqual(PP.SITES.filter((s) => s.optional).map((s) => s.key).sort(), ADDED_AFTER_1_0.slice().sort());
   for (const m of [chrome, firefox]) {
     assert.deepEqual([...m.host_permissions].sort(), PP.requiredPatterns().sort());
     assert.deepEqual([...m.optional_host_permissions].sort(), PP.optionalPatterns().concat(PP.instancePatterns()).sort());
-    assert.deepEqual(PP.optionalPatterns(), ['*://*.wikipedia.org/*']);
-    assert.equal(m.host_permissions.some((h) => h.includes('wikipedia')), false, 'an update must not add a warning');
+    assert.deepEqual(PP.optionalPatterns().sort(), ['*://*.tumblr.com/*', '*://*.wikipedia.org/*', '*://stackoverflow.com/*', '*://tumblr.com/*', '*://twitch.tv/*', '*://www.stackoverflow.com/*', '*://www.twitch.tv/*']);
+    for (const key of ADDED_AFTER_1_0) {
+      assert.equal(m.host_permissions.some((h) => h.includes(key.split('.')[0])), false, key + ': an update must not add a warning');
+    }
   }
   assert.equal(PP.matchPatterns().length, PP.requiredPatterns().length + PP.optionalPatterns().length);
+});
+
+// What the published Firefox 1.0.0 could read (the hosts of its manifest). A host an update adds to the required ones makes Firefox ask
+// the user again (the new version waits until they agree) and makes Chrome switch the extension off until they do. The sites that were
+// added since are therefore optional permissions, and nothing but these domains may be required.
+const FIREFOX_1_0_0_DOMAINS = ['youtube.com', 'twitter.com', 'x.com', 'reddit.com', 'instagram.com', 'facebook.com', 'tiktok.com', 'google.com', 'medium.com', 'imgur.com', 'quora.com'];
+
+test('an update from the published Firefox 1.0.0 asks for no domain it did not have', () => {
+  const domain = (pattern) => pattern.replace('*://', '').replace(/\/\*$/, '').replace(/^\*\./, '').split('.').slice(-2).join('.');
+  for (const m of [chrome, firefox]) {
+    const asked = new Set(m.host_permissions.map(domain));
+    for (const d of asked) assert.ok(FIREFOX_1_0_0_DOMAINS.includes(d), d + ' is a required host the published version did not have: it would be asked for on update');
+  }
 });
 
 test('Chrome asks only for what the redirects need', () => {

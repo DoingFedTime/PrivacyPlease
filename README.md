@@ -20,10 +20,10 @@ The table is the extension's own site list. Only the page you navigate to is red
 | Google Search | SearXNG | Searches only (`/search?q=`). Maps, Drive, Mail and the rest of Google stay on Google. |
 | Medium | Scribe | medium.com and www |
 | Imgur | rimgo | imgur.com and www |
-| Stack Overflow | AnonymousOverflow | Question pages only |
+| Stack Overflow | AnonymousOverflow | Question pages only. Needs a permission you grant from a button in Options. |
 | Wikipedia | Wikiless | Articles in every language, including the mobile site. Needs a permission you grant from a button in Options. |
-| Tumblr | Priviblur | tumblr.com and blog addresses such as `name.tumblr.com` |
-| Twitch | SafeTwitch | twitch.tv and www |
+| Tumblr | Priviblur | tumblr.com and blog addresses such as `name.tumblr.com`. Needs a permission you grant from a button in Options. |
+| Twitch | SafeTwitch | twitch.tv and www. Needs a permission you grant from a button in Options. |
 <!-- sites:end -->
 
 Each front end has a built-in list of public instances. Pick another one per site in Options, or add your own (HTTPS address, no password, up to ten per site). The lists were chosen with `tools/check-instances.js`, which asks each instance for its home page and one sample page and reads what comes back; the latest result is in `tools/results/`. Public instances come and go, so one may stop working between releases. Some instances put a bot check in front of their pages, which a person can usually pass.
@@ -38,7 +38,7 @@ Each front end has a built-in list of public instances. Pick another one per sit
 - Export and import settings as a file, and import the instance lists from a LibRedirect settings file. An import lists every address it adds and every instance in use that it changes, so a file from someone else cannot quietly send a site's links to a server you do not know.
 - Per site, the instance can be Fixed (the one you pick), Auto (stays on the one you pick until a check finds that it does not serve content and another does, then moves to that one and stays there) or Random (one of the instances that served content in your last check, drawn once per browser session). Fixed is the default and nothing changes until you choose otherwise.
 - An instance can be marked dead in Options. It is then never used, never picked by Auto or Random and not asked in a check, until you clear the mark; at least one instance of a site always stays in use.
-- Wikipedia needs one extra browser permission, which you grant from a button in Options. Until then Wikipedia links open normally.
+- Wikipedia, Stack Overflow, Tumblr and Twitch each need one extra browser permission, which you grant from a button on the site's card in Options. Until then their links open normally. They were added after 1.0.x, and a permission that the update itself asked for would make Firefox ask you again and Chrome switch the extension off until you agreed.
 
 Earlier versions also redirected Instagram, TikTok, Facebook, IMDb and Quora. They were removed because no working front end could be found for them.
 
@@ -46,8 +46,8 @@ Earlier versions also redirected Instagram, TikTok, Facebook, IMDb and Quora. Th
 
 | Browser | Permissions |
 |---|---|
-| Firefox | `storage`, `webRequest`, `webRequestBlocking`, and the hosts of the sites in the table; optional: Wikipedia and the servers of the built-in instances (asked for when you press a check button) |
-| Chrome | `storage`, `declarativeNetRequestWithHostAccess`, `activeTab`, and the hosts of the sites in the table; optional: Wikipedia and the servers of the built-in instances (asked for when you press a check button) |
+| Firefox | `storage`, `webRequest`, `webRequestBlocking`, and the hosts of the sites in the table that are not marked as needing a permission; optional: Wikipedia, Stack Overflow, Tumblr, Twitch and the servers of the built-in instances (asked for when you press a check button) |
+| Chrome | `storage`, `declarativeNetRequestWithHostAccess`, `activeTab`, and the hosts of the sites in the table that are not marked as needing a permission; optional: Wikipedia, Stack Overflow, Tumblr, Twitch and the servers of the built-in instances (asked for when you press a check button) |
 
 Opening the popup or Options contacts nobody. The only requests the extension makes are the ones you start with a check button in Options. The browser first asks your permission to reach the servers of the instances to be checked (they are optional permissions, so installing or updating shows no extra warning). A check then asks each of those servers for its home page and one sample page, one request a second, with no cookies and nothing about what you browse. The result for each instance (serves content, needs a browser check, answers with a redirect, or down) is kept on this device and sent nowhere; "Forget check results" removes it. No list is downloaded. Addresses you add yourself are not checked.
 

@@ -26,12 +26,13 @@ def run(drv, mock, ck):
     c.wait_ready(drv)
     probe = drv.ext_tab('html/options.html')
     defaults = probe.eval('return Object.fromEntries(PP.SITES.map((s) => [s.key, s.instances[0]]))')
+    waiting = probe.eval('return Object.entries((await (globalThis.browser || chrome).runtime.sendMessage({ action: "getSettings" })).result.sites).filter(([k, s]) => s.needsPermission).map(([k]) => k)')
     probe.close()
 
     ck.section('Every case in cases.json')
     for case in c.load_cases():
-        if case.get('optional'):
-            continue  # needs the user's permission first; tests in wikipedia.py
+        if case.get('optional') and case['site'] in waiting:
+            continue  # the user has not allowed that site yet; wikipedia.py and optionalsites.py test it before and after
         want = case['from'] if case['to'] is None else case['to'].replace('{I}', defaults[case['site']])
         got = c.visit(drv, case['from'])
         ck.eq(got, want, case['from'])

@@ -129,7 +129,8 @@
     {
       "site": "stackoverflow.com",
       "from": "https://stackoverflow.com/questions/12345/how-to",
-      "to": "{I}/questions/12345/how-to"
+      "to": "{I}/questions/12345/how-to",
+      "optional": true
     },
     {
       "site": "stackoverflow.com",
@@ -156,17 +157,20 @@
     {
       "site": "tumblr.com",
       "from": "https://tumblr.com/dashboard",
-      "to": "{I}/dashboard"
+      "to": "{I}/dashboard",
+      "optional": true
     },
     {
       "site": "tumblr.com",
       "from": "https://blog.tumblr.com/post/1",
-      "to": "{I}/blog/post/1"
+      "to": "{I}/blog/post/1",
+      "optional": true
     },
     {
       "site": "twitch.tv",
       "from": "https://www.twitch.tv/somechannel",
-      "to": "{I}/somechannel"
+      "to": "{I}/somechannel",
+      "optional": true
     }
   ]
 }
