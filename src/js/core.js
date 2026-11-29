@@ -14,8 +14,10 @@
   // content and another instance does, then that one (and it stays until the same happens to it). random: one of the instances
   // that served content in the last check, drawn once per browser session.
   const MODES = ['fixed', 'auto', 'random'];
-  // What a check can say about an instance. Results older than HEALTH_MAX_AGE_MS count as unknown.
-  const HEALTH_STATES = ['content', 'challenge', 'down'];
+  // What a check can say about an instance, best first (rankOf is the position). Results older than HEALTH_MAX_AGE_MS count as unknown.
+  // `redirects` is an instance that answered with a redirect, which the check does not follow: it may be fine (a move from / to /home,
+  // from http to https) or may send people to another server, and the check cannot tell which, so it is not called down.
+  const HEALTH_STATES = ['content', 'challenge', 'redirects', 'down'];
   const HEALTH_MAX_AGE_MS = 14 * 24 * 3600 * 1000;
   const CHECK_GAP_MS = 1000;   // at most one request a second while checking
   const MAX_REASON_LEN = 90;
@@ -501,14 +503,16 @@
   const SHORT_PAGE = 30000;
 
   /**
-   * Reads one answer the way a person meets it. `res` is { status, finalUrl, bytes, body } or { error }; `expectedHost` is the
-   * host that was asked. Returns { class, reason } where class is
+   * Reads one answer the way a person meets it. `res` is { status, finalUrl, bytes, body }, { error } or { redirect } (the text says what
+   * kind of redirect was not followed); `expectedHost` is the host that was asked. Returns { class, reason } where class is
    *   content    a normal page came back
    *   challenge  a bot check (Anubis, Cloudflare, Gandalf, a captcha) came back, whatever the status; a person with a browser usually passes it
-   *   moved      the address redirects to another host
+   *   redirects  the address answered with a redirect that was not followed, so what is behind it is not known
+   *   moved      the address redirects to another host (a redirect that was followed)
    *   error      no answer, a certificate or HTTP error (502, 530 and the like), or an empty page
    */
   function classifyProbe(res, expectedHost) {
+    if (res && res.redirect) return { class: 'redirects', reason: cleanText(typeof res.redirect === 'string' ? res.redirect : 'answers with a redirect') };
     if (!res || res.error) return { class: 'error', reason: cleanText(res && res.error ? res.error : 'no answer') };
     let host;
     try { host = new URL(res.finalUrl).hostname; } catch (e) { return { class: 'error', reason: 'bad address in the answer' }; }
@@ -526,18 +530,19 @@
     return { class: 'content', reason: 'HTTP ' + res.status + ', ' + res.bytes + ' bytes' + (title.trim() ? ', ' + cleanText(title, 40) : '') };
   }
 
-  /** The verdict for an instance from its home page and its sample page (null: none asked): content, challenge, home page only, moved or error. */
+  /** The verdict for an instance from its home page and its sample page (null: none asked): content, challenge, redirects, home page only, moved or error. */
   function probeVerdict(root, sample) {
     if (root.class !== 'content') return root.class;
     if (!sample) return 'content';
-    return sample.class === 'content' ? 'content' : sample.class === 'challenge' ? 'challenge' : 'home page only';
+    return sample.class === 'content' ? 'content' : sample.class === 'challenge' ? 'challenge' : sample.class === 'redirects' ? 'redirects' : 'home page only';
   }
 
-  /** The three things the extension acts on: { state: content | challenge | down, reason }. */
+  /** The things the extension acts on: { state: content | challenge | redirects | down, reason }. */
   function healthOf(root, sample) {
     const verdict = probeVerdict(root, sample);
     if (verdict === 'content') return { state: 'content', reason: root.reason };
     if (verdict === 'challenge') return { state: 'challenge', reason: (root.class === 'challenge' ? root : sample).reason };
+    if (verdict === 'redirects') return { state: 'redirects', reason: root.class === 'redirects' ? root.reason : 'the sample page ' + sample.reason };
     if (verdict === 'home page only') return { state: 'down', reason: 'the home page works, the sample page does not: ' + sample.reason };
     return { state: 'down', reason: root.reason };
   }
@@ -571,7 +576,7 @@
     return out;
   }
 
-  /** 0 serves content, 1 needs a browser check, 2 down; null when nothing is known or the result is too old to rely on. */
+  /** 0 serves content, 1 needs a browser check, 2 answers with a redirect, 3 down; null when nothing is known or the result is too old to rely on. */
   function rankOf(h, now) {
     if (!h || !HEALTH_STATES.includes(h.state) || now - h.at > HEALTH_MAX_AGE_MS) return null;
     return HEALTH_STATES.indexOf(h.state);

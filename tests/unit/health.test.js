@@ -46,6 +46,22 @@ test('three answers for an instance: serves content, needs a browser check, down
   assert.match(half.reason, /home page works.*HTTP 502/);
 });
 
+test('an instance that answers with a redirect has its own answer, and is not called down', () => {
+  const ok = PP.classifyProbe(page(200, '<title>Video</title>' + filler), 'inv.example');
+  const redirect = PP.classifyProbe({ redirect: 'answers with a redirect, which the check does not follow' }, 'inv.example');
+  assert.deepEqual(redirect, { class: 'redirects', reason: 'answers with a redirect, which the check does not follow' });
+  assert.equal(PP.probeVerdict(redirect, null), 'redirects');
+  assert.deepEqual(PP.healthOf(redirect, null), { state: 'redirects', reason: 'answers with a redirect, which the check does not follow' });
+  assert.equal(PP.healthOf(redirect, ok).state, 'redirects', 'the sample page is not asked when the home page does not serve content, and a redirect there stays a redirect');
+  const half = PP.healthOf(ok, redirect);
+  assert.equal(half.state, 'redirects', 'a home page that works with a sample page that answers with a redirect');
+  assert.equal(half.reason, 'the sample page answers with a redirect, which the check does not follow');
+  assert.equal(PP.classifyProbe({ redirect: true }, 'inv.example').reason, 'answers with a redirect');
+  assert.equal(PP.classifyProbe({ redirect: 'a\u0000b\n' + 'z'.repeat(500) }, 'inv.example').reason.length <= 90, true, 'the text is cleaned like any other');
+  assert.equal(PP.healthOf(PP.classifyProbe({ error: 'timeout' }, 'inv.example'), null).state, 'down', 'an error is still down');
+  assert.ok(PP.HEALTH_STATES.includes('redirects'));
+});
+
 test('text that came from a server is one short plain line', () => {
   const dirty = 'Bad\u0000 \u202eNews\u202c\r\n\tline\u2028two' + ' z'.repeat(200);
   const clean = PP.cleanText(dirty, 40);
@@ -65,6 +81,13 @@ test('results are stored per built-in instance, stamped, and cleaned', () => {
   const later = PP.mergeHealth(stored, [{ url: YT[0], state: 'down', reason: 'HTTP 530', ms: 5 }], NOW + 1000);
   assert.equal(later[YT[0]].state, 'down');
   assert.equal(later[YT[1]].at, NOW, 'an instance that was not asked again keeps its old result');
+});
+
+test('a redirect result is stored and read back as its own state', () => {
+  const stored = PP.mergeHealth({}, [{ url: YT[0], state: 'redirects', reason: 'answers with a redirect, which the check does not follow', ms: 40 }], NOW);
+  assert.deepEqual(stored[YT[0]], { state: 'redirects', reason: 'answers with a redirect, which the check does not follow', ms: 40, at: NOW });
+  assert.deepEqual(PP.normalizeHealth(stored, NOW), stored);
+  assert.equal(PP.explain('https://www.youtube.com/watch?v=1', PP.defaultSettings(), { health: stored, now: NOW }).instance.health.state, 'redirects');
 });
 
 test('anything that is not a result for a built-in instance is refused, and the old results stay', () => {
@@ -95,7 +118,8 @@ test('a result older than two weeks counts as unknown', () => {
   assert.equal(PP.rankOf(entry('content', NOW - 15 * DAY), NOW), null);
   assert.equal(PP.rankOf(undefined, NOW), null);
   assert.equal(PP.rankOf(entry('challenge'), NOW), 1);
-  assert.equal(PP.rankOf(entry('down'), NOW), 2);
+  assert.equal(PP.rankOf(entry('redirects'), NOW), 2, 'a redirect is not known to serve content, and is better than down');
+  assert.equal(PP.rankOf(entry('down'), NOW), 3);
 });
 
 // ---- Auto ----
@@ -138,6 +162,18 @@ test('Auto prefers a bot check to a dead instance, and stays when nothing is bet
   const onBot = auto('youtube.com', { preferredInstance: YT[2] });
   assert.equal(PP.applyAuto(onBot, { [YT[2]]: entry('challenge'), [YT[3]]: entry('content') }, NOW).settings.siteSettings['youtube.com'].preferredInstance, YT[3], 'a bot check is left for one that serves content');
   assert.deepEqual(PP.applyAuto(onBot, { [YT[2]]: entry('challenge'), [YT[0]]: entry('down') }, NOW).switched, [], 'but not for a dead one');
+});
+
+test('Auto leaves an instance that answers with a redirect for one that serves content, prefers it to a dead one and a bot check to it', () => {
+  const onRedirect = auto('youtube.com');
+  const to = (s, health) => PP.applyAuto(s, health, NOW).settings.siteSettings['youtube.com'].preferredInstance;
+  assert.equal(to(onRedirect, { [YT[0]]: entry('redirects'), [YT[1]]: entry('content') }), YT[1], 'a redirect is left for one that serves content');
+  assert.equal(to(onRedirect, { [YT[0]]: entry('redirects'), [YT[1]]: entry('challenge') }), YT[1], 'and for a bot check');
+  assert.deepEqual(PP.applyAuto(onRedirect, { [YT[0]]: entry('redirects'), [YT[1]]: entry('down') }, NOW).switched, [], 'but not for a dead one');
+  assert.equal(to(onRedirect, { [YT[0]]: entry('down'), [YT[1]]: entry('redirects') }), YT[1], 'a dead instance is left for one that answers with a redirect');
+  assert.equal(to(onRedirect, { [YT[0]]: entry('down'), [YT[1]]: entry('redirects'), [YT[2]]: entry('challenge') }), YT[2], 'a bot check is preferred to a redirect');
+  const random = PP.defaultSettings(); random.siteSettings['youtube.com'].mode = 'random';
+  assert.deepEqual(PP.updatePicks(random, { [YT[0]]: entry('redirects'), [YT[1]]: entry('content') }, {}, NOW, () => 0), { 'youtube.com': YT[1] }, 'Random draws only among instances that served content');
 });
 
 test('Auto ignores results that are too old, leaves custom addresses alone and never touches Fixed or Random sites', () => {

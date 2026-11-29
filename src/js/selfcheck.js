@@ -20,7 +20,7 @@ const actions = document.getElementById('actions');
 const query = new URLSearchParams(location.search);
 const openedFrom = { tab: query.has('tab') && Number.isInteger(Number(query.get('tab'))) ? Number(query.get('tab')) : null, url: query.get('url') || '' };
 
-const STATE_TEXT = { content: 'serves content', challenge: 'needs a browser check', down: 'down' };
+const STATE_TEXT = { content: 'serves content', challenge: 'needs a browser check', redirects: 'answers with a redirect', down: 'down' };
 const BLOCKER_TEXT = {
   'master off': 'the master switch is off',
   'site off': 'the switch for this site is off',

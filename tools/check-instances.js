@@ -14,7 +14,8 @@
  * Each answer is read and classed:
  *   content    a normal page came back
  *   challenge  a bot check (Anubis, Cloudflare, Gandalf, a captcha) came back; a person with a browser usually passes it
- *   moved      the address redirects to another host
+ *   redirects  a redirect that this tool does not follow (more than three in a row, to a bad address or to one that is not https)
+ *   moved      the address redirects to another host (up to three redirects are followed)
  *   error      no answer, a certificate or HTTP error, or an empty page
  */
 const https = require('node:https');
@@ -40,11 +41,12 @@ function get(url, timeoutMs, redirects = 0) {
     let settled = false;
     const done = (r) => { if (!settled) { settled = true; resolve(Object.assign({ ms: Date.now() - started }, r)); } };
     const req = https.get(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8', 'Accept-Language': 'en-US,en;q=0.5' }, timeout: timeoutMs }, (res) => {
-      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects < MAX_REDIRECTS) {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
+        if (redirects >= MAX_REDIRECTS) return done({ redirect: 'more than ' + MAX_REDIRECTS + ' redirects in a row' });
         let next;
-        try { next = new URL(res.headers.location, url).href; } catch (e) { return done({ error: 'bad redirect' }); }
-        if (!next.startsWith('https://')) return done({ error: 'redirect to a non-https address' });
+        try { next = new URL(res.headers.location, url).href; } catch (e) { return done({ redirect: 'redirect to a bad address' }); }
+        if (!next.startsWith('https://')) return done({ redirect: 'redirect to a non-https address' });
         return sleep(GAP_MS).then(() => get(next, timeoutMs, redirects + 1)).then((r) => done(Object.assign(r, { hops: (r.hops || 0) + 1 })));
       }
       const chunks = [];
@@ -108,9 +110,9 @@ async function main() {
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify({ generated: new Date().toISOString(), userAgent: USER_AGENT, requestGapMs: GAP_MS, timeoutMs, results }, null, 2) + '\n');
   const count = (v) => results.filter((r) => r.verdict === v).length;
-  console.log('\n' + results.length + ' instances: ' + count('content') + ' content, ' + count('challenge') + ' bot check, ' + count('home page only') + ' home page only, ' +
+  console.log('\n' + results.length + ' instances: ' + count('content') + ' content, ' + count('challenge') + ' bot check, ' + count('redirects') + ' redirects, ' + count('home page only') + ' home page only, ' +
     count('moved') + ' moved, ' + count('error') + ' error. Written to ' + out);
 }
 
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { classify, SAMPLE };
+module.exports = { classify, SAMPLE, get, probe };

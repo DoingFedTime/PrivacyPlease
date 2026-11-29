@@ -24,7 +24,7 @@ let saved = snapshot(state);
 const CHECK_TIMEOUT_MS = 10000;
 const CHECK_MAX_BYTES = 262144;
 const MODE_TEXT = { fixed: 'Fixed', auto: 'Auto', random: 'Random' };
-const STATE_TEXT = { content: 'serves content', challenge: 'needs a browser check', down: 'down' };
+const STATE_TEXT = { content: 'serves content', challenge: 'needs a browser check', redirects: 'answers with a redirect', down: 'down' };
 let messageTimer = null;
 let running = null; // { stop } while a check is under way
 const deadOpen = new Set(); // sites whose list of dead instances is open
@@ -146,7 +146,8 @@ async function readLimited(res) {
  * One plain GET with no cookies and no referrer. Resolves with what came back, or { error }; never throws.
  * A redirect is not followed: the browser would send the request to whatever server the instance names, which is not a
  * server the user chose to check and may not be one this page has access to. The browser does not say where a redirect
- * goes (the answer is "opaque"), so an instance that answers with one is reported as such, whichever server it names.
+ * goes (the answer is "opaque"), so an instance that answers with one is reported as such, whichever server it names. That is its own
+ * result (`redirect`, class "redirects"): the instance may be fine, so it is not called down.
  */
 async function fetchPage(url) {
   await pace();
@@ -155,7 +156,7 @@ async function fetchPage(url) {
   const started = Date.now();
   try {
     const res = await fetch(url, { redirect: 'manual', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal, headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' } });
-    if (res.type === 'opaqueredirect') return { error: 'answers with a redirect, which the check does not follow', ms: Date.now() - started };
+    if (res.type === 'opaqueredirect') return { redirect: 'answers with a redirect, which the check does not follow', ms: Date.now() - started };
     if (!/^https:\/\//.test(res.url)) return { error: 'answered from an address that is not https', ms: Date.now() - started };
     const page = await readLimited(res);
     return { status: res.status, finalUrl: res.url, bytes: page.bytes, body: page.body, ms: Date.now() - started };
@@ -197,7 +198,7 @@ async function runCheck(keys) {
   const asked = (key) => state.sites[key].instances.filter((u) => !state.sites[key].deadInstances.includes(u));
   const total = new Set(keys.flatMap(asked)).size;
   const done = new Set();
-  const found = { content: 0, challenge: 0, down: 0 };
+  const found = { content: 0, challenge: 0, redirects: 0, down: 0 };
   const moves = [];
   let summary = '';
   let failed = false;
@@ -224,7 +225,8 @@ async function runCheck(keys) {
       }
       renderUnlessTyping();
     }
-    summary = (running.stop ? 'Stopped. ' : '') + 'Checked ' + done.size + ' instances: ' + found.content + ' serve content, ' + found.challenge + ' need a browser check, ' + found.down + ' down.' +
+    summary = (running.stop ? 'Stopped. ' : '') + 'Checked ' + done.size + ' instances: ' + found.content + ' serve content, ' + found.challenge + ' need a browser check, ' +
+      (found.redirects ? found.redirects + ' answer with a redirect, ' : '') + found.down + ' down.' +
       (moves.length ? ' Auto: ' + moves.join('; ') + '.' : '');
   } catch (err) {
     summary = 'The check stopped: ' + err.message;
@@ -362,7 +364,7 @@ function siteCard(key, site) {
   const mine = healthOf(site.preferredInstance);
   if (mine && PP.rankOf(mine, Date.now()) !== null) {
     badge.textContent = STATE_TEXT[mine.state];
-    badge.classList.add(mine.state === 'content' ? 'up' : mine.state === 'challenge' ? 'warn' : 'down');
+    badge.classList.add(mine.state === 'content' ? 'up' : mine.state === 'down' ? 'down' : 'warn');
   }
   selector.append(label, select, badge);
   const worse = mine && PP.rankOf(mine, Date.now()) > 0;

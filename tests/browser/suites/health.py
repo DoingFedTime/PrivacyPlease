@@ -171,8 +171,11 @@ def run(drv, mock, ck):
     h = view(opts)['health']
     ck.eq(h[b]['state'], 'down', 'a home page that works with a sample page that does not is down')
     ck.ok('sample page' in h[b]['reason'], 'and says which page failed: ' + h[b]['reason'])
-    ck.eq(h[cc]['state'], 'down', 'an address that sends you to another server is down')
+    ck.eq(h[cc]['state'], 'redirects', 'an address that sends you to another server answers with a redirect, which is its own state and not down')
     ck.ok('redirect' in h[cc]['reason'] and 'not follow' in h[cc]['reason'], 'and says it answered with a redirect that the check does not follow: ' + h[cc]['reason'])
+    ck.ok('answers with a redirect' in label_of(opts, 'youtube.com', cc), 'the list says so: ' + label_of(opts, 'youtube.com', cc))
+    summary = opts.eval('return document.getElementById("message").textContent')
+    ck.ok('1 answer with a redirect, 2 down' in summary, 'and the summary counts it apart from the two that are down: ' + summary)
     ck.eq(mock.requests(host='elsewhere.example'), [], 'the other server was never asked: the check does not follow a redirect')
     ck.eq(h[d]['state'], 'down', 'a dropped connection is down')
     ck.ok('no readable answer' in h[d]['reason'], 'and says so: ' + h[d]['reason'])
@@ -181,7 +184,7 @@ def run(drv, mock, ck):
     press_check(opts, site_button('youtube.com'))
     ck.ok(wait_done(opts), 'checked again')
     h = view(opts)['health']
-    ck.eq(h[cc]['state'], 'down', 'an address that sends you to another instance that could be read is down too, not good because the other one is')
+    ck.eq(h[cc]['state'], 'redirects', 'an address that sends you to another instance that could be read answers with a redirect too, not good because the other one is')
     ck.ok('redirect' in h[cc]['reason'], 'and says it answered with a redirect: ' + h[cc]['reason'])
     ck.eq([r for r in mock.requests(host=host_of(a)) if r['path'] == '/landed-here'], [], 'the instance it named was not sent the redirected request')
     mock.behave(host_of(b), status(502, '502 Bad Gateway'))
