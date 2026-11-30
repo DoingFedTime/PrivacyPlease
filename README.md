@@ -4,6 +4,22 @@ A browser extension for Firefox and Chrome that sends links to YouTube, Twitter 
 
 ![Before and after using Privacy Please](docs/demo.gif)
 
+## In use
+
+These clips use the built extension on a made-up reading list, not real sites. Two links on the list open on front ends, with the tracking parameters gone:
+
+![Two links on a reading list open on front ends instead of the original sites](docs/img/demo-redirect-v1.gif)
+
+The check page says what happens to any address and why:
+
+![The check page explains why a Reddit address goes to a front end](docs/img/demo-check-a-page-v1.gif)
+
+Choosing another YouTube instance in Options and saving it:
+
+![Choosing another YouTube instance in Options and saving it](docs/img/demo-pick-an-instance-v1.gif)
+
+`tests/browser/storemedia.py` records them.
+
 ## What it redirects
 
 The table is the extension's own site list. Only the page you navigate to is redirected. Embedded players, images and other resources on a page are left alone.
