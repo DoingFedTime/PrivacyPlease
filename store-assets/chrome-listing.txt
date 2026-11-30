@@ -1,0 +1,46 @@
+CHROME WEB STORE: STORE LISTING TAB
+
+NAME:
+Privacy Please
+
+SUMMARY (max 132; the store takes it from the manifest description):
+Sends YouTube, Twitter/X, Reddit, Google searches and more to privacy-friendly front ends. Collects nothing.
+
+DESCRIPTION:
+store-assets/description.md
+
+CATEGORY:
+Privacy & Security
+
+LANGUAGE:
+English (United States)
+
+STORE ICON:
+store-assets/icon-128.png
+
+SCREENSHOTS (1280x800, in this order):
+store-assets/shot-1-check.png
+store-assets/shot-2-instances.png
+store-assets/shot-3-ask-first.png
+store-assets/shot-4-update-note.png
+
+SMALL PROMO TILE:
+store-assets/promo-440x280.png
+
+MARQUEE:
+store-assets/marquee-1400x560.png
+
+VIDEO:
+none yet
+
+HOMEPAGE URL:
+https://github.com/DoingFedTime/PrivacyPlease
+
+SUPPORT URL:
+https://github.com/DoingFedTime/PrivacyPlease/issues
+
+SUPPORT EMAIL:
+contact@sambent.com
+
+PRIVACY POLICY URL:
+https://cdn.sambent.net/extensions/privacy.html#privacyplease

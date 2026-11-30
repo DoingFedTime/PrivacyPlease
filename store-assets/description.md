@@ -1,0 +1,29 @@
+Privacy Please opens links to YouTube, Twitter and X, Reddit, Google Search and a few other sites on open-source front ends instead. Click a link as usual and the front end shows that page.
+
+Pick the instance per site in Options; some sites offer up to six. You can switch any site off, or all of them at once.
+
+- 13 sites, each with its own switch: YouTube, YouTube Music, Twitter, X, Reddit, Google Translate, Google Search, Medium, Imgur, Stack Overflow, Wikipedia, Tumblr and Twitch
+- Removes tracking parameters (utm_*, fbclid, gclid and similar) from the links it redirects; you can switch that off
+- Fixed, Auto or Random instance per site, your own instance address for any site, and a mark for an instance you know is dead
+- A check button that asks each instance for its home page and one sample page, only when you press it and after the browser asks your permission
+- "Open the original" in the popup sends a redirected tab back to the original address
+- "Check this page" says what happens to any address and why
+- Export and import your settings, or import a LibRedirect settings file
+- Collects nothing, has no telemetry and downloads no lists; your settings stay on this device
+- Free software, GPL v3
+
+Only the page you open is redirected. Embedded players, images and other parts of a page are left alone, and so are Google Maps, Drive and Mail.
+
+Wikipedia, Stack Overflow, Tumblr and Twitch each need one browser permission. You give it with a button on that site's card in Options. Until then, links to those sites open normally.
+
+Public instances come and go, and some put a bot check in front of their pages. If one does, pick another instance in Options or add your own.
+
+SponsorBlock and Return YouTube Dislike run only on YouTube itself, so they cannot run on a front end. Switch that site off in the popup if you need them. Every address you open in a tab on a listed site is redirected, bookmarks and typed addresses included.
+
+Older videos, recorded before this version (the Options page has changed since):
+Introduction: https://youtu.be/V5ad6y5sixU
+How to use the options: https://youtu.be/fk00ZuawomI
+
+Source and issues: https://github.com/DoingFedTime/PrivacyPlease
+
+Builds on the ideas and instance lists of LibRedirect and Privacy Redirect, both GPL-3.0. Not affiliated with or endorsed by any of the sites named above.

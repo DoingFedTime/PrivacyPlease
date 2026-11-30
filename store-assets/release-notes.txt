@@ -1,0 +1,19 @@
+What changed since 1.0.0 (Firefox) and 1.0.2 (Chrome)
+
+For everyone
+- Only the page you open is redirected. Embedded players, images and other parts of a page are left alone, and so are Google Maps, Drive and Mail.
+- The front ends are new: instances that no longer worked were replaced. Instagram, TikTok, IMDb and Quora are no longer redirected, because no working front end could be found for them. Firefox 1.0.0 also redirected Facebook, to its mobile site, which is still Facebook; that is gone too.
+- Wikipedia, Stack Overflow, Tumblr and Twitch are new, and each needs one permission that you grant from a button on its card in Options. Until you do, links to those sites open normally. This keeps the update itself from asking for new site access.
+- Tracking parameters (utm_*, fbclid, gclid and similar) are removed from the links it redirects. You can switch that off.
+- Per site you can choose a Fixed, Auto or Random instance, add your own instance address, and mark an instance as dead. A check button asks each instance for its home page and one sample page, but only when you press it, and the browser asks your permission first.
+- "Open the original" in the popup, "Check this page" for any address, and export and import of your settings, including a LibRedirect settings file.
+- Your site switches and chosen instances are kept when the instance is still offered. If it is not, the new default replaces it and a note in Options and the popup says so.
+- Settings now stay on this device. They are no longer synced between your browsers.
+- Needs Firefox 140 or newer, or Chrome 110 or newer.
+
+Chrome
+- The master switch, the site switches and the instance choice now change where links go.
+- The extension asks for declarativeNetRequestWithHostAccess instead of declarativeNetRequest, which removes the "Block content on any page" warning, and for activeTab, which shows no warning.
+
+Firefox
+- The add-on id is unchanged, so this is an update of the same add-on.

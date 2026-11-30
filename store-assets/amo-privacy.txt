@@ -1,0 +1,13 @@
+Privacy Please does not collect, transmit, or sell any personal data. It has no analytics, no telemetry and no account. Its settings, and the results of the instance checks you start, are kept in the browser's local extension storage on your device and are sent nowhere.
+
+What it does: when you open a page on one of the sites in its list, the extension sends your browser to an open-source front end of that site instead. It decides this on your device, from a table that ships inside it. It does not read the pages you visit and keeps no history of the addresses it redirects. It remembers, for as long as a redirected tab stays open, which address that tab was sent from, in the browser's session storage, so that "Open the original" can go back; closing the tab or the browser drops it. It can remove tracking parameters from an address before it goes to the front end; you can switch that off.
+
+Network requests: while you browse, the extension makes no requests of its own. Opening the popup, Options or the check page contacts nobody, and so does saving settings. The one exception is a check you start yourself with a check button in Options. The browser first asks your permission to reach the servers of the front end instances. Then the extension asks each of them for its home page and one sample page, one request a second, with no cookies and nothing about what you browse. Each of those servers sees your IP address, as it does when a redirect sends you there. The results stay on your device. No list is downloaded.
+
+The front ends: after a redirect, the page comes from the front end instance, which is run by someone else, who sees the address you open and your IP address and has its own privacy practices.
+
+Analytics and tracking: none. Privacy Please contains no analytics, telemetry or third-party code.
+
+Permissions: storage, to keep settings on this device; webRequest and webRequestBlocking, to send an address on a listed site to its front end; site access to the sites in the list; optional site access to Wikipedia, Stack Overflow, Tumblr and Twitch, which you grant from a button in Options, and to the servers of the front end instances, which the browser asks for when you press a check button.
+
+Contact: sam@sambent.com

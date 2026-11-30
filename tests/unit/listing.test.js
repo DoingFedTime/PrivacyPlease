@@ -1,0 +1,123 @@
+'use strict';
+// The store text and images say what the extension is: the permissions, the site list, the removed services and the version
+// numbers in them are the ones in the manifests and the code.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const PP = require('../../src/js/core.js');
+const PPMigrate = require('../../src/js/migrate.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const AS = path.join(ROOT, 'store-assets');
+const text = (name) => fs.readFileSync(path.join(AS, name), 'utf8');
+const json = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, ...p), 'utf8'));
+const listing = json('store-assets', 'listing.json');
+const chrome = json('manifests', 'chrome.json');
+const firefox = json('manifests', 'firefox.json');
+const files = fs.readdirSync(AS).filter((n) => /\.(txt|md|html)$/.test(n));
+
+function png(file) {
+  const b = fs.readFileSync(path.join(ROOT, file));
+  assert.equal(b.subarray(1, 4).toString(), 'PNG', file + ' is a PNG');
+  return { width: b.readUInt32BE(16), height: b.readUInt32BE(20), colour: b[25] };
+}
+
+test('the listing names the packages of the manifest version and the summary is the manifest description', () => {
+  assert.equal(chrome.version, firefox.version);
+  for (const z of Object.values(listing.zips)) assert.ok(z.includes(chrome.version), z);
+  assert.equal(listing.summary, chrome.description);
+  assert.equal(listing.summary, firefox.description);
+  assert.ok(listing.summary.length <= 132);
+  assert.equal(listing.amo.slug, 'privacy-please');
+});
+
+test('there is a Chrome justification for every Chrome permission and the host, and for nothing else', () => {
+  assert.deepEqual(Object.keys(listing.cws.justifications).sort(), chrome.permissions.concat('host').sort());
+  const privacy = text('chrome-privacy.txt');
+  for (const [key, value] of Object.entries(listing.cws.justifications)) {
+    assert.ok(value.length > 0 && value.length <= 1000, key + ' fits the 1000 characters Chrome allows');
+    assert.ok(privacy.includes(value), key + ' is the same in chrome-privacy.txt');
+  }
+});
+
+test('each store text names the permissions of its own browser and none that the manifest does not have', () => {
+  const chromeNames = ['storage', 'declarativeNetRequestWithHostAccess', 'activeTab'];
+  assert.deepEqual(chrome.permissions, chromeNames);
+  const firefoxNames = ['storage', 'webRequest', 'webRequestBlocking'];
+  assert.deepEqual(firefox.permissions, firefoxNames);
+  for (const n of chromeNames) assert.ok(text('chrome-privacy.txt').includes(n) && text('privacy-policy.html').includes(n), 'Chrome text names ' + n);
+  for (const n of firefoxNames) assert.ok(text('amo-privacy.txt').includes(n) && text('privacy-policy.html').includes(n), 'Firefox text names ' + n);
+  for (const f of files) {
+    const named = text(f).match(/declarativeNetRequest\w*|webNavigation|\btabs\b permission|"management"|webRequestBlocking|webRequest/g) || [];
+    // The release notes also say which permission Chrome asked for before.
+    const allowed = ['declarativeNetRequestWithHostAccess', 'webRequest', 'webRequestBlocking'].concat(f === 'release-notes.txt' ? ['declarativeNetRequest'] : []);
+    for (const n of named) assert.ok(allowed.includes(n), f + ' names ' + n);
+  }
+});
+
+test('the description lists every site of the table, the count and the four sites that ask first', () => {
+  const d = text('description.md');
+  for (const s of PP.SITES) assert.ok(d.includes(s.label), s.label);
+  assert.ok(d.includes(PP.SITES.length + ' sites'), 'the count of sites');
+  const optional = PP.SITES.filter((s) => s.optional).map((s) => s.label);
+  assert.deepEqual(optional.sort(), ['Stack Overflow', 'Tumblr', 'Twitch', 'Wikipedia']);
+  assert.ok(d.includes('Wikipedia, Stack Overflow, Tumblr and Twitch each need one browser permission'));
+  assert.ok(d.includes('up to ' + ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][Math.max(...PP.SITES.map((s) => s.instances.length))]), 'the most instances a site offers');
+  assert.ok(d.includes('Google Maps, Drive and Mail'), 'Search is redirected for searches only');
+  assert.equal(PP.SITES.find((s) => s.key === 'google.com').rules.every((r) => /search/.test(r.regex)), true);
+});
+
+test('the release notes name the removed services, the browser minimums and the id', () => {
+  const n = text('release-notes.txt');
+  for (const r of PPMigrate.REMOVED) assert.ok(n.includes(r.label), r.label + ' is named as removed');
+  assert.ok(n.includes('Firefox ' + firefox.browser_specific_settings.gecko.strict_min_version.split('.')[0]));
+  assert.ok(n.includes('Chrome ' + chrome.minimum_chrome_version));
+  assert.ok(n.includes('The add-on id is unchanged'));
+  assert.equal(firefox.browser_specific_settings.gecko.id, 'privacy-redirect@example.com');
+  for (const s of PP.SITES.filter((x) => x.optional)) assert.ok(n.includes(s.label), s.label + ' is named as asking first');
+});
+
+test('the reviewer notes agree with the code', () => {
+  const n = text('amo-reviewer-notes.txt');
+  assert.ok(n.includes(PP.requiredPatterns().length + ' host patterns'));
+  assert.ok(n.includes(firefox.browser_specific_settings.gecko.id));
+  const options = fs.readFileSync(path.join(ROOT, 'src', 'js', 'options.js'), 'utf8');
+  assert.ok(/CHECK_MAX_BYTES = 262144/.test(options) && n.includes('256 KB'));
+  assert.ok(/redirect: 'manual'/.test(options) && /credentials: 'omit'/.test(options) && /referrerPolicy: 'no-referrer'/.test(options));
+  assert.equal(PP.CHECK_GAP_MS, 1000);
+  assert.deepEqual(firefox.browser_specific_settings.gecko.data_collection_permissions, { required: ['none'] });
+  assert.equal(fs.existsSync(path.join(ROOT, 'src', 'js', 'background.js')) && /types: \['main_frame'\]/.test(fs.readFileSync(path.join(ROOT, 'src', 'js', 'background.js'), 'utf8')), true);
+});
+
+test('no store text has an em dash, a filler word, a private path or a plain email address', () => {
+  for (const f of files) {
+    const t = text(f);
+    assert.equal(/—|&mdash;/.test(t), false, f + ' has an em dash');
+    assert.equal(/comprehensive|robust|seamless|cutting-edge|leverage/i.test(t), false, f + ' has a filler word');
+    assert.equal(/\/home\/|\/mnt\//.test(t), false, f + ' names a private path');
+  }
+  assert.equal(/[\w.]+@[\w.]+\.\w+/.test(text('privacy-policy.html')), false, 'the policy writes its address as &#64;');
+});
+
+test('every image the listing names exists with the size the stores want', () => {
+  for (const s of listing.screenshots) {
+    const p = png(s);
+    assert.deepEqual([p.width, p.height, p.colour], [1280, 800, 2], s + ' is 1280x800 RGB');
+  }
+  assert.deepEqual(Object.values(png(listing.cws.small_promo)).slice(0, 2), [440, 280]);
+  assert.deepEqual(Object.values(png(listing.cws.marquee)).slice(0, 2), [1400, 560]);
+  assert.deepEqual(Object.values(png(listing.icon)).slice(0, 2), [128, 128]);
+  const social = fs.readFileSync(path.join(AS, 'social-1200x630.webp'));
+  assert.equal(social.subarray(8, 12).toString(), 'WEBP');
+});
+
+test('SHA256SUMS matches the images', () => {
+  const lines = text('SHA256SUMS').trim().split('\n');
+  assert.ok(lines.length >= 8);
+  for (const line of lines) {
+    const [digest, name] = line.split('  ');
+    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(AS, name))).digest('hex'), digest, name);
+  }
+});

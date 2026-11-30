@@ -1,0 +1,44 @@
+{
+  "name": "Privacy Please",
+  "zips": {
+    "chrome": "dist/privacy-please-1.1.0-chrome.zip",
+    "firefox": "dist/privacy-please-1.1.0-firefox.zip"
+  },
+  "summary": "Sends YouTube, Twitter/X, Reddit, Google searches and more to privacy-friendly front ends. Collects nothing.",
+  "description_file": "store-assets/description.md",
+  "privacy_url": "https://cdn.sambent.net/extensions/privacy.html#privacyplease",
+  "privacy_html": "store-assets/privacy-policy.html",
+  "support_email": "contact@sambent.com",
+  "icon": "store-assets/icon-128.png",
+  "screenshots": [
+    "store-assets/shot-1-check.png",
+    "store-assets/shot-2-instances.png",
+    "store-assets/shot-3-ask-first.png",
+    "store-assets/shot-4-update-note.png"
+  ],
+  "amo": {
+    "slug": "privacy-please",
+    "categories": [
+      "Privacy & Security",
+      "Social & Communication"
+    ],
+    "license": "GNU General Public License v3.0 only",
+    "privacy_text_file": "store-assets/amo-privacy.txt",
+    "reviewer_notes_file": "store-assets/amo-reviewer-notes.txt",
+    "has_source": false
+  },
+  "cws": {
+    "item_id": "pelceacokglomngpmedefbnlmmmpnlea",
+    "category": "Privacy & Security",
+    "language": "English (United States)",
+    "small_promo": "store-assets/promo-440x280.png",
+    "marquee": "store-assets/marquee-1400x560.png",
+    "single_purpose": "Open links to popular sites on open-source privacy front ends instead of on the original sites.",
+    "justifications": {
+      "storage": "Keeps the user's settings (which sites are redirected, which front end instance each uses, the user's own instance addresses) and the results of the instance checks the user starts. Everything stays on this device and nothing is sent anywhere.",
+      "declarativeNetRequestWithHostAccess": "Applies the redirect rules that send a page load on a listed site to the chosen front end instance. The service worker builds the rules from the settings in storage and replaces them when a setting changes. The rules only apply to sites the extension has host access to, and only to top-level page loads. The extension reads no request or page content.",
+      "activeTab": "Lets the popup read the address of the tab it was opened on, only after the user clicks the toolbar button. The popup uses it to offer \"Open the original\" for a redirected tab and \"Check this page\". It gives no access to other tabs and no background reading.",
+      "host": "Required so the redirect rules can apply to YouTube, YouTube Music, Twitter, X, Reddit, Google Translate, Google Search (search pages only), Medium and Imgur. The extension cannot redirect a page on a site it has no access to. Wikipedia, Stack Overflow, Tumblr, Twitch and the servers of the front end instances are optional host permissions: the user grants the first four from a button in Options, and the browser asks for the instance servers only when the user presses a check button. Nothing read from these sites leaves the device."
+    }
+  }
+}

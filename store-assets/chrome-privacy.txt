@@ -1,0 +1,42 @@
+CHROME WEB STORE: PRIVACY PRACTICES TAB
+=======================================
+
+SINGLE PURPOSE:
+Open links to popular sites on open-source privacy front ends instead of on the original sites.
+
+PERMISSION JUSTIFICATIONS:
+
+storage justification:
+Keeps the user's settings (which sites are redirected, which front end instance each uses, the user's own instance addresses) and the results of the instance checks the user starts. Everything stays on this device and nothing is sent anywhere.
+
+declarativeNetRequestWithHostAccess justification:
+Applies the redirect rules that send a page load on a listed site to the chosen front end instance. The service worker builds the rules from the settings in storage and replaces them when a setting changes. The rules only apply to sites the extension has host access to, and only to top-level page loads. The extension reads no request or page content.
+
+activeTab justification:
+Lets the popup read the address of the tab it was opened on, only after the user clicks the toolbar button. The popup uses it to offer "Open the original" for a redirected tab and "Check this page". It gives no access to other tabs and no background reading.
+
+Host permission justification (the sites in the list, and optional hosts):
+Required so the redirect rules can apply to YouTube, YouTube Music, Twitter, X, Reddit, Google Translate, Google Search (search pages only), Medium and Imgur. The extension cannot redirect a page on a site it has no access to. Wikipedia, Stack Overflow, Tumblr, Twitch and the servers of the front end instances are optional host permissions: the user grants the first four from a button in Options, and the browser asks for the instance servers only when the user presses a check button. Nothing read from these sites leaves the device.
+
+ARE YOU USING REMOTE CODE?
+(x) No, I am not using remote code
+
+DATA USAGE:
+What user data do you plan to collect from users now or in the future?
+- Personally identifiable information: NO
+- Health information: NO
+- Financial and payment information: NO
+- Authentication information: NO
+- Personal communications: NO
+- Location: NO
+- Web history: NO
+- User activity: NO
+- Website content: NO
+
+I CERTIFY THAT THE FOLLOWING DISCLOSURES ARE TRUE:
+[x] I do not sell or transfer user data to third parties, outside of the approved use cases
+[x] I do not use or transfer user data for purposes that are unrelated to my item's single purpose
+[x] I do not use or transfer user data to determine creditworthiness or for lending purposes
+
+PRIVACY POLICY URL:
+https://cdn.sambent.net/extensions/privacy.html#privacyplease

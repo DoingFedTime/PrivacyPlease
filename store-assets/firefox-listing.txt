@@ -1,0 +1,50 @@
+FIREFOX ADD-ONS (AMO): LISTING
+
+NAME:
+Privacy Please
+
+SUMMARY (max 250):
+Sends YouTube, Twitter/X, Reddit, Google searches and more to privacy-friendly front ends. Collects nothing.
+
+DESCRIPTION:
+store-assets/description.md
+
+CATEGORIES:
+Privacy & Security
+Social & Communication
+
+TAGS:
+anti tracker, google, privacy, security, twitter, youtube, redirect
+
+LICENSE:
+GNU General Public License v3.0 only
+
+ICON:
+store-assets/icon-128.png
+
+SCREENSHOTS (1280x800, in this order):
+store-assets/shot-1-check.png
+store-assets/shot-2-instances.png
+store-assets/shot-3-ask-first.png
+store-assets/shot-4-update-note.png
+
+PRIVACY POLICY (pasted as text):
+store-assets/amo-privacy.txt
+
+NOTES FOR REVIEWERS:
+store-assets/amo-reviewer-notes.txt
+
+RELEASE NOTES:
+store-assets/release-notes.txt
+
+SOURCE CODE:
+No source upload. The package is the source: readable, commented JavaScript, HTML and CSS, with no minifier and no bundler. build.sh only copies src/ and adds the manifest.
+
+HOMEPAGE:
+https://github.com/DoingFedTime/PrivacyPlease
+
+SUPPORT SITE:
+https://github.com/DoingFedTime/PrivacyPlease/issues
+
+SUPPORT EMAIL:
+contact@sambent.com
