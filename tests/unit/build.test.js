@@ -120,3 +120,39 @@ test('an edit that keeps a file\'s size and time reaches the zip and the build f
     for (const d of [tree, out, fresh]) fs.rmSync(d, { recursive: true, force: true });
   }
 });
+
+/** Lines of a zip that name a folder of the machine that built it (/mnt/ or /home/), as "member: line". */
+function privateHits(zip) {
+  const hits = [];
+  for (const name of listing(zip)) {
+    const text = execFileSync('unzip', ['-p', zip, name], { encoding: 'latin1', maxBuffer: 1 << 28 });
+    text.split('\n').forEach((line, i) => { if (/\/(?:mnt|home)\//.test(line)) hits.push(name + ':' + (i + 1) + ': ' + line.slice(0, 120)); });
+  }
+  return hits;
+}
+
+test('no zip names a folder of the machine that built it', () => {
+  const dir = build();
+  try {
+    for (const name of ['chrome', 'firefox']) {
+      const zip = path.join(dir, 'dist', 'privacy-please-' + manifest(name).version + '-' + name + '.zip');
+      assert.deepEqual(privateHits(zip), [], name + ' zip');
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the private-path check notices a source file that names such a folder', () => {
+  const tree = copyOfTree();
+  const out = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'pp-out-'));
+  try {
+    fs.appendFileSync(path.join(tree, 'src', 'js', 'migrate.js'), '\n// built in /home/someone/privacyplease\n');
+    runBuild(tree, out);
+    const hits = privateHits(zipPath(out, 'chrome', manifest('chrome').version));
+    assert.equal(hits.length, 1);
+    assert.match(hits[0], /^js\/migrate\.js:\d+: \/\/ built in \/home\/someone\//);
+  } finally {
+    for (const d of [tree, out]) fs.rmSync(d, { recursive: true, force: true });
+  }
+});
