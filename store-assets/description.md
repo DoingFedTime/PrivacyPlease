@@ -12,6 +12,8 @@ Pick the instance per site in Options; some sites offer up to six. You can switc
 - Collects nothing, has no telemetry and downloads no lists; your settings stay on this device
 - Free software, GPL v3
 
+Site access: the extension has access to the sites in its list so the redirect can apply to them. Chrome's install prompt lists it as "Read and change your data on a number of websites". The extension compares the address of a page load with its table and reads no page content. Brave's extension page describes the activeTab permission (Chrome only, for the popup's one tab after you click) as "This extension can read and change your data on sites", and Chrome's shows an "Automatically allow access on the following sites" switch for it. That is their wording for every extension that has it.
+
 Only the page you open is redirected. Embedded players, images and other parts of a page are left alone, and so are Google Maps, Drive and Mail.
 
 Wikipedia, Stack Overflow, Tumblr and Twitch each need one browser permission. You give it with a button on that site's card in Options. Until then, links to those sites open normally.

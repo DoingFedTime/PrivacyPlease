@@ -13,7 +13,7 @@ For everyone
 
 Chrome
 - The master switch, the site switches and the instance choice now change where links go.
-- The extension asks for declarativeNetRequestWithHostAccess instead of declarativeNetRequest, which removes the "Block content on any page" warning, and for activeTab, which shows no warning.
+- The extension asks for declarativeNetRequestWithHostAccess instead of declarativeNetRequest, which removes the "Block content on any page" warning, and for activeTab, which shows no install warning. Brave's extension page describes activeTab as "This extension can read and change your data on sites", and Chrome's shows an "Automatically allow access on the following sites" switch for it. That is the browsers' wording for every extension that has it; here it means the one tab you opened the popup on, after you click. Chrome's install prompt still lists the access to the sites in the list as "Read and change your data on a number of websites".
 
 Firefox
 - The add-on id is unchanged, so this is an update of the same add-on.

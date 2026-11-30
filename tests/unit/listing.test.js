@@ -121,3 +121,42 @@ test('SHA256SUMS matches the images', () => {
     assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(AS, name))).digest('hex'), digest, name);
   }
 });
+
+// What the text says about web pages. The built Chrome package installed in Brave Origin 157 and Chrome for Testing 158: the install prompt reads
+// "Read and change your data on a number of websites" (the host access to the sites in the list), Brave's extension page prints "This extension can read
+// and change your data on sites" and Chrome's page shows an "Automatically allow access on the following sites" switch for activeTab. The host access
+// is the product (the redirect needs it) and activeTab is used by the popup, so every text says what they allow and when, and none may claim that the
+// extension has no site access.
+const claimsNoAccess = /no (web)?site access|no access to (any|the|every|your) (web)?sites?|cannot read any (web)?sites?|holds no (standing )?access|does not run on web pages|does not read the pages you visit/i;
+const webTexts = () => ['README.md'].map((f) => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')])
+  .concat(files.concat(['listing.json']).map((f) => ['store-assets/' + f, text(f)]))
+  .concat([['manifests/chrome.json', JSON.stringify(chrome)], ['manifests/firefox.json', JSON.stringify(firefox)]]);
+
+test('no text claims that the extension has no access to sites or that it does not read the pages you visit (it reads their addresses, not their content)', () => {
+  const hits = webTexts().filter(([, t]) => claimsNoAccess.test(t)).map(([n]) => n);
+  assert.deepEqual(hits, []);
+});
+
+test('the Chrome manifest has host access to the listed sites and activeTab, so the text must say what they allow', () => {
+  assert.ok(chrome.permissions.includes('activeTab'));
+  assert.ok(chrome.host_permissions.length > 0 && !chrome.content_scripts && !firefox.content_scripts);
+  for (const p of ['tabs', 'webNavigation', 'history', 'cookies', 'scripting']) assert.ok(!chrome.permissions.includes(p), p);
+});
+
+test('the texts that describe permissions give the install prompt line and explain the browsers\' activeTab wording', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  for (const [name, t] of [['README.md', readme], ['amo-privacy.txt', text('amo-privacy.txt')], ['privacy-policy.html', text('privacy-policy.html')], ['description.md', text('description.md')], ['release-notes.txt', text('release-notes.txt')]]) {
+    assert.match(t, /Read and change your data on a number of websites/, name);
+    assert.match(t, /read and change your data on sites/, name);
+    assert.match(t, /Automatically allow access on the following sites/, name);
+    assert.match(t, /activeTab/, name);
+  }
+  assert.match(readme, /### What Privacy Please can do with a web page/);
+  assert.match(text('privacy-policy.html'), /<h2>Access to web pages<\/h2>/);
+  assert.match(text('amo-privacy.txt'), /^Access to web pages: /m);
+  const j = listing.cws.justifications;
+  assert.match(j.activeTab, /after the click/);
+  assert.match(j.activeTab, /read and change your data on sites/);
+  assert.match(j.host, /Read and change your data on a number of websites/);
+  assert.match(j.host, /reads no page content/);
+});
