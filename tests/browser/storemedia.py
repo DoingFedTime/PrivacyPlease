@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Raw frames and screen recordings of the built Chrome extension, for the store images and the README clips.
+
+  DISPLAY=:231 python3 tests/browser/storemedia.py stills build/chrome OUTDIR
+  DISPLAY=:231 python3 tests/browser/storemedia.py takes  build/chrome OUTDIR     (the display must be 1000x624)
+
+Run it on a display of its own (a private Xvfb), never on a screen anyone is using. Chromium is the real browser with the
+unpacked extension loaded; every request goes to the local MockWeb proxy, so nothing leaves the machine and the pages the
+browser lands on are stand-ins made here (a reading list, and a plain page for each front end that shows its host and path).
+
+stills writes OUTDIR/<name>.png at twice the page size:
+  check      the check page for a YouTube address (2560x1400; the others are 2560x1258)
+  options    Options, at the YouTube card
+  access     Options, at the Stack Overflow card that asks for permission
+  update     Options with the note a Chrome user sees after updating from 1.0.x
+  popup      the popup
+takes writes OUTDIR/<name>.mp4 with a real mouse pointer (xdotool) and ffmpeg recording the display:
+  redirect   two links on a reading list open on front ends, with the tracking parameters gone
+  check      an address typed on the check page, and what it says
+  options    another way of choosing an instance, saved in Options
+"""
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mockweb import MockWeb  # noqa: E402
+
+W, H = 1000, 624
+
+READING_LIST = """<!doctype html><meta charset=utf-8><title>Reading list</title><style>
+*{box-sizing:border-box;margin:0}body{background:#0a0a0a;color:#e0e0e0;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding:64px 72px}
+small{font:12px Menlo,Consolas,monospace;letter-spacing:2px;color:#8b949e;text-transform:uppercase}h1{font-size:30px;margin:10px 0 32px;color:#fff}
+a{display:block;border:1px solid #2a2a2a;background:#0f0f0f;border-radius:8px;padding:18px 22px;margin-bottom:14px;color:#fff;text-decoration:none;max-width:640px}
+a:hover{border-color:#a21e2c}a span{display:block;color:#8b949e;font-size:13px;margin-top:2px}</style>
+<small>Northwind Analytics</small><h1>Reading list</h1>
+<a id=yt href="https://www.youtube.com/watch?v=abc123&si=track">Conference talk, recorded<span>youtube.com</span></a>
+<a id=reddit href="https://www.reddit.com/r/privacy/?utm_source=share">Discussion thread<span>reddit.com</span></a>
+<a id=search href="https://www.google.com/search?q=privacy+tools&gclid=zzz">Search: privacy tools<span>google.com</span></a>"""
+
+
+def front_end(host, path):
+    return f"""<!doctype html><meta charset=utf-8><title>{host}</title><style>
+*{{box-sizing:border-box;margin:0}}body{{background:#000;color:#e0e0e0;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding:96px 72px}}
+small{{font:12px Menlo,Consolas,monospace;letter-spacing:2px;color:#8b949e;text-transform:uppercase}}
+h1{{font:700 44px/1.2 Menlo,Consolas,monospace;color:#fff;margin:14px 0 10px;overflow-wrap:anywhere}}p{{font:22px Menlo,Consolas,monospace;color:#cc2a36;overflow-wrap:anywhere}}
+em{{display:block;margin-top:48px;font-style:normal;color:#8b949e;font-size:14px}}</style>
+<small>Front end</small><h1>{host}</h1><p>{path}</p><em>A stand-in page for this demo.</em>"""
+
+
+def serve(mock):
+    mock.behave("news.example", lambda path: (200, READING_LIST))
+    for host in ("yewtu.be", "redlib.thepixora.com", "searx.be"):
+        mock.behave(host, lambda path, host=host: (200, front_end(host, path)))
+
+
+def xdo(*args):
+    subprocess.run(["xdotool", *args], check=True)
+
+
+def glide(x0, y0, x1, y1, steps=24, delay=0.02):
+    for i in range(1, steps + 1):
+        t = i / steps
+        t = t * t * (3 - 2 * t)
+        xdo("mousemove", str(int(x0 + (x1 - x0) * t)), str(int(y0 + (y1 - y0) * t)))
+        time.sleep(delay)
+
+
+class Browser:
+    def __init__(self, play, mock, ext, size, scale, kiosk=False):
+        args = ["--disable-extensions-except=" + ext, "--load-extension=" + ext, f"--proxy-server=http://127.0.0.1:{mock.port}",
+                "--proxy-bypass-list=<-loopback>", "--ignore-certificate-errors", "--no-first-run", "--no-default-browser-check",
+                "--disable-features=DisableLoadExtensionCommandLineSwitch", "--window-position=0,0", "--window-size=%d,%d" % size,
+                "--force-device-scale-factor=%d" % scale]
+        if kiosk:
+            args.append("--kiosk")
+        kw = {"no_viewport": True} if kiosk else {"viewport": {"width": size[0], "height": size[1]}, "device_scale_factor": scale}
+        self.ctx = play.chromium.launch_persistent_context(tempfile.mkdtemp(), channel="chromium", headless=False, args=args,
+                                                           ignore_https_errors=True, ignore_default_args=["--disable-extensions"], **kw)
+        sw = self.ctx.service_workers[0] if self.ctx.service_workers else self.ctx.wait_for_event("serviceworker", timeout=15000)
+        self.origin = "chrome-extension://%s/" % sw.url.split("/")[2]
+        time.sleep(1)
+
+    def close(self):
+        self.ctx.close()
+
+
+def stills(ext, out):
+    from playwright.sync_api import sync_playwright
+    out.mkdir(parents=True, exist_ok=True)
+    mock = MockWeb()
+    try:
+        with sync_playwright() as play:
+            b = Browser(play, mock, ext, (1280, 629), 2)
+            try:
+                page = b.ctx.new_page()
+                page.set_viewport_size({"width": 1280, "height": 700})
+                page.goto(b.origin + "html/selfcheck.html?tab=-1&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dabc123%26si%3Dtrack")
+                page.wait_for_selector("#result:not([hidden])")
+                page.screenshot(path=str(out / "check.png"))
+                page.goto(b.origin + "html/options.html")
+                page.wait_for_selector(".site-card")
+                page.evaluate("document.querySelector('.site-card[data-site=\"youtube.com\"]').scrollIntoView({block: 'start'})")
+                page.evaluate("window.scrollBy(0, -24)")
+                page.screenshot(path=str(out / "options.png"))
+                page.evaluate("document.querySelector('.site-card[data-site=\"stackoverflow.com\"]').scrollIntoView({block: 'start'})")
+                page.evaluate("window.scrollBy(0, -24)")
+                page.screenshot(path=str(out / "access.png"))
+                page.evaluate("window.scrollTo(0, 0)")
+                page.add_script_tag(url=b.origin + "js/migrate.js")
+                page.evaluate("showUpdateNote({ removed: PPMigrate.defaultRemoved('chrome'), replaced: [], tracking: true })")
+                page.evaluate("window.scrollBy(0, 150)")
+                page.screenshot(path=str(out / "update.png"))
+                pop = b.ctx.new_page()
+                pop.set_viewport_size({"width": 340, "height": 640})
+                pop.goto(b.origin + "html/popup.html")
+                pop.wait_for_selector("#sites-list li")
+                pop.screenshot(path=str(out / "popup.png"))
+            finally:
+                b.close()
+    finally:
+        mock.stop()
+
+
+class Take:
+    def __init__(self, b, path):
+        self.b, self.path = b, str(path)
+        self.page = b.ctx.pages[0]
+        self.pointer = (W - 120, H - 90)
+        xdo("mousemove", *map(str, self.pointer))
+
+    def start(self):
+        self.ff = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-f", "x11grab", "-draw_mouse", "1", "-framerate", "15",
+                                    "-video_size", "%dx%d" % (W, H), "-i", os.environ["DISPLAY"] + ".0", "-c:v", "libx264", "-preset", "ultrafast",
+                                    "-crf", "14", "-pix_fmt", "yuv420p", self.path], stdin=subprocess.PIPE)
+        time.sleep(1.0)
+
+    def stop(self):
+        self.ff.communicate(b"q")
+
+    def move_to(self, selector):
+        box = self.page.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }", selector)
+        glide(*self.pointer, box[0], box[1])
+        self.pointer = tuple(box)
+        time.sleep(0.4)
+
+    def click(self, selector):
+        self.move_to(selector)
+        xdo("click", "1")
+
+    def home(self):
+        glide(*self.pointer, W - 120, H - 90)
+        self.pointer = (W - 120, H - 90)
+
+
+def take_redirect(play, mock, ext, out):
+    b = Browser(play, mock, ext, (W, H), 1, kiosk=True)
+    try:
+        t = Take(b, out / "redirect.mp4")
+        t.page.goto("https://news.example/links")
+        time.sleep(0.8)
+        t.start()
+        time.sleep(0.8)
+        for link, host in (("#yt", "yewtu.be"), ("#reddit", "redlib.thepixora.com")):
+            t.click(link)
+            t.page.wait_for_url("https://%s/**" % host, timeout=8000)
+            time.sleep(2.2)
+            t.page.go_back()
+            time.sleep(0.5)
+        t.home()
+        time.sleep(0.6)
+        t.stop()
+    finally:
+        b.close()
+
+
+def take_check(play, mock, ext, out):
+    b = Browser(play, mock, ext, (W, H), 1, kiosk=True)
+    try:
+        t = Take(b, out / "check.mp4")
+        t.page.goto(b.origin + "html/selfcheck.html")
+        time.sleep(0.8)
+        t.start()
+        time.sleep(0.8)
+        t.click("#address")
+        subprocess.run(["xdotool", "type", "--delay", "45", "https://www.reddit.com/r/privacy/?utm_source=share"], check=True)
+        time.sleep(0.6)
+        t.click("#go")
+        t.page.wait_for_selector("#result:not([hidden])")
+        time.sleep(3.0)
+        t.home()
+        t.page.goto(b.origin + "html/selfcheck.html")
+        time.sleep(0.8)
+        t.stop()
+    finally:
+        b.close()
+
+
+def take_options(play, mock, ext, out):
+    b = Browser(play, mock, ext, (W, H), 1, kiosk=True)
+    try:
+        t = Take(b, out / "options.mp4")
+        t.page.goto(b.origin + "html/options.html")
+        t.page.wait_for_selector(".site-card")
+        t.page.evaluate("document.querySelector('.site-card[data-site=\"youtube.com\"]').scrollIntoView({block: 'start'})")
+        t.page.evaluate("window.scrollBy(0, -24)")
+        time.sleep(0.8)
+        t.start()
+        time.sleep(0.8)
+        t.click(".site-card[data-site='youtube.com'] .instance-select")
+        time.sleep(0.6)
+        xdo("key", "Down")
+        time.sleep(0.4)
+        xdo("key", "Return")
+        time.sleep(0.8)
+        t.page.evaluate("document.getElementById('save-btn').scrollIntoView({block: 'nearest'})")
+        t.page.evaluate("window.scrollTo(0, 0)")
+        time.sleep(0.6)
+        t.click("#save-btn")
+        t.page.wait_for_function("document.getElementById('message').textContent === 'Settings saved'")
+        time.sleep(2.4)
+        t.home()
+        t.stop()
+    finally:
+        b.close()
+
+
+def takes(ext, out):
+    from playwright.sync_api import sync_playwright
+    out.mkdir(parents=True, exist_ok=True)
+    mock = MockWeb()
+    serve(mock)
+    try:
+        with sync_playwright() as play:
+            for take in (take_redirect, take_check, take_options):
+                take(play, mock, ext, out)
+    finally:
+        mock.stop()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4 or sys.argv[1] not in ("stills", "takes") or not os.environ.get("DISPLAY"):
+        sys.exit(__doc__)
+    {"stills": stills, "takes": takes}[sys.argv[1]](str(Path(sys.argv[2]).resolve()), Path(sys.argv[3]).resolve())
