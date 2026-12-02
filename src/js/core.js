@@ -8,6 +8,7 @@
   'use strict';
 
   const MAX_CUSTOM = 10;       // custom instances per site
+  const MAX_RULES = 50;        // custom redirects (a source site and the address it goes to)
   const MAX_IMPORT_ENTRIES = 100; // addresses read per site from an imported file
   const MAX_INSTANCE_LEN = 200;
   // How a site picks its instance. fixed: the one chosen in Options. auto: the chosen one, until a check shows it does not serve
@@ -294,7 +295,10 @@
     return rules;
   }
 
-  /** Every active rule in priority order (first wins): per site allow rules, then the tracking rule, then the redirects. */
+  /**
+   * Every active rule in priority order (first wins): per site allow rules, then the tracking rule, then the redirects, then the
+   * same for each custom redirect. `instance` is the address the rule sends to (the chosen instance, or the custom target).
+   */
   function activeRules(settings) {
     if (!settings.extensionEnabled) return [];
     const out = [];
@@ -303,9 +307,14 @@
       if (!cfg || !cfg.enabled) continue;
       const allows = site.rules.filter((r) => r.allow);
       const redirects = site.rules.filter((r) => !r.allow);
-      for (const r of allows) out.push({ site, rule: r });
-      if (settings.stripTracking) for (const r of trackingRules(site)) out.push({ site, rule: r });
-      for (const r of redirects) out.push({ site, rule: r });
+      for (const r of allows) out.push({ site, rule: r, instance: cfg.preferredInstance });
+      if (settings.stripTracking) for (const r of trackingRules(site)) out.push({ site, rule: r, instance: cfg.preferredInstance });
+      for (const r of redirects) out.push({ site, rule: r, instance: cfg.preferredInstance });
+    }
+    for (const custom of usableRules(settings)) {
+      const site = customSite(custom);
+      if (settings.stripTracking) for (const r of trackingRules(site)) out.push({ site, rule: r, instance: custom.target });
+      for (const r of site.rules) out.push({ site, rule: r, instance: custom.target });
     }
     return out;
   }
@@ -337,10 +346,152 @@
     return instance + ' is a ' + owner.label + ' address that this extension redirects, so it cannot be used as an instance';
   }
 
+  // ---- custom redirects: a site the user names goes to an address the user names ------------------------------------------------
+  // A rule is { source, target, enabled }. `source` is a host ("fandom.com") or a host with its subdomains ("*.fandom.com", which
+  // is also the host itself, like a browser match pattern). `target` is a base address like a custom instance: https, no
+  // credentials. The path and query of the address that was opened are kept and put after the target.
+  // No rule may send a page to a host that anything else would send on again (another rule, a built-in site), and no rule may
+  // take a host that the extension already acts on, so a chain, and with it a loop, cannot form.
+
+  const hostOf = (url) => new URL(url).hostname;
+  const bareHost = (pattern) => (pattern.startsWith('*.') ? pattern.slice(2) : pattern);
+  const isUnder = (host, base) => host === base || host.endsWith('.' + base);
+
+  /** Reads "fandom.com" or "*.fandom.com". Returns { source, host, wildcard } or { error }. */
+  function parseSource(input) {
+    const bad = { error: '"' + clip(input) + '" is not a site name. Enter only the name, such as fandom.com, or *.fandom.com for the site and its subdomains' };
+    if (typeof input !== 'string') return bad;
+    const text = input.trim().toLowerCase();
+    const wildcard = text.startsWith('*.');
+    const name = wildcard ? text.slice(2) : text;
+    if (!name || /[\s/\\?#@:*%[\]]/.test(name)) return bad;
+    let host;
+    try { host = new URL('https://' + name).hostname; } catch { return bad; }
+    const labels = host.split('.');
+    if (host.length > 253 || !/^[a-z0-9_.-]+$/.test(host) || labels.length < 2 || labels.some((l) => !l || l.length > 63)) return bad;
+    if (/^[0-9.]+$/.test(host)) return { error: 'Enter a site name, not a number address' };
+    return { source: (wildcard ? '*.' : '') + host, host, wildcard };
+  }
+
+  /** The match pattern the browser is asked for to read this rule's source: exactly the source, nothing wider. */
+  function patternsOfRule(rule) {
+    const p = parseSource(rule.source);
+    return p.error ? [] : ['*://' + (p.wildcard ? '*.' : '') + p.host + '/*'];
+  }
+
+  /** True when one host can be matched by both source patterns. */
+  function sourcesOverlap(a, b) {
+    const [x, y] = [bareHost(a), bareHost(b)];
+    const wa = a.startsWith('*.');
+    const wb = b.startsWith('*.');
+    if (wa && wb) return isUnder(x, y) || isUnder(y, x);
+    if (wa) return isUnder(y, x);
+    if (wb) return isUnder(x, y);
+    return x === y;
+  }
+
+  /** Every host that a built-in site or a custom instance sends links to. */
+  function instanceHostsOf(settings) {
+    const hosts = new Set();
+    for (const s of SITES) {
+      const cfg = settings.siteSettings && settings.siteSettings[s.key];
+      for (const url of s.instances.concat(cfg ? cfg.customInstances : [])) hosts.add(hostOf(url));
+    }
+    return hosts;
+  }
+
+  /**
+   * Why `rule` ({ source, target }, both already clean) cannot sit next to `others` (the rules that are there) and the instance
+   * hosts `hosts`, or null. Refused: a source that is a host a built-in site acts on or a front end links are sent to; a target
+   * that is on its own source, on a built-in site or on another rule's source; a source that another rule sends to; a source
+   * that overlaps another rule's. Each refusal keeps a chain (and so a loop) from forming.
+   */
+  function ruleProblem(rule, others, hosts) {
+    const source = rule.source;
+    const target = hostOf(rule.target);
+    for (const s of SITES) {
+      if (s.hosts.some((h) => sourcesOverlap(source, h))) return source + ' is ' + s.label + ', which this extension already redirects. Change its front end on its own card instead';
+    }
+    for (const h of hosts) if (matchesHost(source, h)) return (source === h ? source + ' is' : source + ' includes ' + h + ', which is') + ' a front end that links are sent to, so it cannot be redirected';
+    if (matchesHost(source, target)) return rule.target + ' is on ' + source + ', so the redirect would send every page to the site it came from';
+    const owner = loopOwner(rule.target);
+    if (owner) return rule.target + ' is a ' + owner.label + ' address that this extension redirects, so a link would be sent on a second time';
+    for (const o of others) {
+      if (o.source === source) return 'There is already a redirect for ' + source;
+      if (sourcesOverlap(o.source, source)) return source + ' and ' + o.source + ' cover the same pages, so only one of them can exist';
+      if (matchesHost(o.source, target)) return rule.target + ' is on ' + o.source + ', which has a redirect of its own, so a link would be sent on a second time';
+      if (matchesHost(source, hostOf(o.target))) return o.source + ' goes to ' + o.target + ', which is on ' + source + ', so a link would be sent on a second time';
+    }
+    return null;
+  }
+
+  /** The rules that may act: switched on, and still passing every check against the others (settings that were not made by this code are not trusted). */
+  function usableRules(settings) {
+    const rules = Array.isArray(settings.customRules) ? settings.customRules : [];
+    const hosts = instanceHostsOf(settings);
+    return rules.filter((r) => r.enabled && !ruleProblem(r, rules.filter((o) => o !== r), hosts));
+  }
+
+  /** A custom redirect in the shape of a site of the table, so that the rules, the tracking cleanup and the explanation treat both alike. */
+  function customSite(rule) {
+    const p = parseSource(rule.source);
+    const host = (p.wildcard ? '(?:[a-z0-9_-]+\\.)*' : '') + p.host.replace(/\./g, '\\.');
+    return {
+      key: 'custom:' + rule.source, label: rule.source, frontend: hostOf(rule.target), custom: true, hosts: [rule.source],
+      track: '^https?://' + host + '/', trackParams: [],
+      rules: [{ regex: '^https?://' + host + '(/.*)$', to: '{I}\\1' }]
+    };
+  }
+
+  /** The custom redirect whose source matches `host`, or null. */
+  function ruleForHost(settings, host) {
+    return (Array.isArray(settings.customRules) ? settings.customRules : []).find((r) => matchesHost(r.source, host)) || null;
+  }
+
+  /** What storage or a file may hold: the rules that are well formed and pass every check, in order, at most MAX_RULES. */
+  function normalizeRules(stored, hosts) {
+    const out = [];
+    for (const r of Array.isArray(stored) ? stored : []) {
+      if (out.length >= MAX_RULES) break;
+      if (!r || typeof r !== 'object') continue;
+      const p = parseSource(r.source);
+      const target = normalizeInstance(r.target);
+      if (p.error || !target) continue;
+      const rule = { source: p.source, target, enabled: typeof r.enabled === 'boolean' ? r.enabled : true };
+      if (!ruleProblem(rule, out, hosts)) out.push(rule);
+    }
+    return out;
+  }
+
+  /** Applies { remove: [source], add: [{ source, target, enabled }], enabled: { source: boolean } } to next.customRules, refusing what does not pass. */
+  function applyRuleChange(next, change) {
+    if (!change || typeof change !== 'object' || Array.isArray(change)) throw new Error('Not a change of the custom redirects');
+    const remove = Array.isArray(change.remove) ? change.remove : [];
+    next.customRules = next.customRules.filter((r) => !remove.includes(r.source));
+    const hosts = instanceHostsOf(next);
+    for (const a of Array.isArray(change.add) ? change.add : []) {
+      const p = parseSource(a && a.source);
+      if (p.error) throw new Error(p.error);
+      const target = normalizeInstance(a.target);
+      if (!target) throw new Error('Not a usable HTTPS address: ' + clip(a.target));
+      if (next.customRules.length >= MAX_RULES) throw new Error('At most ' + MAX_RULES + ' custom redirects');
+      const rule = { source: p.source, target, enabled: a.enabled !== false };
+      const why = ruleProblem(rule, next.customRules, hosts);
+      if (why) throw new Error(why);
+      next.customRules.push(rule);
+    }
+    const enabled = change.enabled && typeof change.enabled === 'object' ? change.enabled : {};
+    for (const source of Object.keys(enabled)) {
+      if (typeof enabled[source] !== 'boolean') throw new Error('Not on or off: ' + clip(source));
+      const rule = next.customRules.find((r) => r.source === source);
+      if (rule) rule.enabled = enabled[source]; // a rule that was removed meanwhile (another tab) has nothing to switch
+    }
+  }
+
   function defaultSettings() {
     const siteSettings = {};
     for (const s of SITES) siteSettings[s.key] = { enabled: !s.noPublicInstance, mode: 'fixed', preferredInstance: s.instances[0], customInstances: [], deadInstances: [] };
-    return { extensionEnabled: true, stripTracking: true, siteSettings };
+    return { extensionEnabled: true, stripTracking: true, siteSettings, customRules: [] };
   }
 
   /** Merges whatever is in storage (any version) onto the defaults. Unknown sites and unusable values are dropped. */
@@ -371,6 +522,7 @@
       if (typeof prev.preferredInstance === 'string' && all.indexOf(prev.preferredInstance) >= 0) cur.preferredInstance = prev.preferredInstance;
       if (cur.deadInstances.indexOf(cur.preferredInstance) >= 0) cur.preferredInstance = firstLive(s, cur);
     }
+    out.customRules = normalizeRules(stored.customRules, instanceHostsOf(out));
     return out;
   }
 
@@ -390,7 +542,7 @@
         cur = next;
         continue;
       }
-      return expand(hit.rule.to, settings.siteSettings[hit.site.key].preferredInstance, matchRule(hit.rule, cur), cur);
+      return expand(hit.rule.to, hit.instance, matchRule(hit.rule, cur), cur);
     }
     return cur === url ? null : cur;
   }
@@ -398,7 +550,7 @@
   /** declarativeNetRequest rules for the current settings. Position in the list becomes priority. */
   function buildDnrRules(settings) {
     const flat = activeRules(settings);
-    return flat.map(({ site, rule }, i) => {
+    return flat.map(({ rule, instance }, i) => {
       const priority = flat.length - i;
       const condition = { regexFilter: rule.regex, resourceTypes: ['main_frame'] };
       if (rule.allow) return { id: i + 1, priority, action: { type: 'allow' }, condition };
@@ -406,14 +558,15 @@
         condition.isUrlFilterCaseSensitive = true;
         return { id: i + 1, priority, action: { type: 'redirect', redirect: { transform: { queryTransform: { removeParams: rule.params } } } }, condition };
       }
-      const target = rule.to.replace(/\{I\}/g, settings.siteSettings[site.key].preferredInstance);
+      const target = rule.to.replace(/\{I\}/g, instance);
       return { id: i + 1, priority, action: { type: 'redirect', redirect: { regexSubstitution: target } }, condition };
     });
   }
 
   /**
    * The shape the popup and options page render. `granted` lists the keys of optional sites the browser has granted access to;
-   * a site that needs permission and is not in it is reported with `needsPermission: true` and its patterns.
+   * a site that needs permission and is not in it is reported with `needsPermission: true` and its patterns. The custom redirects
+   * are listed the same way, `extra.grantedRules` being the sources the browser has granted access to.
    */
   function describe(settings, granted, extra) {
     const sites = {};
@@ -430,7 +583,11 @@
         needsPermission: !!s.optional && !given.includes(s.key), permissionPatterns: s.optional ? patternsOf([s]) : []
       };
     }
-    return { extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, sites, health: normalizeHealth(more.health, more.now) };
+    const rules = (settings.customRules || []).map((r) => ({
+      source: r.source, target: r.target, enabled: r.enabled, permissionPatterns: patternsOfRule(r),
+      needsPermission: !(Array.isArray(more.grantedRules) && more.grantedRules.includes(r.source))
+    }));
+    return { extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, sites, rules, health: normalizeHealth(more.health, more.now) };
   }
 
   /** Applies a UI change (the options page "Save", a popup toggle) to `settings`, validating everything. */
@@ -438,6 +595,7 @@
     const next = normalize(settings);
     if (change && typeof change.extensionEnabled === 'boolean') next.extensionEnabled = change.extensionEnabled;
     if (change && typeof change.stripTracking === 'boolean') next.stripTracking = change.stripTracking;
+    if (change && change.rules !== undefined) applyRuleChange(next, change.rules);
     const sites = change && change.sites && typeof change.sites === 'object' ? change.sites : {};
     for (const key of Object.keys(sites)) {
       const site = SITE_BY_KEY[key];
@@ -456,6 +614,8 @@
           if (!n) throw new Error('Not a usable HTTPS address: ' + c);
           const owner = loopOwner(n);
           if (owner) throw new Error(loopMessage(n, owner));
+          const clash = ruleForHost(next, hostOf(n));
+          if (clash) throw new Error(n + ' is on ' + clash.source + ', which has a custom redirect, so it cannot be an instance');
           if (site.instances.indexOf(n) < 0 && custom.indexOf(n) < 0) custom.push(n);
         }
         if (custom.length > MAX_CUSTOM) throw new Error('At most ' + MAX_CUSTOM + ' custom instances per site');
@@ -697,21 +857,26 @@
     try { u = new URL(String(url)); } catch { return out; }
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return out;
     out.address = { host: u.hostname, path: u.pathname };
-    const site = siteForHost(u.hostname);
-    if (!site) {
+    const builtin = siteForHost(u.hostname);
+    const custom = builtin ? null : ruleForHost(settings, u.hostname);
+    if (!builtin && !custom) {
       const from = originalFor(u.href, settings);
       if (from) out.cameFrom = new URL(from).hostname;
       return out;
     }
-    const cfg = settings.siteSettings[site.key];
-    out.site = { key: site.key, label: site.label, frontend: site.frontend, enabled: cfg.enabled, mode: cfg.mode, optional: !!site.optional };
+    // A custom redirect is explained like a site of the table; its switch and its address stand in for the site's.
+    const site = builtin || customSite(custom);
+    const cfg = builtin ? settings.siteSettings[site.key] : { enabled: custom.enabled, mode: 'fixed', deadInstances: [] };
+    out.site = { key: site.key, label: builtin ? site.label : 'Custom redirect ' + custom.source, frontend: site.frontend, enabled: cfg.enabled, mode: cfg.mode, optional: !builtin || !!site.optional };
+    if (!builtin) out.site.custom = true;
     const href = u.href;
     const hit = site.rules.find((r) => matchRule(r, href));
     if (hit) out.rule = { kind: hit.allow ? 'leave alone' : 'redirect', pattern: hit.regex };
     // What would happen with every switch on, to tell "no rule applies" from "a rule applies but is switched off".
     const allOn = JSON.parse(JSON.stringify(active));
     allOn.extensionEnabled = true;
-    allOn.siteSettings[site.key].enabled = true;
+    if (builtin) allOn.siteSettings[site.key].enabled = true;
+    else allOn.customRules.forEach((r) => { if (r.source === custom.source) r.enabled = true; });
     const wanted = computeRedirect(href, allOn);
     const real = computeRedirect(href, active);
     if (!settings.extensionEnabled) out.blockers.push('master off');
@@ -725,6 +890,10 @@
       const names = TRACKING_PARAMS.concat(site.trackParams || []);
       const present = u.search.slice(1).split('&').map((pair) => pair.split('=')[0]).filter((k) => names.includes(k));
       out.removed = Array.from(new Set(present));
+    }
+    if (!builtin) {
+      out.instance = { url: custom.target, mode: 'fixed', builtin: false, custom: true, dead: 0, health: null };
+      return out;
     }
     const inUse = active.siteSettings[site.key].preferredInstance;
     const known = c.health && c.health[inUse];
@@ -804,6 +973,14 @@
         } catch { /* not a usable address */ }
       }
     }
+    for (const rule of Array.isArray(settings.customRules) ? settings.customRules : []) {
+      const b = new URL(rule.target);
+      if (u.origin !== b.origin) continue;
+      const prefix = b.pathname.replace(/\/+$/, '');
+      if (prefix && u.pathname !== prefix && !u.pathname.startsWith(prefix + '/')) continue;
+      // A source with subdomains does not say which one the page was on, so the way back goes to the host itself.
+      return new URL('https://' + bareHost(rule.source) + (u.pathname.slice(prefix.length) || '/') + u.search).href;
+    }
     return null;
   }
 
@@ -837,15 +1014,18 @@
       const cur = settings.siteSettings[s.key];
       sites[s.key] = { enabled: cur.enabled, mode: cur.mode, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice(), deadInstances: cur.deadInstances.slice() };
     }
-    return { app: EXPORT_APP, format: EXPORT_FORMAT, version: version || '', extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, sites };
+    const customRules = (settings.customRules || []).map((r) => ({ source: r.source, target: r.target, enabled: r.enabled }));
+    return { app: EXPORT_APP, format: EXPORT_FORMAT, version: version || '', extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, sites, customRules };
   }
 
   /** Adds `url` to `custom` if it is a usable address; returns a reason when it is not. */
-  function addCustom(site, custom, url) {
+  function addCustom(site, custom, url, rules) {
     const n = normalizeInstance(url);
     if (!n) return '"' + clip(url) + '" is not a usable HTTPS address';
     const owner = loopOwner(n);
     if (owner) return n + ' is a ' + owner.label + ' address that this extension redirects';
+    const clash = ruleForHost({ customRules: rules }, hostOf(n));
+    if (clash) return n + ' is on ' + clash.source + ', which has a custom redirect';
     if (site.instances.indexOf(n) >= 0 || custom.indexOf(n) >= 0) return null;
     if (custom.length >= MAX_CUSTOM) return n + ': at most ' + MAX_CUSTOM + ' custom instances per site';
     custom.push(n);
@@ -868,7 +1048,7 @@
       if (Array.isArray(want.customInstances)) {
         const custom = [];
         if (want.customInstances.length > MAX_IMPORT_ENTRIES) report.skipped.push(site.label + ': only the first ' + MAX_IMPORT_ENTRIES + ' addresses were read');
-        for (const c of want.customInstances.slice(0, MAX_IMPORT_ENTRIES)) { const why = addCustom(site, custom, c); if (why) report.skipped.push(site.label + ': ' + why); }
+        for (const c of want.customInstances.slice(0, MAX_IMPORT_ENTRIES)) { const why = addCustom(site, custom, c, next.customRules); if (why) report.skipped.push(site.label + ': ' + why); }
         cur.customInstances = custom;
       }
       if (Array.isArray(want.deadInstances)) {
@@ -886,6 +1066,28 @@
       else if (want.preferredInstance !== undefined) report.skipped.push(site.label + ': the chosen instance is not in the list');
       report.applied.push(site.label);
     }
+    if (data.customRules !== undefined) importRules(next, data.customRules, report);
+  }
+
+  /** Adds the rules of a file to `next`, or replaces the rule that has the same source. Rules that do not pass every check are skipped and listed. */
+  function importRules(next, list, report) {
+    if (!Array.isArray(list)) { report.skipped.push('custom redirects: not a list'); return; }
+    if (list.length > MAX_RULES) report.skipped.push('custom redirects: only the first ' + MAX_RULES + ' were read');
+    const hosts = instanceHostsOf(next);
+    for (const r of list.slice(0, MAX_RULES)) {
+      const p = parseSource(isObject(r) ? r.source : undefined);
+      if (p.error) { report.skipped.push('custom redirect: ' + p.error); continue; }
+      const target = normalizeInstance(r.target);
+      if (!target) { report.skipped.push('custom redirect ' + p.source + ': "' + clip(r.target) + '" is not a usable HTTPS address'); continue; }
+      const rule = { source: p.source, target, enabled: typeof r.enabled === 'boolean' ? r.enabled : true };
+      const at = next.customRules.findIndex((x) => x.source === p.source);
+      const why = ruleProblem(rule, next.customRules.filter((_, i) => i !== at), hosts);
+      if (why) report.skipped.push('custom redirect ' + p.source + ': ' + why);
+      else if (at >= 0) next.customRules[at] = rule;
+      else if (next.customRules.length >= MAX_RULES) report.skipped.push('custom redirect ' + p.source + ': at most ' + MAX_RULES + ' custom redirects');
+      else next.customRules.push(rule);
+    }
+    report.applied.push('custom redirects');
   }
 
   function importLibRedirect(next, data, report) {
@@ -908,7 +1110,7 @@
       if (list.length > MAX_IMPORT_ENTRIES) report.skipped.push(site.label + ': only the first ' + MAX_IMPORT_ENTRIES + ' addresses were read');
       for (const u of list.slice(0, MAX_IMPORT_ENTRIES)) {
         const n = normalizeInstance(u);
-        const why = addCustom(site, custom, u);
+        const why = addCustom(site, custom, u, next.customRules);
         if (why) report.skipped.push(site.label + ': ' + why);
         else if (n && first === null) first = n;
       }
@@ -942,7 +1144,18 @@
       for (const url of now.customInstances) if (!was.customInstances.includes(url)) report.added.push(site.label + ': ' + url);
       if (now.preferredInstance !== was.preferredInstance) report.selected.push(site.label + ': ' + now.preferredInstance);
     }
-    for (const list of ['skipped', 'added', 'selected']) {
+    report.rulesAdded = [];
+    report.rulesChanged = [];
+    const wasRule = new Map(before.customRules.map((r) => [r.source, r]));
+    for (const r of result.customRules) {
+      const was = wasRule.get(r.source);
+      if (!was) report.rulesAdded.push(r.source + ' goes to ' + r.target + (r.enabled ? '' : ' (switched off)'));
+      else {
+        if (was.target !== r.target) report.rulesChanged.push(r.source + ' goes to ' + r.target + ' (it went to ' + was.target + ')');
+        if (was.enabled !== r.enabled) report.rulesChanged.push(r.source + ' is switched ' + (r.enabled ? 'on' : 'off'));
+      }
+    }
+    for (const list of ['skipped', 'added', 'selected', 'rulesAdded', 'rulesChanged']) {
       if (report[list].length > MAX_IMPORT_SKIPPED) {
         const more = report[list].length - (MAX_IMPORT_SKIPPED - 1);
         report[list] = report[list].slice(0, MAX_IMPORT_SKIPPED - 1).concat(['and ' + more + ' more']);
@@ -952,7 +1165,7 @@
   }
 
   const PP = {
-    SITES, MAX_CUSTOM, TRACKING_PARAMS, TRACK_CHUNK, MODES, HEALTH_STATES, HEALTH_MAX_AGE_MS, CHECK_GAP_MS, matchPatterns, instancePatterns,
+    SITES, MAX_CUSTOM, MAX_RULES, parseSource, patternsOfRule, ruleProblem, instanceHostsOf, ruleForHost, TRACKING_PARAMS, TRACK_CHUNK, MODES, HEALTH_STATES, HEALTH_MAX_AGE_MS, CHECK_GAP_MS, matchPatterns, instancePatterns,
     classifyProbe, probeVerdict, healthOf, cleanText, normalizeHealth, mergeHealth, rankOf, autoTarget, applyAuto, updatePicks, withPicks, siteForHost, explain, firstLive, normalizeInstance, patternsFor: (site) => patternsOf([site]), requiredPatterns, optionalPatterns, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
     redirectForSite, buildDnrRules, activeRules, stripParams, describe, applyChange, originalFor, exportSettings, importSettings
   };
