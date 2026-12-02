@@ -27,6 +27,10 @@ test('no update address and no extra identity fields', () => {
   assert.equal(firefox.browser_specific_settings.gecko.id.includes('sambent'), false);
 });
 
+// Custom redirects name any site, so the browser can only be asked for a site if the manifest lists every site as optional. It is never
+// among the required hosts: an optional permission shows no install or update warning, a required one would.
+const ANY_SITE = '*://*/*';
+
 // The sites added after the published 1.0.x versions. Each is an optional permission, asked for from a button in Options.
 const ADDED_AFTER_1_0 = ['wikipedia.org', 'stackoverflow.com', 'tumblr.com', 'twitch.tv'];
 
@@ -34,7 +38,7 @@ test('host permissions are exactly the hosts the site table needs, and the sites
   assert.deepEqual(PP.SITES.filter((s) => s.optional).map((s) => s.key).sort(), ADDED_AFTER_1_0.slice().sort());
   for (const m of [chrome, firefox]) {
     assert.deepEqual([...m.host_permissions].sort(), PP.requiredPatterns().sort());
-    assert.deepEqual([...m.optional_host_permissions].sort(), PP.optionalPatterns().concat(PP.instancePatterns()).sort());
+    assert.deepEqual([...m.optional_host_permissions].sort(), PP.optionalPatterns().concat(PP.instancePatterns(), [ANY_SITE]).sort());
     assert.deepEqual(PP.optionalPatterns().sort(), ['*://*.tumblr.com/*', '*://*.wikipedia.org/*', '*://stackoverflow.com/*', '*://tumblr.com/*', '*://twitch.tv/*', '*://www.stackoverflow.com/*', '*://www.twitch.tv/*']);
     for (const key of ADDED_AFTER_1_0) {
       assert.equal(m.host_permissions.some((h) => h.includes(key.split('.')[0])), false, key + ': an update must not add a warning');
@@ -65,11 +69,26 @@ test('a check can only ask the browser for the servers of the built-in instances
   const hosts = new Set(PP.SITES.flatMap((s) => s.instances.map((u) => new URL(u).host)));
   assert.deepEqual(PP.instancePatterns().sort(), [...hosts].map((h) => 'https://' + h + '/*').sort());
   for (const m of [chrome, firefox]) {
-    const extra = m.optional_host_permissions.filter((p) => !PP.optionalPatterns().includes(p));
+    const extra = m.optional_host_permissions.filter((p) => !PP.optionalPatterns().includes(p) && p !== ANY_SITE);
     assert.deepEqual(extra.sort(), PP.instancePatterns().sort());
     for (const p of extra) assert.match(p, /^https:\/\/[a-z0-9.-]+\/\*$/, p);
     // optional permissions carry no install or update warning, so nothing of them may appear among the required ones
     for (const p of extra) assert.equal(m.host_permissions.includes(p), false, p);
+  }
+});
+
+test('access to any site is optional only, and the extension asks for it for one source at a time', () => {
+  for (const m of [chrome, firefox]) {
+    assert.ok(m.optional_host_permissions.includes(ANY_SITE));
+    assert.equal(m.host_permissions.includes(ANY_SITE), false, 'an update must not add a warning');
+    assert.equal((m.permissions || []).some((p) => p === '<all_urls>' || p === ANY_SITE), false);
+    assert.equal(m.host_permissions.some((p) => p === '<all_urls>' || /^[a-z*]+:\/\/\*\//.test(p)), false, 'no required host covers every site');
+  }
+  // what a rule asks for is one host or one host and its subdomains, never the broad pattern
+  for (const source of ['fandom.com', '*.fandom.com', 'a.b.example.org']) {
+    const [pattern] = PP.patternsOfRule({ source, target: 'https://t.example.net' });
+    assert.notEqual(pattern, ANY_SITE);
+    assert.match(pattern, /^\*:\/\/(\*\.)?[a-z0-9.-]+\/\*$/);
   }
 });
 

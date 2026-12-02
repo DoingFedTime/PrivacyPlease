@@ -70,6 +70,7 @@
     "*://www.imgur.com/*"
   ],
   "optional_host_permissions": [
+    "*://*/*",
     "*://*.wikipedia.org/*",
     "*://stackoverflow.com/*",
     "*://www.stackoverflow.com/*",

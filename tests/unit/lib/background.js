@@ -27,7 +27,8 @@ function makeApi(options = {}) {
   const storageDelay = options.storageDelay === undefined ? 2 : options.storageDelay;
   const ruleDelay = options.ruleDelay === undefined ? 2 : options.ruleDelay;
   const data = { local: clone(options.local) || {}, sync: clone(options.sync) || {}, session: clone(options.session) || {} };
-  const calls = { storageSets: [], ruleChanges: [], listeners: {}, tabUpdates: [] };
+  const calls = { storageSets: [], ruleChanges: [], listeners: {}, tabUpdates: [], permissionRemoves: [] };
+  const granted = (options.granted || []).slice();
   const area = (name) => ({
     async get(keys) {
       await wait(storageDelay);
@@ -52,7 +53,16 @@ function makeApi(options = {}) {
   const api = {
     runtime: { id: 'test-id', onInstalled: event('runtime.onInstalled'), onMessage: event('runtime.onMessage'), getManifest: () => ({ version: '1.1.0' }) },
     storage: { local: area('local'), sync: area('sync'), session: area('session') },
-    permissions: { contains: async ({ origins }) => origins.every((o) => (options.granted || []).includes(o)) },
+    permissions: {
+      contains: async ({ origins }) => origins.every((o) => granted.includes(o)),
+      // what the browser does when asked to take access back: `removeFails` stands for a host the manifest requires
+      remove: async ({ origins }) => {
+        calls.permissionRemoves.push(origins.slice());
+        if (options.removeFails) throw new Error('You cannot remove required permissions.');
+        for (const o of origins) { const i = granted.indexOf(o); if (i >= 0) granted.splice(i, 1); }
+        return true;
+      }
+    },
     tabs: { onRemoved: event('tabs.onRemoved'), update: async (id, props) => { calls.tabUpdates.push({ id, props }); } }
   };
   if (platform === 'chrome') {
@@ -82,7 +92,7 @@ function makeApi(options = {}) {
     for (const p of parts.slice(0, -1)) node = node && node[p];
     if (node) delete node[parts[parts.length - 1]];
   }
-  return { api, data, calls, rules: () => clone(rules) };
+  return { api, data, calls, granted, rules: () => clone(rules) };
 }
 
 /** Loads core.js, migrate.js and background.js into one context the way the browser does. Returns what the tests need. */

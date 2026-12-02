@@ -8,7 +8,7 @@ if (typeof importScripts === 'function' && typeof PP === 'undefined') importScri
 const api = globalThis.browser || globalThis.chrome;
 const HAS_DNR = !!(api.declarativeNetRequest && api.declarativeNetRequest.updateDynamicRules);
 
-const KEYS = ['extensionEnabled', 'stripTracking', 'siteSettings'];
+const KEYS = ['extensionEnabled', 'stripTracking', 'siteSettings', 'customRules'];
 const NOTICE_KEY = 'updateNotice';
 const HEALTH_KEY = 'instanceHealth';   // what the last checks found: instance -> { state, reason, ms, at }. Stays on this device.
 const REVISION_KEY = 'frontendRevision'; // the lists of front ends these settings have been brought onto (PPMigrate.FRONTENDS_REVISION)
@@ -51,7 +51,7 @@ function exclusive(task) {
 }
 
 async function persist(next) {
-  await api.storage.local.set({ extensionEnabled: next.extensionEnabled, stripTracking: next.stripTracking, siteSettings: next.siteSettings });
+  await api.storage.local.set({ extensionEnabled: next.extensionEnabled, stripTracking: next.stripTracking, siteSettings: next.siteSettings, customRules: next.customRules });
 }
 
 /** Makes the browser's redirect rules match `active`. No-op on Firefox, which asks us per request. */
@@ -128,9 +128,29 @@ async function grantedSites() {
   return out;
 }
 
+/** Sources of the custom redirects the browser has granted access to. */
+async function grantedRules() {
+  const out = [];
+  for (const rule of settings.customRules) {
+    try { if (await api.permissions.contains({ origins: PP.patternsOfRule(rule) })) out.push(rule.source); } catch { /* not granted */ }
+  }
+  return out;
+}
+
+/**
+ * Gives back the access a removed rule held, unless another rule still needs the same pattern. The browser refuses to take back
+ * a host the manifest requires and has nothing to take for one that was never granted; neither is a failure of the change.
+ */
+async function releaseAccess(before, after) {
+  const kept = new Set(after.customRules.flatMap((r) => PP.patternsOfRule(r)));
+  const gone = before.customRules.filter((r) => !after.customRules.some((a) => a.source === r.source)).flatMap((r) => PP.patternsOfRule(r)).filter((p) => !kept.has(p));
+  if (!gone.length || !api.permissions || typeof api.permissions.remove !== 'function') return;
+  try { await api.permissions.remove({ origins: Array.from(new Set(gone)) }); } catch { /* see above */ }
+}
+
 /** What the popup and options page render: the settings, which optional sites are usable, and the note if there is one. */
 async function view() {
-  return Object.assign(PP.describe(settings, await grantedSites(), { health, inUse: active }), { notice });
+  return Object.assign(PP.describe(settings, await grantedSites(), { health, inUse: active, grantedRules: await grantedRules() }), { notice });
 }
 
 // "Open the original" for one tab. Firefox decides per request, so it keeps a list of tabs to leave alone and remembers
@@ -157,7 +177,10 @@ if (!HAS_DNR) {
       if (details.tabId >= 0) { tabState.originals[details.tabId] = details.url; saveTabs(); }
       return { redirectUrl: to };
     },
-    { urls: PP.matchPatterns(), types: ['main_frame'] },
+    // Every web address, because a custom redirect can be for any site the user names. The browser hands this listener only the
+    // requests of hosts the extension has access to (the sites of the table that are not optional, and whatever the user granted),
+    // and the handler answers only for what the settings say, so a site without access is never seen.
+    { urls: ['*://*/*'], types: ['main_frame'] },
     ['blocking']
   );
 }
@@ -202,10 +225,15 @@ async function openOriginal(tabId, url) {
  */
 async function selfCheck(tabId, url) {
   if (typeof url !== 'string' || url.length > 4096) throw new Error('Not an address');
-  let site = null;
-  try { site = PP.siteForHost(new URL(url).hostname); } catch { /* explain says it is not an address */ }
+  let origins = null;
+  try {
+    const host = new URL(url).hostname;
+    const site = PP.siteForHost(host);
+    const rule = site ? null : PP.ruleForHost(settings, host);
+    origins = site ? PP.patternsFor(site) : rule ? PP.patternsOfRule(rule) : null;
+  } catch { /* explain says it is not an address */ }
   let permission = null;
-  if (site) { try { permission = await api.permissions.contains({ origins: PP.patternsFor(site) }); } catch { permission = null; } }
+  if (origins) { try { permission = await api.permissions.contains({ origins }); } catch { permission = null; } }
   const report = PP.explain(url, settings, { active, permission, health, now: Date.now() });
   report.permission = permission;
   report.engine = PLATFORM;
@@ -258,6 +286,8 @@ listen('runtime.onMessage', api.runtime.onMessage, (message, sender, sendRespons
       const address = typeof url === 'string' ? url : undefined;
       return { url: message.action === 'originalFor' ? await originalOf(tabId, address) : await openOriginal(tabId, address) };
     }
+    // What an import would add or change, without applying anything: the Options page shows it and asks first when it brings custom redirects.
+    if (message.action === 'previewImport') return { report: PP.importSettings(settings, message.data).report };
     if (message.action === 'exportSettings') return PP.exportSettings(settings, api.runtime.getManifest().version);
     if (message.action === 'dismissNotice') { await exclusive(() => setNotice(null)); return await view(); }
     if (message.action === 'recordHealth') return await recordHealth(message.data);
@@ -269,6 +299,7 @@ listen('runtime.onMessage', api.runtime.onMessage, (message, sender, sendRespons
     if (message.action !== 'saveSettings' && message.action !== 'reset' && message.action !== 'importSettings') throw new Error('Unknown action: ' + message.action);
     // Read, change, store, apply: nothing else may change the settings in between, or its change would be lost.
     const done = await exclusive(async () => {
+      const before = settings;
       let next;
       let report = null;
       if (message.action === 'saveSettings') next = PP.applyChange(settings, message.data);
@@ -280,6 +311,7 @@ listen('runtime.onMessage', api.runtime.onMessage, (message, sender, sendRespons
       await persist(auto.settings);
       settings = auto.settings;
       await settle();
+      await releaseAccess(before, settings);
       return { report, switched: auto.switched };
     });
     const answer = await view();
