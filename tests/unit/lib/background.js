@@ -52,7 +52,7 @@ function makeApi(options = {}) {
   let rules = [];
   let session = [];
   const api = {
-    runtime: { id: 'test-id', onInstalled: event('runtime.onInstalled'), onMessage: event('runtime.onMessage'), getManifest: () => ({ version: '1.1.0' }), getURL: (p) => 'chrome-extension://test-id/' + p },
+    runtime: { id: 'test-id', onInstalled: event('runtime.onInstalled'), onMessage: event('runtime.onMessage'), getManifest: () => ({ version: '1.2.0' }), getURL: (p) => 'chrome-extension://test-id/' + p },
     alarms: {
       onAlarm: event('alarms.onAlarm'),
       async create(name, info) { alarms[name] = info; calls.alarmCreates.push({ name, info }); },

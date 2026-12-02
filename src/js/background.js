@@ -11,6 +11,7 @@ const HAS_DNR = !!(api.declarativeNetRequest && api.declarativeNetRequest.update
 const KEYS = ['extensionEnabled', 'stripTracking', 'checkFirst', 'dailyCheck', 'siteSettings', 'customRules'];
 const NOTICE_KEY = 'updateNotice';
 const ACCESS_NOTE_KEY = 'accessNote';  // true after an update from before 1.2: the popup asks once for access to read the front ends' answers
+const SEEN_KEY = 'seenVersion';       // the version that last started on this profile; builds before 1.2 do not write it, so its absence next to saved settings means an update
 const HEALTH_KEY = 'instanceHealth';   // what the last checks found: instance -> { state, reason, ms, at }. Stays on this device.
 const REVISION_KEY = 'frontendRevision'; // the lists of front ends these settings have been brought onto (PPMigrate.FRONTENDS_REVISION)
 const PICKS_KEY = 'picks';             // the instance each Random site uses in this browser session (storage.session)
@@ -25,6 +26,7 @@ let freshOk = {};           // see FRESH_KEY
 let active = settings;      // what the rules are built from: `settings`, with each Random site on the instance it drew
 let notice = null;          // "what changed" note for people who updated from 1.0.x; null once dismissed
 let accessNote = false;     // see ACCESS_NOTE_KEY
+let firstRun = false;       // this start is the first one on a profile that has nothing saved: a new install
 let migrated = null;        // result of the one-time migration on this start, if it ran
 const PLATFORM = HAS_DNR ? 'chrome' : 'firefox';
 
@@ -83,7 +85,7 @@ async function settle() {
 }
 
 const ready = exclusive(async () => {
-  const stored = await api.storage.local.get(KEYS.concat(NOTICE_KEY, HEALTH_KEY, REVISION_KEY, ACCESS_NOTE_KEY));
+  const stored = await api.storage.local.get(KEYS.concat(NOTICE_KEY, HEALTH_KEY, REVISION_KEY, ACCESS_NOTE_KEY, SEEN_KEY));
   notice = stored[NOTICE_KEY] || null;
   accessNote = stored[ACCESS_NOTE_KEY] === true;
   health = PP.normalizeHealth(stored[HEALTH_KEY]);   // narrowed to the addresses the settings use once they are read, below
@@ -112,6 +114,14 @@ const ready = exclusive(async () => {
   } else {
     settings = PP.normalize(stored);
   }
+  // A profile that has settings saved by a build before 1.2 is an update, whatever the browser's install event says (it says "install" for an add-on
+  // loaded by hand); one with nothing saved is a new install.
+  const hadSettings = !!(stored.siteSettings || stored.extensionEnabled !== undefined || (migrated && migrated.found));
+  if (stored[SEEN_KEY] === undefined) {
+    if (hadSettings && !accessNote) { accessNote = true; await api.storage.local.set({ [ACCESS_NOTE_KEY]: true }); } else if (!hadSettings) firstRun = true;
+  }
+  const version = api.runtime.getManifest().version;
+  if (stored[SEEN_KEY] !== version) await api.storage.local.set({ [SEEN_KEY]: version });
   health = PP.normalizeHealth(health, Date.now(), PP.knownInstances(settings));
   await settle();
   await syncAlarm();
@@ -138,7 +148,7 @@ async function openSetup() {
 listen('runtime.onInstalled', api.runtime.onInstalled, async (details) => {
   if (details.reason === 'install') {
     await ready;
-    await openSetup();
+    if (firstRun) await openSetup();
     return;
   }
   if (details.reason !== 'update') return;
@@ -356,6 +366,22 @@ async function recordHealth(results) {
   return answer;
 }
 
+/**
+ * An instance that answered just now has not failed any more, even where the browser did not let the extension read what it answered (then
+ * there is no result to replace the failure with): its failure is forgotten, so that a back-off does not outlast the outage.
+ */
+async function forgetFailures(urls) {
+  await exclusive(async () => {
+    const gone = urls.filter((u) => PP.isFailure(health[u]));
+    if (!gone.length) return;
+    const next = Object.assign({}, health);
+    for (const u of gone) delete next[u];
+    await api.storage.local.set({ [HEALTH_KEY]: next });
+    health = next;
+    await settle();
+  });
+}
+
 /** Remembers that a page opened through `instance` answered just now, so that it is opened at once for the next few minutes. */
 async function markFresh(instances) {
   const now = Date.now();
@@ -376,7 +402,9 @@ async function recordUse(tab, data) {
     if (results.length) await mergeResults(results, 'use');
     // An instance that just failed is not opened at once on the strength of an earlier answer.
     for (const r of results) if (r && PP.isFailure(r)) delete freshOk[r.url];
-    await markFresh(Array.isArray(data.ok) ? data.ok.slice(0, PPFailover.LIMITS.maxTries) : []);
+    const ok = Array.isArray(data.ok) ? data.ok.slice(0, PPFailover.LIMITS.maxTries).filter((u) => PP.isInstanceAddress(u)) : [];
+    await forgetFailures(ok.filter((u) => !results.some((r) => r && r.url === u)));
+    await markFresh(ok);
   }
   if (tab && Number.isInteger(tab.id) && tab.id >= 0) {
     await tabsLoaded;

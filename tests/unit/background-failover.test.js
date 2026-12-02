@@ -77,6 +77,21 @@ test('what a visit found is kept as real use; one failure leaves an Auto site wh
   assert.equal(p.left[0].instance, a);
 });
 
+test('an instance that answered when its page could not be read is not held to its earlier failure; one that answered with a page is remembered as that', async () => {
+  const bg = await load({ platform: 'chrome', hop: true });
+  const [a, b] = yt(bg);
+  await bg.send({ action: 'recordUse', data: { results: [use(a, 'down'), use(b, 'down')] } }, tab(7));
+  assert.equal(bg.data.local.instanceHealth[a].fails, 1);
+  await bg.send({ action: 'recordUse', data: { results: [], ok: [a], on: a } }, tab(7));
+  assert.equal(bg.data.local.instanceHealth[a], undefined, 'reached and not read: the failure is dropped');
+  assert.equal(bg.data.local.instanceHealth[b].state, 'down', 'the other keeps its own');
+  const p = await plan(bg, VIDEO);
+  assert.equal(p.candidates[0].instance, a);
+  assert.equal(p.candidates[0].late, false);
+  await bg.send({ action: 'recordUse', data: { results: [use(b, 'content')], ok: [b] } }, tab(7));
+  assert.deepEqual(plain(Object.keys(bg.data.local.instanceHealth[b]).sort()), ['at', 'ms', 'reason', 'src', 'state']);
+});
+
 test('an instance that answered a moment ago is marked fresh; the memory of that is in the session, not on disk', async () => {
   const bg = await load({ platform: 'chrome', hop: true });
   const [a] = yt(bg);
@@ -301,24 +316,30 @@ test('the first page of a front end that was fresh tells the background where th
 // ---- the setup page and the one note after an update ----
 
 const installed = async (bg, details) => { await bg.listener('runtime.onInstalled').fn(details); await wait(30); };
+// what a 1.1.1 build leaves in storage: settings, and none of the keys that came later
+const OLD_LOCAL = { extensionEnabled: true, stripTracking: true, checkFirst: false, siteSettings: { 'youtube.com': { enabled: true, mode: 'fixed', preferredInstance: 'https://yewtu.be', customInstances: [], deadInstances: [] } }, frontendRevision: 2 };
 
-test('a new install opens the setup page once and asks for nothing by itself; a start of the browser or an update does not open it', async () => {
+test('a new install opens the setup page once and asks for nothing by itself; a restart, an update or a browser update does not open it', async () => {
   const bg = await load({ platform: 'chrome', hop: true });
   await installed(bg, { reason: 'install' });
   assert.deepEqual(plain(bg.calls.tabCreates), [{ url: 'chrome-extension://test-id/html/welcome.html' }]);
   assert.equal(bg.data.local.accessNote, undefined, 'a new install has the setup page, not the note');
-  const view = (await bg.send({ action: 'getSettings' })).result;
-  assert.equal(view.accessNote, false);
-  await installed(bg, { reason: 'update', previousVersion: '1.1.1' });
+  assert.equal(bg.data.local.seenVersion, '1.2.0', 'the version that started is kept');
+  assert.equal((await bg.send({ action: 'getSettings' })).result.accessNote, false);
+  await installed(bg, { reason: 'update', previousVersion: '1.2.0' });
   await installed(bg, { reason: 'chrome_update' });
   assert.equal(bg.calls.tabCreates.length, 1);
+  const again = await load({ platform: 'chrome', hop: true, local: plain(bg.data.local) });
+  await installed(again, { reason: 'install' });
+  assert.equal(again.calls.tabCreates.length, 0, 'a start that finds its own earlier start is not a new install');
 });
 
-test('an update from before 1.2 leaves one note in the popup with the list of servers to ask for; an update from 1.2 does not, and answering it clears it for good', async () => {
-  for (const previousVersion of ['1.0.0', '1.0.4', '1.1.0', '1.1.1', undefined]) {
-    const bg = await load({ platform: 'chrome', hop: true });
-    await installed(bg, { reason: 'update', previousVersion });
-    assert.equal(bg.data.local.accessNote, true, String(previousVersion));
+test('a profile that a build before 1.2 left settings in gets one note in the popup, with the list of servers to ask for, with or without the browser saying it was an update', async () => {
+  for (const reason of ['update', 'install', undefined]) {
+    const bg = await load({ platform: 'chrome', hop: true, local: OLD_LOCAL });
+    if (reason) await installed(bg, { reason, previousVersion: reason === 'update' ? '1.1.1' : undefined });
+    assert.equal(bg.data.local.accessNote, true, String(reason));
+    assert.equal(bg.calls.tabCreates.length, 0, 'an update opens no tab, even when the browser calls it an install (an add-on loaded by hand)');
     const view = (await bg.send({ action: 'getSettings' })).result;
     assert.equal(view.accessNote, true);
     assert.deepEqual(plain(view.readPatterns), plain(bg.PP.instancePatterns()), 'the popup asks for exactly the front end servers, nothing wider');
@@ -328,6 +349,17 @@ test('an update from before 1.2 leaves one note in the popup with the list of se
     assert.equal(bg.data.local.accessNote, undefined);
     const again = await load({ platform: 'chrome', hop: true, local: plain(bg.data.local) });
     assert.equal((await again.send({ action: 'getSettings' })).result.accessNote, false, 'and it stays gone after a restart');
+    await installed(again, { reason: 'update', previousVersion: '1.2.0' });
+    assert.equal((await again.send({ action: 'getSettings' })).result.accessNote, false, 'and after an update from 1.2');
+  }
+});
+
+test('a person on 1.0.x who never saved a setting has nothing in storage, so the update event is what says so; they get the note and no setup page', async () => {
+  for (const previousVersion of ['1.0.0', '1.0.4', '1.1.0', undefined]) {
+    const bg = await load({ platform: 'chrome', hop: true });
+    await installed(bg, { reason: 'update', previousVersion });
+    assert.equal(bg.data.local.accessNote, true, String(previousVersion));
+    assert.equal(bg.calls.tabCreates.length, 0);
   }
   for (const previousVersion of ['1.2.0', '1.2.1', '1.10.0', '2.0.0']) {
     const bg = await load({ platform: 'firefox', hop: true });

@@ -71,6 +71,8 @@ test('Chrome asks only for what the redirects need, and alarms for the daily che
 });
 
 test('the page that checks a front end can be opened from a link on any site, and nothing else of the extension can', () => {
+  // No use_dynamic_url: Chrome would give the page a new address in every session, and the redirect rules that the browser keeps from the last one
+  // would send a link opened before the worker has rewritten them (a tab restored at start-up) to an address that no longer exists.
   for (const m of [chrome, firefox]) {
     assert.deepEqual(m.web_accessible_resources, [{ resources: ['html/go.html'], matches: ['<all_urls>'] }]);
     assert.equal(m.content_scripts, undefined, 'no content script: no page content is read');

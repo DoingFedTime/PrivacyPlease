@@ -316,8 +316,11 @@ def run(drv, mock, ck):
         ck.ok(wait_url(again, yt[0], 25), 'a short outage does not punish the site: the next link finds the instance that is back and goes there: ' + again.url)
         ck.ok(len(page_hits(mock, drv, host_of(yt[0]))) > 0, 'because it was asked, in spite of its back-off')
         h = stored_health(opts)
-        ck.eq((h.get(yt[0]) or {}).get('state'), 'content', 'and it is remembered as serving content again')
-        ck.ok('fails' not in (h.get(yt[0]) or {}), 'with the count of failures cleared')
+        if read:
+            ck.eq((h.get(yt[0]) or {}).get('state'), 'content', 'and it is remembered as serving content again')
+            ck.ok('fails' not in (h.get(yt[0]) or {}), 'with the count of failures cleared')
+        else:
+            ck.ok(yt[0] not in h, 'and, although its page could not be read, the failure is forgotten because it answered')
         again.close()
 
         # -- the pick of the user --

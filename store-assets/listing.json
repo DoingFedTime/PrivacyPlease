@@ -1,8 +1,8 @@
 {
   "name": "Privacy Please",
   "zips": {
-    "chrome": "dist/privacy-please-1.1.1-chrome.zip",
-    "firefox": "dist/privacy-please-1.1.1-firefox.zip"
+    "chrome": "dist/privacy-please-1.2.0-chrome.zip",
+    "firefox": "dist/privacy-please-1.2.0-firefox.zip"
   },
   "summary": "Sends YouTube, Twitter/X, Reddit, Google searches and more to privacy-friendly front ends. Collects nothing.",
   "description_file": "store-assets/description.md",

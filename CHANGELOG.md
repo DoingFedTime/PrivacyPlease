@@ -2,9 +2,7 @@
 
 Earlier releases: see `store-assets/release-notes.txt`.
 
-## 1.2.0 (unreleased)
-
-The manifests still say 1.1.1. The version is raised when 1.2.0 is released.
+## 1.2.0 (not yet published)
 
 ### Added
 
@@ -22,6 +20,13 @@ The manifests still say 1.1.1. The version is raised when 1.2.0 is released.
 - A release gate: `./build.sh --release` builds nothing when the default instance of a site that ships switched on does not show its page in the latest browser reading.
 - The instance check in Options moved to `probe.js`, which the new page and the daily check share.
 
+- A setup page opens once after a new install. Its first step, recommended and in plain words, asks the browser (from a click, as an optional permission, so there is no install or update warning) for access to read the answers of the front ends; its second turns on the ten sites that need a permission. People who update from before 1.2 get no tab but one note in the popup with the first button, shown until it is answered (the note is spent when the button is pressed, whatever the answer) and kept as `accessNote` in storage. Whether this start is an install or an update is read from the saved settings and the version stamp `seenVersion`, not only from the browser's install event, which says "install" for an add-on loaded by hand.
+- Each instance has its own back-off: 30 seconds after a failure, 2 minutes after the next in a row, then 8 minutes, then half an hour at most. An instance in back-off is tried after the others and is never left out, so when every instance failed a moment ago the next link asks them again before the original opens, and a short outage no longer sends a whole site to the original. One success clears the count; a failure more than 6 hours after the last starts it again. Auto moves a site only after the same instance failed twice in a row. An instance that answered when its page could not be read (no access) loses its recorded failure. The rule that marked every instance failed for five minutes when all of them failed together is gone.
+- Six new sites, each an optional permission asked for from the setup page or a button on its card: Genius (Intellectual and Dumb: song and album pages), Goodreads (BiblioReads), Ultimate Guitar (Freetar), SoundCloud (soundcloak), Pixiv (Vixipy) and Tenor (Mezzo). Each has at least two instances from two operators that showed their page in a browser (`tools/results/browser-2026-12-02.json`, `instances-2026-12-02.json`). The release gate passes for every default. Patterns that Chrome's rule engine refused as too large (Goodreads, SoundCloud, Pixiv) are cut into smaller rules.
+- Chrome's `use_dynamic_url` for the web accessible page was tried to hide the extension from web pages and is not used. It works within a session (the `failover` and `redirects` suites pass with it), but the address changes with every browser session while the redirect rules the browser keeps still hold the last one, so a link opened before the worker rewrites them would be sent to a dead address (measured: the address of the first session opens a blank page in the second). Firefox already gives every profile a random address.
+- LibRedirect settings files import the instance lists of the six new front ends.
+- `tools/check-instances.js --only <site key,...>` asks only some sites.
+
 ### Removed
 
 - `twitch.sudovanilla.org` from the Twitch instances: a browser check found it broken.
@@ -29,7 +34,7 @@ The manifests still say 1.1.1. The version is raised when 1.2.0 is released.
 ### Permissions
 
 - `alarms`, for the daily check. It shows no warning in Chrome and no prompt in Firefox, so an update from 1.0.x or 1.1.1 shows nothing new. The page that checks a front end is listed as a web accessible resource for any address, which is not a permission. The extension does not use `tabs`, `webNavigation`, `declarativeNetRequestFeedback` or `notifications`, which would show "Read your browsing history" or a notification warning in Chrome and a prompt in Firefox. `tests/browser/permissions.py` measures this in both browsers, and its Firefox check of API permissions, which had read an empty list for Manifest V3, now reads the right one.
-- Both manifests list any site (`*://*/*`) as an optional host permission, so that the browser can be asked for the one site of a rule. It is not a required permission and an optional permission shows no install or update warning. Nothing new is asked for on update from 1.1.1.
+- Both manifests list any site (`*://*/*`) as an optional host permission, only because a browser can be asked for hosts the manifest names and the site of a custom redirect is not known in advance. Nothing requests that entry as a whole: each request names the table's sites, the front end servers or the one site of a rule, and `tests/unit/hardening.test.js` checks that three places ask (Options, the setup page, the popup note) and that each refuses anything a click did not start. The entry is not a required permission and an optional permission shows no install or update warning. The ten optional sites and the front end servers are optional too. `tests/browser/permissions.py` and `optionalupdate.py` measure that an update from 1.0.0 and from 1.1.1 shows nothing new.
 - The Firefox webRequest listener is now registered for every address, because the sites are not known in advance. The browser passes it only the page loads of sites the extension has access to.
 
 ### Tests
@@ -37,3 +42,5 @@ The manifests still say 1.1.1. The version is raised when 1.2.0 is released.
 - Unit tests for parsing, validation, the overlap and loop checks, both browsers' rules, export and import, and the background.
 - Unit tests for the order of instances, the memory of what failed, how a probe is judged, the page's address, the background's part and the release gate. A browser suite (`failover`) with a dead, a slow, a bot-check, an error-answering and a looping instance, all instances dead, a Fixed pick that is dead, and the popup, in both browsers and with access to the front ends allowed and not.
 - A browser suite for custom redirects in both browsers, and a headed Chromium mode that answers the real permission prompt.
+- A browser suite (`setup`) for the setup page and the permission requests behind its buttons, and a check in the update test (`notice`) of the popup note after a real update.
+- Unit tests for the back-off (blips, repeated failures, recovery, every instance in back-off) and for when the setup page and the popup note appear.
