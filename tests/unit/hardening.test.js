@@ -141,10 +141,24 @@ test('the extension pages keep the browser default security policy: no remote or
 
 // ---- permission requests ----
 
-test('the browser is asked for permissions in exactly one place, and that place refuses anything a click did not start', () => {
+test('the browser is asked for permissions in three places, the setup page, the popup note and Options, and each refuses anything a click did not start', () => {
   const found = [];
   for (const [file, text] of sources()) for (const m of text.matchAll(/\.permissions\.(request|contains|remove|getAll)\s*\(/g)) found.push(file + ' ' + m[1]);
-  assert.deepEqual(found.filter((f) => /request/.test(f)), ['js/options.js request'], found.join(', '));
+  assert.deepEqual(found.filter((f) => /request/.test(f)).sort(), ['js/options.js request', 'js/popup.js request', 'js/welcome.js request'], found.join(', '));
+  for (const [file, name] of [['js/popup.js', 'access-allow'], ['js/welcome.js', 'async function ask']]) {
+    const text = read(file);
+    const at = text.indexOf(name);
+    const fn = text.slice(at, text.indexOf('permissions.request', at));
+    assert.match(fn, /navigator\.userActivation\.isActive/, file + ' checks that a click started the request');
+  }
+  const popup = read('js/popup.js');
+  assert.match(popup, /getElementById\('access-allow'\)\.addEventListener\('click'/);
+  assert.equal((popup.match(/permissions\.request/g) || []).length, 1);
+  assert.match(popup, /origins: readPatterns/);
+  const welcome = read('js/welcome.js');
+  assert.match(welcome, /\$\('read-btn'\)\.addEventListener\('click'[^]*ask\(PP\.instancePatterns\(\)\)/);
+  assert.match(welcome, /\$\('sites-btn'\)\.addEventListener\('click'[^]*ask\(PP\.optionalPatterns\(\)\)/);
+  assert.equal((welcome.match(/\bask\(/g) || []).length, 3, 'one definition and two calls, each in a click handler');
   const options = read('js/options.js');
   const fn = options.slice(options.indexOf('async function askPermission'), options.indexOf('const healthOf'));
   assert.match(fn, /navigator\.userActivation\.isActive/);

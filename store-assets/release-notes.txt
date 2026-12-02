@@ -1,21 +1,36 @@
-What changed in 1.1.1, since 1.0.0 on Firefox and since any earlier version on Chrome
+What changed in 1.2.0, since 1.0.0 on Firefox and since any earlier version on Chrome
 
-For everyone
-- Only the page you open is redirected. Embedded players, images and other parts of a page are left alone, and so are Google Maps, Drive and Mail.
-- The front ends are new: instances that no longer worked were replaced. Instagram, TikTok, IMDb and Quora are no longer redirected, because no working front end could be found for them. Firefox 1.0.0 also redirected Facebook, to its mobile site, which is still Facebook; that is gone too.
-- The default instance changed for YouTube, Reddit, Google Search and Medium, because the old one showed a bot check that could not be passed, showed an error or was gone. If you never picked an instance for one of them, you are moved to the new default. An instance you picked stays, unless it was removed from the list (Google Search, Imgur and Medium lost some); then the new default replaces it and Options and the popup say so.
+A link no longer lands on a dead front end
+- Before a front end opens, Privacy Please asks it for the same page, once, with no cookies. A front end that answers with a page is opened. One that does not answer, shows an error or shows a bot check that needs a person is skipped, and the next instance of that site is tried at once. Only when none works does the original address open, with a short note that says so.
+- While it waits, a short page says which front end it is asking. After three seconds it offers "Try another" and "Open the original". A front end that answered a moment ago is opened without asking again. You can switch the check off in Options.
+- It remembers on this device what each instance did. An instance that failed is tried after the others for 30 seconds, and for longer when it keeps failing, so one bad moment does not send a whole site to the original. The popup shows what happened to a tab and has "Try another front end".
+- To see an error page or a bot check, and not only whether a server answers, Privacy Please needs to read the front ends' answers. This is an optional permission that you grant with one button: in the setup page that opens after a new install, in the note the popup shows once after this update, or in Options. It shows no warning at install or update. Without it the extension still skips a front end that does not answer.
+- New installs start on Auto: a site stays on the instance it uses until that one fails repeatedly and another works. Fixed and Random stay as choices, and settings you saved before keep their way of choosing.
+- An optional check of the front ends once a day. It is off until you switch it on, and asks only servers you have allowed.
+
+Working front ends
+- The front ends are new: instances that no longer worked were replaced, and every site that ships switched on opens on an instance that showed its page in a browser when this version was built. The default changed for YouTube, Reddit, Google Search and Medium. If you never picked an instance for one of them you move to the new default. An instance you picked stays, unless it was removed from the list; then the new default replaces it and Options and the popup say so.
 - YouTube Music, Google Translate and Stack Overflow are switched off. No public instance of their front ends worked when this version was released, and their cards in Options say so. If you had set one of them up yourself (an instance of your own, an instance other than the old default, Auto or Random, or a dead mark) it stays on; otherwise it is off until you add an instance of your own and switch it on.
-- Wikipedia, Stack Overflow, Tumblr and Twitch are new, and each needs one permission that you grant from a button on its card in Options. Until you do, links to those sites open normally. This keeps the update itself from asking for new site access.
+- Instagram, TikTok, IMDb and Quora are no longer redirected, because no working front end could be found for them. Firefox 1.0.0 also redirected Facebook, to its mobile site, which is still Facebook; that is gone too.
+
+New sites
+- Wikipedia, Stack Overflow, Tumblr, Twitch, Genius, Goodreads, Ultimate Guitar, SoundCloud, Pixiv and Tenor are new. Each needs one permission that you grant with a button: in the setup page after a new install, or on its card in Options. Until you do, links to those sites open normally. This keeps the update itself from asking for new site access.
+- Genius opens song and album pages on Intellectual or Dumb, Goodreads opens on BiblioReads, Ultimate Guitar on Freetar, SoundCloud on soundcloak, Pixiv on Vixipy and Tenor on Mezzo.
+
+Custom redirects
+- In Options you can send any site you name, such as fandom.com or *.fandom.com, to an HTTPS address you choose, up to 50. Each has its own switch. The browser is asked for access to that one site when you add a redirect, and gets it back when you remove the redirect. A settings file never grants access, and one that adds redirects is listed first and applied only when you press Apply.
+
+Everything else
+- Only the page you open is redirected. Embedded players, images and other parts of a page are left alone, and so are Google Maps, Drive and Mail.
 - Tracking parameters (utm_*, fbclid, gclid and similar) are removed from the links it redirects. You can switch that off.
 - Per site you can choose a Fixed, Auto or Random instance, add your own instance address, and mark an instance as dead. A check button asks each instance for its home page and one sample page, but only when you press it, and the browser asks your permission first.
 - "Open the original" in the popup, "Check this page" for any address, and export and import of your settings, including a LibRedirect settings file.
-- Your site switches and chosen instances are kept when the instance is still offered. If it is not, the new default replaces it and a note in Options and the popup says so.
 - Settings now stay on this device. They are no longer synced between your browsers.
 - Needs Firefox 140 or newer, or Chrome 110 or newer.
 
 Chrome (compared with earlier Chrome versions)
 - The master switch, the site switches and the instance choice now change where links go.
-- The extension asks for declarativeNetRequestWithHostAccess instead of declarativeNetRequest, which removes the "Block content on any page" warning, and for activeTab, which shows no install warning. Brave's extension page describes activeTab as "This extension can read and change your data on sites", and Chrome's shows an "Automatically allow access on the following sites" switch for it. That is the browsers' wording for every extension that has it; here it means the one tab you opened the popup on, after you click. Chrome's install prompt still lists the access to the sites in the list as "Read and change your data on a number of websites".
+- The extension asks for declarativeNetRequestWithHostAccess instead of declarativeNetRequest, which removes the "Block content on any page" warning, for activeTab, which shows no install warning, and for alarms, which shows none either. Brave's extension page describes activeTab as "This extension can read and change your data on sites", and Chrome's shows an "Automatically allow access on the following sites" switch for it. That is the browsers' wording for every extension that has it; here it means the one tab you opened the popup on, after you click. Chrome's install prompt still lists the access to the sites in the list as "Read and change your data on a number of websites".
 
 Firefox
 - The add-on id is unchanged, so this is an update of the same add-on.

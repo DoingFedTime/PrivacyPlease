@@ -1,8 +1,8 @@
-Privacy Please opens links to YouTube, Twitter and X, Reddit, Google Search and a few other sites on open-source front ends instead. Click a link as usual and the front end shows that page. If a front end does not answer, Privacy Please tries the next one, and when none works it opens the original address. If you allow it to read the front ends' answers (a button in Options), it does the same for an error page or a bot check. Without that it can tell only whether a server answers. It says which front end it is waiting for, and after three seconds offers "Try another" and "Open the original".
+Privacy Please opens links to YouTube, Twitter and X, Reddit, Google Search and a few other sites on open-source front ends instead. Click a link as usual and the front end shows that page. If a front end does not answer, Privacy Please tries the next one, and when none works it opens the original address. If you allow it to read the front ends' answers (the setup page after you install asks for it, and Options has the button), it does the same for an error page, a bot check or a parking page. Without that it can tell only whether a server answers. It says which front end it is waiting for, and after three seconds offers "Try another" and "Open the original".
 
 Pick the instance per site in Options; some sites offer up to nine. You can switch any site off, or all of them at once.
 
-- 13 sites, each with its own switch: YouTube, YouTube Music, Twitter, X, Reddit, Google Translate, Google Search, Medium, Imgur, Stack Overflow, Wikipedia, Tumblr and Twitch
+- 19 sites, each with its own switch: YouTube, YouTube Music, Twitter, X, Reddit, Google Translate, Google Search, Medium, Imgur, Stack Overflow, Wikipedia, Tumblr, Twitch, Genius, Goodreads, Ultimate Guitar, SoundCloud, Pixiv and Tenor
 - Removes tracking parameters (utm_*, fbclid, gclid and similar) from the links it redirects; you can switch that off
 - Auto, Fixed or Random instance per site, your own instance address for any site, and a mark for an instance you know is dead
 - Before a front end opens, the extension asks it for the same page once, with no cookies. It remembers which instances failed and tries them last for a short while, 30 seconds after one failure and longer after repeated ones. You can switch this off in Options
@@ -19,7 +19,7 @@ Site access: the extension has access to the sites in its list so the redirect c
 
 Only the page you open is redirected. Embedded players, images and other parts of a page are left alone, and so are Google Maps, Drive and Mail.
 
-Wikipedia, Stack Overflow, Tumblr and Twitch each need one browser permission. You give it with a button on that site's card in Options. Until then, links to those sites open normally.
+Wikipedia, Stack Overflow, Tumblr, Twitch, Genius, Goodreads, Ultimate Guitar, SoundCloud, Pixiv and Tenor each need one browser permission. You give it from the setup page that opens after you install, or with a button on that site's card in Options. Until then, links to those sites open normally.
 
 YouTube Music, Google Translate and Stack Overflow are switched off when you install. No public instance of their front ends worked when this version was released. Add your own instance on the site's card, then switch the site on.
 

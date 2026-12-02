@@ -57,13 +57,13 @@ test('each store text names the permissions of its own browser and none that the
   }
 });
 
-test('the description lists every site of the table, the count and the four sites that ask first', () => {
+test('the description lists every site of the table, the count and the sites that ask first', () => {
   const d = text('description.md');
   for (const s of PP.SITES) assert.ok(d.includes(s.label), s.label);
   assert.ok(d.includes(PP.SITES.length + ' sites'), 'the count of sites');
   const optional = PP.SITES.filter((s) => s.optional).map((s) => s.label);
-  assert.deepEqual(optional.sort(), ['Stack Overflow', 'Tumblr', 'Twitch', 'Wikipedia']);
-  assert.ok(d.includes('Wikipedia, Stack Overflow, Tumblr and Twitch each need one browser permission'));
+  assert.deepEqual(optional.sort(), ['Genius', 'Goodreads', 'Pixiv', 'SoundCloud', 'Stack Overflow', 'Tenor', 'Tumblr', 'Twitch', 'Ultimate Guitar', 'Wikipedia']);
+  assert.ok(d.includes('Wikipedia, Stack Overflow, Tumblr, Twitch, Genius, Goodreads, Ultimate Guitar, SoundCloud, Pixiv and Tenor each need one browser permission'));
   assert.ok(d.includes('up to ' + ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][Math.max(...PP.SITES.map((s) => s.instances.length))]), 'the most instances a site offers');
   assert.ok(d.includes('Google Maps, Drive and Mail'), 'Search is redirected for searches only');
   assert.equal(PP.SITES.find((s) => s.key === 'google.com').rules.every((r) => /search/.test(r.regex)), true);

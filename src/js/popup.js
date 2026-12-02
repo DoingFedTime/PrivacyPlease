@@ -17,6 +17,8 @@ const rulesList = document.getElementById('rules-list');
 const rulesBox = document.getElementById('rules-box');
 const errorBox = document.getElementById('error');
 const noticeBox = document.getElementById('notice');
+const accessBox = document.getElementById('access-note');
+const accessResult = document.getElementById('access-result');
 
 function showStatus(enabled) {
   statusIndicator.classList.toggle('disabled', !enabled);
@@ -66,8 +68,30 @@ function row(data, value, label, ariaLabel, enabled, via) {
   return li;
 }
 
+/** True when the browser has granted access to every one of these match patterns. */
+async function allGranted(patterns) {
+  try { return await api.permissions.contains({ origins: patterns }); } catch { return false; }
+}
+
+/**
+ * The one note for people who updated from before 1.2, with the button: reading the answers of the front ends is what lets Privacy Please tell a
+ * dead front end from a working one. It is shown until the person answers it or the access is there, and it is gone for good after that.
+ */
+async function showAccessNote(state) {
+  accessResult.hidden = true;
+  if (!state.accessNote) { accessBox.hidden = true; return; }
+  if (await allGranted(state.readPatterns || [])) {
+    accessBox.hidden = true;
+    send('dismissAccessNote').catch(() => {});
+    return;
+  }
+  accessBox.hidden = false;
+}
+
 function render(state) {
+  readPatterns = state.readPatterns || [];
   showNotice(state.notice);
+  showAccessNote(state);
   masterToggle.checked = state.extensionEnabled;
   stripToggle.checked = state.stripTracking;
   showStatus(state.extensionEnabled);
@@ -102,6 +126,7 @@ async function targetTab() {
 }
 
 let openTab = null;
+let readPatterns = [];
 
 /** Shows "Open the original" when the tab is on a front end this extension sent it to. */
 async function showTab() {
@@ -158,6 +183,21 @@ document.getElementById('selfcheck-btn').addEventListener('click', async () => {
   } catch (err) { showError(err, 'Could not open the check: '); }
 });
 document.getElementById('notice-details').addEventListener('click', openOptions);
+// The note is spent when the button is pressed, whatever the browser's answer: a Chrome popup closes while the prompt is up, so the note
+// cannot wait for it. Declining leaves everything working as before, and Options has the same button.
+document.getElementById('access-allow').addEventListener('click', async () => {
+  try {
+    if (!navigator.userActivation || !navigator.userActivation.isActive) throw new Error('Access can only be requested from a click');
+    await send('dismissAccessNote');
+    const granted = await api.permissions.request({ origins: readPatterns });
+    accessResult.textContent = granted ? 'Done. A front end that is down is skipped.' : 'Not allowed. Privacy Please keeps working as before; you can allow this in Options.';
+    accessResult.hidden = false;
+    document.querySelector('#access-note .notice-actions').hidden = true;
+  } catch (err) { showError(err, 'Could not ask: '); }
+});
+document.getElementById('access-dismiss').addEventListener('click', async () => {
+  try { render(await send('dismissAccessNote')); } catch (err) { showError(err); }
+});
 document.getElementById('notice-dismiss').addEventListener('click', async () => {
   try { render(await send('dismissNotice')); } catch (err) { showError(err); }
 });

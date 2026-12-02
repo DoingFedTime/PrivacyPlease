@@ -140,6 +140,10 @@ h2 {
   gap: 8px;
 }
 
+.notice-actions[hidden] {
+  display: none;
+}
+
 .notice-actions button {
   background-color: #fff;
   color: #1b4f72;

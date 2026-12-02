@@ -10,6 +10,7 @@ const HAS_DNR = !!(api.declarativeNetRequest && api.declarativeNetRequest.update
 
 const KEYS = ['extensionEnabled', 'stripTracking', 'checkFirst', 'dailyCheck', 'siteSettings', 'customRules'];
 const NOTICE_KEY = 'updateNotice';
+const ACCESS_NOTE_KEY = 'accessNote';  // true after an update from before 1.2: the popup asks once for access to read the front ends' answers
 const HEALTH_KEY = 'instanceHealth';   // what the last checks found: instance -> { state, reason, ms, at }. Stays on this device.
 const REVISION_KEY = 'frontendRevision'; // the lists of front ends these settings have been brought onto (PPMigrate.FRONTENDS_REVISION)
 const PICKS_KEY = 'picks';             // the instance each Random site uses in this browser session (storage.session)
@@ -23,6 +24,7 @@ let picks = {};             // see PICKS_KEY
 let freshOk = {};           // see FRESH_KEY
 let active = settings;      // what the rules are built from: `settings`, with each Random site on the instance it drew
 let notice = null;          // "what changed" note for people who updated from 1.0.x; null once dismissed
+let accessNote = false;     // see ACCESS_NOTE_KEY
 let migrated = null;        // result of the one-time migration on this start, if it ran
 const PLATFORM = HAS_DNR ? 'chrome' : 'firefox';
 
@@ -81,8 +83,9 @@ async function settle() {
 }
 
 const ready = exclusive(async () => {
-  const stored = await api.storage.local.get(KEYS.concat(NOTICE_KEY, HEALTH_KEY, REVISION_KEY));
+  const stored = await api.storage.local.get(KEYS.concat(NOTICE_KEY, HEALTH_KEY, REVISION_KEY, ACCESS_NOTE_KEY));
   notice = stored[NOTICE_KEY] || null;
+  accessNote = stored[ACCESS_NOTE_KEY] === true;
   health = PP.normalizeHealth(stored[HEALTH_KEY]);   // narrowed to the addresses the settings use once they are read, below
   picks = (await sessionGet(PICKS_KEY)) || {};
   freshOk = (await sessionGet(FRESH_KEY)) || {};
@@ -120,14 +123,36 @@ async function setNotice(next) {
   else await api.storage.local.remove(NOTICE_KEY);
 }
 
+/** True when `previous` (the version an update came from) is older than 1.2, or cannot be read: those people have never been asked for access to read the front ends' answers. */
+function olderThan12(previous) {
+  const m = /^(\d+)\.(\d+)/.exec(String(previous || ''));
+  return !m || Number(m[1]) < 1 || (Number(m[1]) === 1 && Number(m[2]) < 2);
+}
+
+/** Opens the setup page once after a new install. A browser or a window that cannot open it loses nothing: Options has the same buttons. */
+async function openSetup() {
+  try { await api.tabs.create({ url: api.runtime.getURL('html/welcome.html') }); } catch { /* no tab: the setup is in Options too */ }
+}
+
 // People who updated from 1.0.x without ever saving a setting have nothing to migrate; the install event still tells us.
 listen('runtime.onInstalled', api.runtime.onInstalled, async (details) => {
+  if (details.reason === 'install') {
+    await ready;
+    await openSetup();
+    return;
+  }
   if (details.reason !== 'update') return;
   await ready;
   await exclusive(async () => {
-    if (migrated && migrated.found) return;
-    const next = PPMigrate.updateNotice(null, details.previousVersion, PLATFORM);
-    if (next && !notice) await setNotice(next);
+    if (!(migrated && migrated.found)) {
+      const next = PPMigrate.updateNotice(null, details.previousVersion, PLATFORM);
+      if (next && !notice) await setNotice(next);
+    }
+    // One note in the popup, with the button, for everybody who updates from before 1.2: the front ends can be told from dead ones only with it.
+    if (olderThan12(details.previousVersion) && !accessNote) {
+      accessNote = true;
+      await api.storage.local.set({ [ACCESS_NOTE_KEY]: true });
+    }
   });
 });
 
@@ -162,7 +187,7 @@ async function releaseAccess(before, after) {
 
 /** What the popup and options page render: the settings, which optional sites are usable, and the note if there is one. */
 async function view() {
-  return Object.assign(PP.describe(settings, await grantedSites(), { health, inUse: active, grantedRules: await grantedRules() }), { notice });
+  return Object.assign(PP.describe(settings, await grantedSites(), { health, inUse: active, grantedRules: await grantedRules() }), { notice, accessNote, readPatterns: PP.instancePatterns() });
 }
 
 // "Open the original" for one tab. Firefox decides per request, so it keeps a list of tabs to leave alone and remembers
@@ -456,6 +481,10 @@ listen('runtime.onMessage', api.runtime.onMessage, (message, sender, sendRespons
     if (message.action === 'previewImport') return { report: PP.importSettings(settings, message.data).report };
     if (message.action === 'exportSettings') return PP.exportSettings(settings, api.runtime.getManifest().version);
     if (message.action === 'dismissNotice') { await exclusive(() => setNotice(null)); return await view(); }
+    if (message.action === 'dismissAccessNote') {
+      await exclusive(async () => { accessNote = false; await api.storage.local.remove(ACCESS_NOTE_KEY); });
+      return await view();
+    }
     if (message.action === 'recordHealth') return await recordHealth(message.data);
     if (message.action === 'selfCheck') { const { tabId, url } = message.data || {}; return await selfCheck(tabId, url); }
     if (message.action === 'clearHealth') {

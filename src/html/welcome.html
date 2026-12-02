@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Privacy Please setup</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="../css/options.css">
+  <link rel="stylesheet" href="../css/welcome.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Privacy Please is on</h1>
+      <p>Links to YouTube, Twitter and X, Reddit, Google Search and other sites now open on privacy-friendly front ends. Two steps make that work better. Both are optional and you can do them later in Options.</p>
+    </header>
+
+    <main>
+      <p id="message" class="message" role="status" aria-live="polite"></p>
+
+      <section class="step recommended" aria-labelledby="read-title">
+        <h2 id="read-title">1. Let it read the answers of the front ends (recommended)</h2>
+        <p>Before a front end opens, Privacy Please asks it for the same page. Without this permission it can only tell whether the server answers. A front end that is up but shows an error, a bot check or a parking page then looks fine, and you land on a dead page. With it, Privacy Please sees that, moves to the next front end on its own, and opens the original site only when none works.</p>
+        <p class="hint">It reads only the answer to its own request, only from the servers of the front ends in the list, and nothing leaves your device. Your browser asks you to confirm. This is an optional permission and it shows no warning at install.</p>
+        <div class="step-row">
+          <button id="read-btn" class="primary-btn" type="button">Allow reading the answers of the front ends</button>
+          <span id="read-state" class="hint" role="status"></span>
+        </div>
+      </section>
+
+      <section class="step" aria-labelledby="sites-title">
+        <h2 id="sites-title">2. Turn on the extra sites</h2>
+        <p>Wikipedia, Stack Overflow, Tumblr, Twitch, Genius, Goodreads, Ultimate Guitar, SoundCloud, Pixiv and Tenor each need your browser's permission before their links can be redirected. Until you allow it, links to those sites open normally.</p>
+        <div class="step-row">
+          <button id="sites-btn" class="primary-btn" type="button">Allow the extra sites</button>
+          <span id="sites-state" class="hint" role="status"></span>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button id="options-btn" class="secondary-btn" type="button">Open Options</button>
+      </div>
+    </main>
+
+    <footer>
+      <p>Privacy Please <span id="version"></span>. Free software under the GNU GPL v3.</p>
+    </footer>
+  </div>
+
+  <script src="../js/core.js"></script>
+  <script src="../js/welcome.js"></script>
+</body>
+</html>

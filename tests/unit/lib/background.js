@@ -27,7 +27,7 @@ function makeApi(options = {}) {
   const storageDelay = options.storageDelay === undefined ? 2 : options.storageDelay;
   const ruleDelay = options.ruleDelay === undefined ? 2 : options.ruleDelay;
   const data = { local: clone(options.local) || {}, sync: clone(options.sync) || {}, session: clone(options.session) || {} };
-  const calls = { storageSets: [], ruleChanges: [], listeners: {}, tabUpdates: [], permissionRemoves: [], alarmCreates: [] };
+  const calls = { storageSets: [], ruleChanges: [], listeners: {}, tabUpdates: [], tabCreates: [], permissionRemoves: [], alarmCreates: [] };
   const alarms = {};
   const granted = (options.granted || []).slice();
   const area = (name) => ({
@@ -70,7 +70,7 @@ function makeApi(options = {}) {
         return true;
       }
     },
-    tabs: { onRemoved: event('tabs.onRemoved'), update: async (id, props) => { calls.tabUpdates.push({ id, props }); } }
+    tabs: { onRemoved: event('tabs.onRemoved'), update: async (id, props) => { calls.tabUpdates.push({ id, props }); }, create: async (props) => { calls.tabCreates.push(props); return { id: 99 }; } }
   };
   if (platform === 'chrome') {
     api.declarativeNetRequest = {

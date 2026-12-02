@@ -297,3 +297,51 @@ test('the first page of a front end that was fresh tells the background where th
   assert.ok(again.ok);
   assert.match(bg.calls.tabUpdates[0].props.url, new RegExp('skip=' + encodeURIComponent(a).replace(/\./g, '\\.')));
 });
+
+// ---- the setup page and the one note after an update ----
+
+const installed = async (bg, details) => { await bg.listener('runtime.onInstalled').fn(details); await wait(30); };
+
+test('a new install opens the setup page once and asks for nothing by itself; a start of the browser or an update does not open it', async () => {
+  const bg = await load({ platform: 'chrome', hop: true });
+  await installed(bg, { reason: 'install' });
+  assert.deepEqual(plain(bg.calls.tabCreates), [{ url: 'chrome-extension://test-id/html/welcome.html' }]);
+  assert.equal(bg.data.local.accessNote, undefined, 'a new install has the setup page, not the note');
+  const view = (await bg.send({ action: 'getSettings' })).result;
+  assert.equal(view.accessNote, false);
+  await installed(bg, { reason: 'update', previousVersion: '1.1.1' });
+  await installed(bg, { reason: 'chrome_update' });
+  assert.equal(bg.calls.tabCreates.length, 1);
+});
+
+test('an update from before 1.2 leaves one note in the popup with the list of servers to ask for; an update from 1.2 does not, and answering it clears it for good', async () => {
+  for (const previousVersion of ['1.0.0', '1.0.4', '1.1.0', '1.1.1', undefined]) {
+    const bg = await load({ platform: 'chrome', hop: true });
+    await installed(bg, { reason: 'update', previousVersion });
+    assert.equal(bg.data.local.accessNote, true, String(previousVersion));
+    const view = (await bg.send({ action: 'getSettings' })).result;
+    assert.equal(view.accessNote, true);
+    assert.deepEqual(plain(view.readPatterns), plain(bg.PP.instancePatterns()), 'the popup asks for exactly the front end servers, nothing wider');
+    assert.ok(view.readPatterns.every((p) => /^https:\/\/[^*]+\/\*$/.test(p)));
+    const gone = (await bg.send({ action: 'dismissAccessNote' })).result;
+    assert.equal(gone.accessNote, false);
+    assert.equal(bg.data.local.accessNote, undefined);
+    const again = await load({ platform: 'chrome', hop: true, local: plain(bg.data.local) });
+    assert.equal((await again.send({ action: 'getSettings' })).result.accessNote, false, 'and it stays gone after a restart');
+  }
+  for (const previousVersion of ['1.2.0', '1.2.1', '1.10.0', '2.0.0']) {
+    const bg = await load({ platform: 'firefox', hop: true });
+    await installed(bg, { reason: 'update', previousVersion });
+    assert.equal(bg.data.local.accessNote, undefined, previousVersion);
+  }
+});
+
+test('the note comes with the update of a person who had settings of the older kind too, and does not take their other note away', async () => {
+  const bg = await load({ platform: 'chrome', hop: true, sync: { extensionEnabled: true, siteSettings: { 'youtube.com': { enabled: true, preferredInstance: 'https://yewtu.be' } } } });
+  await installed(bg, { reason: 'update', previousVersion: '1.0.4' });
+  const view = (await bg.send({ action: 'getSettings' })).result;
+  assert.equal(view.accessNote, true);
+  assert.ok(view.notice, 'the note about what changed in 1.0.x is still there');
+  await bg.send({ action: 'dismissNotice' });
+  assert.equal((await bg.send({ action: 'getSettings' })).result.accessNote, true, 'dismissing one does not dismiss the other');
+});

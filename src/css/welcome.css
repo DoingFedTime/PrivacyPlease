@@ -1,0 +1,27 @@
+/* The setup page, shown once after a new install. It borrows the look of Options. */
+.step {
+  background-color: #fff;
+  border-radius: 5px;
+  padding: 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.step.recommended {
+  border-left: 4px solid #2471a3;
+}
+
+.step p {
+  line-height: 1.5;
+}
+
+.step-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.step-row .hint {
+  margin: 0;
+}
