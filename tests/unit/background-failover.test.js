@@ -47,7 +47,7 @@ test('the page asks for a plan and gets the instances in order, with what was le
   assert.equal(next.left[0].instance, a);
   assert.equal(next.left[0].reason, 'did not answer');
   assert.equal(await plan(bg, 'https://example.org/'), null);
-  const off = await bg.send({ action: 'failoverPlan', data: { url: 'x'.repeat(5000) } }, tab(7));
+  const off = await bg.send({ action: 'failoverPlan', data: { url: 'https://www.youtube.com/' + 'x'.repeat(1048577) } }, tab(7));
   assert.equal(off.ok, false);
 });
 

@@ -86,7 +86,7 @@
    *   - An instance that is no longer offered is replaced by the site's default.
    *   - A choice that is what the old version gave everybody follows the new default; any other choice that is still offered stays.
    *   - A site that now ships switched off is switched off, unless something on its record shows that the person set it up
-   *     (an instance of their own or another than the old default, Auto or Random, a dead mark). A switch that is already off stays off.
+   *     (an instance of their own or another than the old default, Auto or Random chosen by them, a dead mark). A switch that is already off stays off.
    * Returns { settings, replaced: [{ label, from, to }], switchedOff: [label] }. Running it on its own result changes nothing.
    */
   function refreshFrontends(stored, origin) {
@@ -103,7 +103,7 @@
       const given = !asked || asked === before[site.key];
       if (asked && asked === before[site.key] && cfg.preferredInstance === asked && !cfg.deadInstances.includes(site.instances[0])) cfg.preferredInstance = site.instances[0];
       if (asked && asked !== cfg.preferredInstance) replaced.push({ label: site.label, from: asked, to: cfg.preferredInstance });
-      if (site.noPublicInstance && prev.enabled === true && given && !cfg.customInstances.length && !cfg.deadInstances.length && cfg.mode === 'fixed') {
+      if (site.noPublicInstance && prev.enabled === true && given && !cfg.customInstances.length && !cfg.deadInstances.length && (prev.mode === undefined || prev.mode === 'fixed')) {
         cfg.enabled = false;
         switchedOff.push(site.label);
       }

@@ -81,17 +81,17 @@ test('the instance in use is tried first, then those that served content, then t
   const s = defaults();
   const health = { [YT[1]]: entry('content'), [YT[3]]: entry('challenge', NOW, { auto: true }) };
   const { order } = F.order(site('youtube.com'), cfgOf(s), health, NOW);
-  assert.deepEqual(order, [YT[0], YT[1], YT[3], YT[2]]);
+  assert.deepEqual(order, [YT[0], YT[1], YT[3], YT[2], YT[4]]);
 });
 
 test('an instance that failed in the last half hour is left out, and comes back after that', () => {
   const s = defaults();
   const health = { [YT[0]]: use('down', NOW - 10 * MIN), [YT[2]]: entry('down', NOW - 5 * MIN) };
   const first = F.order(site('youtube.com'), cfgOf(s), health, NOW);
-  assert.deepEqual(first.order, [YT[1], YT[3]]);
+  assert.deepEqual(first.order, [YT[1], YT[3], YT[4]]);
   assert.deepEqual(first.left, [YT[0], YT[2]]);
   const later = F.order(site('youtube.com'), cfgOf(s), health, NOW + 40 * MIN);
-  assert.deepEqual(later.order, [YT[0], YT[1], YT[2], YT[3]], 'unknown again, tried in the list\'s own order with the chosen one first');
+  assert.deepEqual(later.order, [YT[0], YT[1], YT[2], YT[3], YT[4]], 'unknown again, tried in the list\'s own order with the chosen one first');
   assert.deepEqual(later.left, []);
 });
 
@@ -117,11 +117,11 @@ test('a Fixed pick that is not known to fail is first even when others are known
   const { order } = F.order(site('youtube.com'), cfgOf(s), health, NOW);
   assert.equal(order[0], YT[2]);
   assert.ok(!order.includes(YT[1]));
-  assert.deepEqual(order, [YT[2], YT[0], YT[3]]);
+  assert.deepEqual(order, [YT[2], YT[0], YT[3], YT[4]]);
 });
 
 test('"try another" leaves the instances it names out', () => {
-  assert.deepEqual(F.order(site('youtube.com'), cfgOf(defaults()), {}, NOW, [YT[0], YT[1]]).order, [YT[2], YT[3]]);
+  assert.deepEqual(F.order(site('youtube.com'), cfgOf(defaults()), {}, NOW, [YT[0], YT[1]]).order, [YT[2], YT[3], YT[4]]);
 });
 
 test('an instance the user added comes after the built-in ones that are not known to fail', () => {
@@ -186,6 +186,7 @@ test('a custom redirect has one candidate, its target', () => {
 test('a plan never offers an address that the rules would redirect again', () => {
   for (const s of PP.SITES) {
     const settings = defaults();
+    settings.siteSettings[s.key].enabled = true;
     const sample = { 'youtube.com': VIDEO, 'twitter.com': 'https://twitter.com/jack', 'x.com': 'https://x.com/jack', 'reddit.com': 'https://www.reddit.com/r/privacy', 'google.com': 'https://www.google.com/search?q=cats',
       'translate.google.com': 'https://translate.google.com/?sl=en&tl=de&text=hi' }[s.key];
     if (!sample) continue;
