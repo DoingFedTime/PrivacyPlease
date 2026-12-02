@@ -15,7 +15,7 @@ LONG_HOST = 'https://' + '.'.join(['a' * 50] * 3) + '.example.org/' + 'p' * 20
 POPUP_STATES = {
     'the popup as it opens': '',
     'the popup with the update note, the tab box and an error': '''
-      d.getElementById("notice").hidden = false; d.getElementById("notice-text").textContent = "Privacy Please was updated. 4 services are no longer redirected: TikTok, Facebook, IMDb, Quora. 2 instances were replaced. Tracking cleanup is on.";
+      d.getElementById("notice").hidden = false; d.getElementById("notice-text").textContent = "Privacy Please was updated. 4 services are no longer redirected: TikTok, Facebook, IMDb, Quora. 2 instances were replaced. YouTube Music, Google Translate are switched off. Tracking cleanup is on.";
       d.getElementById("tab-box").hidden = false; d.getElementById("tab-text").textContent = "This tab was sent here from www.youtube.com.";
       const e = d.getElementById("error"); e.hidden = false; e.textContent = "Could not save: " + "x".repeat(120);''',
 }
@@ -23,7 +23,7 @@ OPTIONS_STATES = {
     'Options as it opens': '',
     'Options with the update note, an import report, a long message and an open custom row': '''
       d.getElementById("update-note").hidden = false; d.getElementById("update-note-list").textContent = "";
-      for (const t of ["No longer redirected: Instagram, TikTok, Facebook, IMDb, Quora. No working front end could be found for them.", "Instances were replaced: Reddit: teddit.net is now redlib.thepixora.com."]) {
+      for (const t of ["No longer redirected: Instagram, TikTok, Facebook, IMDb, Quora. No working front end could be found for them.", "Instances that stopped working were replaced: Reddit: teddit.net is now redlib.zanity.net.", "Switched off: YouTube Music, Google Translate. No public instance worked when this version was released. Add your own instance on the site's card and switch it on to use it."]) {
         const li = d.createElement("li"); li.textContent = t; d.getElementById("update-note-list").appendChild(li);
       }
       const box = d.getElementById("import-report"); box.hidden = false; box.textContent = "1 entry was skipped: " + "https://" + "a".repeat(80) + ".example";

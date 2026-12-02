@@ -35,6 +35,7 @@ function showNotice(notice) {
   const removed = notice.removed || [];
   if (removed.length) parts.push(removed.length + (removed.length === 1 ? ' service is' : ' services are') + ' no longer redirected: ' + removed.join(', ') + '.');
   if ((notice.replaced || []).length) parts.push(notice.replaced.length + (notice.replaced.length === 1 ? ' instance was' : ' instances were') + ' replaced.');
+  if ((notice.switchedOff || []).length) parts.push(notice.switchedOff.join(', ') + (notice.switchedOff.length === 1 ? ' is' : ' are') + ' switched off.');
   if (notice.tracking) parts.push('Tracking cleanup is on.');
   document.getElementById('notice-text').textContent = parts.join(' ');
 }

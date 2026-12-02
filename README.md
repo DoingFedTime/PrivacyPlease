@@ -56,6 +56,8 @@ Each front end has a built-in list of public instances. Pick another one per sit
 - An instance can be marked dead in Options. It is then never used, never picked by Auto or Random and not asked in a check, until you clear the mark; at least one instance of a site always stays in use.
 - Wikipedia, Stack Overflow, Tumblr and Twitch each need one extra browser permission, which you grant from a button on the site's card in Options. Until then their links open normally. They were added after 1.0.x, and a permission that the update itself asked for would make Firefox ask you again and Chrome switch the extension off until you agreed.
 
+When Privacy Please updates from an earlier version, a site you never picked an instance for moves to the current default, an instance you picked stays unless it was removed from the list, and YouTube Music, Google Translate and Stack Overflow are switched off unless you had set them up yourself (an instance of your own, another instance than the old default, Auto or Random, or a dead mark). Options lists what was replaced and switched off.
+
 Earlier versions also redirected Instagram, TikTok, Facebook, IMDb and Quora. They were removed because no working front end could be found for them.
 
 ## What it asks for and what it contacts

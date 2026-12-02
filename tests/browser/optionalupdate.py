@@ -155,12 +155,22 @@ def main():
             ck.eq(opts.count(f'.site-card[data-site="{site}"] .allow-btn'), 0, f'{site} kept working, so its card has no "Allow access" button')
         if stopped:
             names = [LABELS[s] for s in stopped]
+            # A site can also stop because the update switched it off (it ships off now, and was on only by default): that has its own
+            # line in the note, and the site still holds its access, so there is nothing to allow.
+            switched = [s for s in stopped if not state['sites'][s]['enabled'] and LABELS[s] in ((state.get('notice') or {}).get('switchedOff') or [])]
+            asking = [s for s in stopped if s not in switched]
             ck.ok(bool(state.get('notice')), f'{names} stopped: the update leaves a note for the user')
             ck.ok(c.wait_for(opts, 'return !document.getElementById("update-note").hidden'), 'Options shows the note')
             text = opts.eval('return document.getElementById("update-note-list").textContent')
-            ck.ok(all(n in text for n in names) and 'permission' in text, f'the Options note names {names} and says why: {text}')
-            for site in stopped:
+            ck.ok(all(n in text for n in names), f'the Options note names {names}: {text}')
+            if asking:
+                ck.ok('permission' in text, f'and says that {[LABELS[s] for s in asking]} need a permission: {text}')
+            if switched:
+                ck.ok('Switched off' in text, f'and says that {[LABELS[s] for s in switched]} were switched off: {text}')
+            for site in asking:
                 ck.eq(opts.count(f'.site-card[data-site="{site}"] .allow-btn'), 1, f'{site}: its card offers "Allow access"')
+            for site in switched:
+                ck.eq(state['sites'][site]['needsPermission'], False, f'{site}: it was switched off and still holds its access')
             pop = c.popup(drv)
             ptext = pop.eval('return document.getElementById("notice-text").textContent')
             ck.ok(all(n in ptext for n in names), 'the popup note names them: ' + ptext)

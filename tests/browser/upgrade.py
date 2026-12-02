@@ -66,7 +66,8 @@ def firefox_live(args, ck, mock, scratch):
     set_toggle(tab, 'youtube.com', False)
     set_toggle(tab, 'instagram.com', False)
     chosen = {}
-    # yewtu.be and search.disroot.org are still offered by the new build, teddit.net and nitter.fdn.fr are not
+    # yewtu.be and search.disroot.org are still offered by the new build, teddit.net and nitter.fdn.fr are not; yewtu.be was also
+    # the default of 1.0.0, so it counts as never picked and follows the new default
     for site, url in [('youtube.com', 'https://yewtu.be'), ('reddit.com', 'https://teddit.net'), ('google.com', 'https://search.disroot.org'),
                       ('twitter.com', 'https://nitter.fdn.fr')]:
         if choose(tab, site, url):
@@ -87,16 +88,18 @@ def firefox_live(args, ck, mock, scratch):
     ck.eq(new.tab_count(), 1, 'the update opened no tab')
     tab, state = new_state(new)
     state['expectRemoved'] = ['TikTok', 'Facebook', 'IMDb', 'Quora']  # Instagram was switched off before the update
-    state['expectReplaced'] = ['Reddit', 'Twitter']  # teddit.net and nitter.fdn.fr are not offered any more
+    state['expectReplaced'] = ['YouTube', 'Reddit', 'Twitter']  # yewtu.be was the default, teddit.net and nitter.fdn.fr are not offered any more
     sites = state['sites']
     ck.eq(sites['youtube.com']['enabled'], False, 'YouTube stays off')
     ck.eq(sites['reddit.com']['enabled'], True, 'Reddit stays on')
     for site, url in chosen.items():
-        kept = url in sites[site]['instances']
+        kept = url in sites[site]['instances'] and url != 'https://yewtu.be'
         want = url if kept else sites[site]['instances'][0]
         ck.eq(sites[site]['preferredInstance'], want, f'{site}: chosen instance {"kept" if kept else "replaced by the new default"}')
     ck.ok(state['extensionEnabled'] is True, 'master switch on')
     ck.ok(state['stripTracking'] is True, 'tracking cleanup on by default')
+    ck.eq([k for k in ('music.youtube.com', 'translate.google.com', 'stackoverflow.com') if sites[k]['enabled']], [], 'the sites with no public instance were on in 1.0.0 and are off now')
+    ck.eq(state['notice']['switchedOff'], ['YouTube Music', 'Google Translate'], 'the note says which two were switched off')
     return new, tab, state
 
 
@@ -138,9 +141,12 @@ def chromium_104(args, ck, mock, scratch):
     ck.eq(new.tab_count(), 1, 'the update opened no tab')
     tab, state = new_state(new)
     state['expectRemoved'] = ['Instagram', 'TikTok', 'IMDb', 'Quora']  # Chrome 1.0.x never offered Facebook
-    state['expectReplaced'] = ['Twitter']  # nitter.poast.org is not offered any more
+    state['expectReplaced'] = ['YouTube', 'Twitter']  # yewtu.be was the default, nitter.poast.org is not offered any more
     sites = state['sites']
     ck.eq(sites['youtube.com']['enabled'], False, 'YouTube stays off')
+    ck.eq(sites['youtube.com']['preferredInstance'], sites['youtube.com']['instances'][0], 'YouTube was on the old default, so it follows the new one')
+    ck.eq([k for k in ('music.youtube.com', 'translate.google.com', 'stackoverflow.com') if sites[k]['enabled']], [], 'the sites with no public instance were on and are off now')
+    ck.eq(state['notice']['switchedOff'], ['YouTube Music', 'Google Translate', 'Stack Overflow'], 'the note says which three were switched off')
     for site, url in chosen.items():
         kept = url in sites[site]['instances']
         want = url if kept else sites[site]['instances'][0]

@@ -11,6 +11,7 @@ const HAS_DNR = !!(api.declarativeNetRequest && api.declarativeNetRequest.update
 const KEYS = ['extensionEnabled', 'stripTracking', 'siteSettings'];
 const NOTICE_KEY = 'updateNotice';
 const HEALTH_KEY = 'instanceHealth';   // what the last checks found: instance -> { state, reason, ms, at }. Stays on this device.
+const REVISION_KEY = 'frontendRevision'; // the lists of front ends these settings have been brought onto (PPMigrate.FRONTENDS_REVISION)
 const PICKS_KEY = 'picks';             // the instance each Random site uses in this browser session (storage.session)
 const LEGACY_KEYS = ['redirectSettings', 'extensionEnabled', 'siteSettings'];
 let settings = PP.defaultSettings();
@@ -71,7 +72,7 @@ async function settle() {
 }
 
 const ready = exclusive(async () => {
-  const stored = await api.storage.local.get(KEYS.concat(NOTICE_KEY, HEALTH_KEY));
+  const stored = await api.storage.local.get(KEYS.concat(NOTICE_KEY, HEALTH_KEY, REVISION_KEY));
   notice = stored[NOTICE_KEY] || null;
   health = PP.normalizeHealth(stored[HEALTH_KEY]);
   picks = (await sessionGet(PICKS_KEY)) || {};
@@ -83,7 +84,18 @@ const ready = exclusive(async () => {
     migrated = PPMigrate.fromLegacy(legacy, PLATFORM);
     settings = migrated.found ? migrated.settings : PP.defaultSettings();
     await persist(settings);
+    await api.storage.local.set({ [REVISION_KEY]: PPMigrate.FRONTENDS_REVISION });
     if (migrated.found) await setNotice(PPMigrate.updateNotice(migrated, undefined, PLATFORM));
+  } else if (!(stored[REVISION_KEY] >= PPMigrate.FRONTENDS_REVISION)) {
+    // Settings of a 1.1.x build that predates the current lists of front ends: once, move the people who were on a default that
+    // stopped working, replace instances that are gone and switch off the sites that have no public instance. The number kept
+    // in storage makes sure this runs only once, so a switch the person turns on afterwards stays on.
+    const refreshed = PPMigrate.refreshFrontends(stored, 'current');
+    settings = refreshed.settings;
+    await persist(settings);
+    await api.storage.local.set({ [REVISION_KEY]: PPMigrate.FRONTENDS_REVISION });
+    const next = PPMigrate.refreshNotice(notice, refreshed);
+    if (next !== notice) await setNotice(next);
   } else {
     settings = PP.normalize(stored);
   }

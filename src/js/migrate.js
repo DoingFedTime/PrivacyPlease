@@ -1,4 +1,5 @@
-/* Privacy Please migration: reads the settings that versions 1.0.x kept in storage.sync and turns them into current settings.
+/* Privacy Please migration: reads the settings that versions 1.0.x kept in storage.sync and turns them into current settings,
+ * and brings the settings of a 1.1.x build onto the current lists of front ends (refreshFrontends).
  * Firefox 1.0.0 to 1.0.4 stored { redirectSettings: { site: { enabled, preferredInstance } } }.
  * Chrome 1.0.x stored { extensionEnabled, siteSettings: { site: { enabled, preferredInstance, customInstances, instances } } }.
  * Needs core.js (PP) first. Classic script: sets globalThis.PPMigrate in the browser, module.exports under Node. */
@@ -56,11 +57,78 @@
 
   const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
+  // The settings of a build are brought onto the lists of front ends once; storage.local keeps this number when that has been done.
+  // A build that finds a smaller number (or none, as the 1.1.x builds before this one wrote) runs refreshFrontends on its settings.
+  const FRONTENDS_REVISION = 2;
+
+  // The instance each earlier version used for a site until somebody chose another one, for the sites whose default changed or
+  // that now ship switched off. A stored choice that equals it is what the person was given, not what they picked: a version
+  // saves every site's choice when anything is saved, so the two look the same in storage. `current` is the 1.1.x builds that
+  // kept their settings in storage.local; `firefox` is 1.0.x on Firefox (its own defaults), `chrome` is 1.0.x on Chrome.
+  const DEFAULTS_BEFORE = {
+    current: {
+      'youtube.com': 'https://yewtu.be', 'music.youtube.com': 'https://beatbump.io', 'reddit.com': 'https://redlib.thepixora.com',
+      'translate.google.com': 'https://lingva.ml', 'google.com': 'https://searx.be', 'medium.com': 'https://scribe.nixnet.services',
+      'stackoverflow.com': 'https://overflow.hostux.net'
+    },
+    firefox: {
+      'youtube.com': 'https://yewtu.be', 'music.youtube.com': 'https://beatbump.ml', 'translate.google.com': 'https://lingva.ml'
+    },
+    chrome: {
+      'youtube.com': 'https://yewtu.be', 'music.youtube.com': 'https://beatbump.io', 'translate.google.com': 'https://lingva.ml',
+      'stackoverflow.com': 'https://code.whatever.social'
+    }
+  };
+
+  /**
+   * Brings stored settings onto the current lists. `stored` has the shape of what storage.local holds (extensionEnabled,
+   * stripTracking, siteSettings); `origin` says which version wrote it ('current', 'firefox' or 'chrome', see DEFAULTS_BEFORE).
+   *   - An instance that is no longer offered is replaced by the site's default.
+   *   - A choice that is what the old version gave everybody follows the new default; any other choice that is still offered stays.
+   *   - A site that now ships switched off is switched off, unless something on its record shows that the person set it up
+   *     (an instance of their own or another than the old default, Auto or Random, a dead mark). A switch that is already off stays off.
+   * Returns { settings, replaced: [{ label, from, to }], switchedOff: [label] }. Running it on its own result changes nothing.
+   */
+  function refreshFrontends(stored, origin) {
+    const before = DEFAULTS_BEFORE[origin] || {};
+    const saved = isObject(stored) && isObject(stored.siteSettings) ? stored.siteSettings : {};
+    const settings = PP.normalize(stored);
+    const replaced = [];
+    const switchedOff = [];
+    for (const site of PP.SITES) {
+      const prev = saved[site.key];
+      if (!isObject(prev)) continue;
+      const cfg = settings.siteSettings[site.key];
+      const asked = PP.normalizeInstance(prev.preferredInstance);
+      const given = !asked || asked === before[site.key];
+      if (asked && asked === before[site.key] && cfg.preferredInstance === asked && !cfg.deadInstances.includes(site.instances[0])) cfg.preferredInstance = site.instances[0];
+      if (asked && asked !== cfg.preferredInstance) replaced.push({ label: site.label, from: asked, to: cfg.preferredInstance });
+      if (site.noPublicInstance && prev.enabled === true && given && !cfg.customInstances.length && !cfg.deadInstances.length && cfg.mode === 'fixed') {
+        cfg.enabled = false;
+        switchedOff.push(site.label);
+      }
+    }
+    return { settings, replaced, switchedOff };
+  }
+
+  /** The note after refreshFrontends changed settings of a 1.1.x build: `existing` (or nothing) with what was replaced and switched off added. */
+  function refreshNotice(existing, refreshed) {
+    if (!refreshed.replaced.length && !refreshed.switchedOff.length) return existing || null;
+    const base = existing || { removed: [], replaced: [], tracking: false };
+    return {
+      removed: (base.removed || []).slice(),
+      replaced: (base.replaced || []).concat(refreshed.replaced),
+      switchedOff: (base.switchedOff || []).concat(refreshed.switchedOff),
+      tracking: !!base.tracking
+    };
+  }
+
   /**
    * `sync` is what storage.sync held (keys redirectSettings, extensionEnabled, siteSettings); `platform` is 'chrome' or 'firefox'.
    * Returns { found: false } when there is nothing from an older version, otherwise
-   *   { found: true, settings, removed: [label], replaced: [{ label, from, to }] }
-   * where `removed` lists the dropped services the user had switched on and `replaced` the chosen instances that are no longer offered.
+   *   { found: true, settings, removed: [label], replaced: [{ label, from, to }], switchedOff: [label] }
+   * where `removed` lists the dropped services the user had switched on, `replaced` the chosen instances that were replaced (see
+   * refreshFrontends) and `switchedOff` the sites that now ship switched off and were on before.
    */
   function fromLegacy(sync, platform) {
     const src = isObject(sync) ? sync : {};
@@ -72,29 +140,20 @@
 
     const stored = { siteSettings: {} };
     if (typeof src.extensionEnabled === 'boolean') stored.extensionEnabled = src.extensionEnabled;
-    const wanted = {};
     for (const site of PP.SITES) {
       const prev = saved[site.key];
       if (!isObject(prev)) continue;
       const entry = { enabled: prev.enabled, customInstances: Array.isArray(prev.customInstances) ? prev.customInstances.slice() : [] };
       const chosen = PP.normalizeInstance(prev.preferredInstance);
       if (chosen) {
-        wanted[site.key] = chosen;
         // Typed in by the user and not saved with a list entry: keep it as a custom instance.
         if (!site.instances.includes(chosen) && !entry.customInstances.includes(chosen) && !LEGACY_INSTANCES.has(chosen)) entry.customInstances.push(chosen);
         entry.preferredInstance = chosen;
       }
       stored.siteSettings[site.key] = entry;
     }
-    const settings = PP.normalize(stored);
-
-    const replaced = [];
-    for (const site of PP.SITES) {
-      const chosen = wanted[site.key];
-      if (chosen && settings.siteSettings[site.key].preferredInstance !== chosen) {
-        replaced.push({ label: site.label, from: chosen, to: settings.siteSettings[site.key].preferredInstance });
-      }
-    }
+    // The shape of the saved settings says which version wrote them, and so which defaults they hold.
+    const { settings, replaced, switchedOff } = refreshFrontends(stored, firefoxShape ? 'firefox' : 'chrome');
 
     const removed = [];
     if (settings.extensionEnabled) {
@@ -105,7 +164,7 @@
         if (hasSavedSites ? isObject(prev) && prev.enabled !== false : true) removed.push(r.label);
       }
     }
-    return { found: true, settings, removed, replaced };
+    return { found: true, settings, removed, replaced, switchedOff: settings.extensionEnabled ? switchedOff : [] };
   }
 
   /** The services an untouched 1.0.x install was redirecting that are gone now. */
@@ -113,9 +172,14 @@
     return REMOVED.filter((r) => platform !== 'chrome' || r.chrome).map((r) => r.label);
   }
 
+  /** The sites an untouched 1.0.x install was redirecting that now ship switched off. */
+  function defaultSwitchedOff() {
+    return PP.SITES.filter((s) => s.noPublicInstance && !s.optional).map((s) => s.label);
+  }
+
   /**
    * The note to show after an update from 1.0.x, or null: the services that are gone, the chosen instances that were replaced,
-   * and that tracking cleanup is now on (it did not exist before). `migration` is the result of fromLegacy (or null);
+   * the sites that are now switched off, and that tracking cleanup is now on (it did not exist before). `migration` is the result of fromLegacy (or null);
    * `previousVersion` comes from the install event and covers people who never saved a setting, so nothing was migrated.
    */
   function updateNotice(migration, previousVersion, platform) {
@@ -124,11 +188,12 @@
     return {
       removed: migrated ? migration.removed.slice() : defaultRemoved(platform),
       replaced: migrated ? migration.replaced.map((r) => ({ label: r.label, from: r.from, to: r.to })) : [],
+      switchedOff: migrated ? migration.switchedOff.slice() : defaultSwitchedOff(),
       tracking: true
     };
   }
 
-  const PPMigrate = { LEGACY_INSTANCES, REMOVED, fromLegacy, defaultRemoved, updateNotice };
+  const PPMigrate = { LEGACY_INSTANCES, REMOVED, FRONTENDS_REVISION, DEFAULTS_BEFORE, fromLegacy, refreshFrontends, refreshNotice, defaultRemoved, defaultSwitchedOff, updateNotice };
   if (typeof module !== 'undefined' && module.exports) module.exports = PPMigrate;
   else root.PPMigrate = PPMigrate;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

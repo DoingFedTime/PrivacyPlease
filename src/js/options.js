@@ -460,8 +460,10 @@ function showUpdateNote(notice) {
   }
   const replaced = notice.replaced || [];
   if (replaced.length) {
-    lines.push('Instances that are no longer offered were replaced: ' + replaced.map((r) => r.label + ': ' + r.from.replace('https://', '') + ' is now ' + r.to.replace('https://', '')).join('; ') + '.');
+    lines.push('Instances that stopped working were replaced: ' + replaced.map((r) => r.label + ': ' + r.from.replace('https://', '') + ' is now ' + r.to.replace('https://', '')).join('; ') + '.');
   }
+  const off = notice.switchedOff || [];
+  if (off.length) lines.push('Switched off: ' + off.join(', ') + '. No public instance worked when this version was released. Add your own instance on the site\'s card and switch it on to use it.');
   if (notice.tracking) lines.push('Tracking parameters (utm_*, fbclid, gclid and similar) are now removed from links that are redirected. You can switch this off under Global Settings.');
   const list = document.getElementById('update-note-list');
   list.textContent = '';
