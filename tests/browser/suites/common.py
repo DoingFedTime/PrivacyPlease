@@ -142,6 +142,20 @@ def auto_grant(drv):
         drv.d.set_context('content')
 
 
+def show_prompts(drv, shown):
+    """Firefox: sets whether a permission request shows its prompt (the browser's default, which a test can answer) or is granted at once
+    (what auto_grant does, and what an earlier suite may have left on). Returns the setting that was in force, to put back."""
+    if drv.name != 'firefox':
+        return shown
+    drv.d.set_context('chrome')
+    try:
+        before = drv.d.execute_script("return Services.prefs.getBoolPref('extensions.webextOptionalPermissionPrompts', true)")
+        drv.d.execute_script("Services.prefs.setBoolPref('extensions.webextOptionalPermissionPrompts', arguments[0])", shown)
+        return before
+    finally:
+        drv.d.set_context('content')
+
+
 def load_cases():
     from pathlib import Path
     return json.loads((Path(__file__).resolve().parents[2] / 'cases.json').read_text())['cases']

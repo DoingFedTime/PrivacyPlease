@@ -79,6 +79,15 @@ def selfcheck(drv, url):
 
 
 def run(drv, mock, ck):
+    # An earlier suite may have switched Firefox's prompt off (it then grants at once); this one answers the prompt itself.
+    shown_before = c.show_prompts(drv, True)
+    try:
+        steps(drv, mock, ck)
+    finally:
+        c.show_prompts(drv, shown_before)
+
+
+def steps(drv, mock, ck):
     c.wait_ready(drv)
     real = drv.can_answer_prompt
     opts = c.options(drv)
