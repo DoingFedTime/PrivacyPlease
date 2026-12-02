@@ -23,8 +23,10 @@ from check import Check  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 HELPER = REPO / 'tests' / 'browser' / 'helpers' / 'warnings'
-# Chrome releases in the public history: the first listing (1.0.0 and 1.0.2 share a host set) and the last 1.0.x
-CHROME_BASELINES = [('1.0.2', '9d6effb'), ('1.0.4', 'df7a554')]
+# Chrome releases in the public history: the first listing (1.0.0 and 1.0.2 share a host set), the last 1.0.x and 1.1.1
+OLD_CHROME = 'chrome/privacy-please-chrome/manifest.json'
+CHROME_BASELINES = [('1.0.2', '9d6effb', OLD_CHROME), ('1.0.4', 'df7a554', OLD_CHROME), ('1.1.1', 'ae5dff3', 'manifests/chrome.json')]
+ANY_SITE = '*://*/*'
 
 
 def git_show(rev, path):
@@ -52,7 +54,7 @@ def uncovered(old_patterns, new_patterns):
 def chromium(args, ck):
     from playwright.sync_api import sync_playwright
     new = json.loads(Path(args.manifest).read_text())
-    baselines = [(v, json.loads(git_show(rev, 'chrome/privacy-please-chrome/manifest.json'))) for v, rev in CHROME_BASELINES]
+    baselines = [(v, json.loads(git_show(rev, path))) for v, rev, path in CHROME_BASELINES]
     with sync_playwright() as pw:
         ctx = pw.chromium.launch_persistent_context(
             tempfile.mkdtemp(prefix='pp-warn-'), channel='chromium', headless=True, ignore_default_args=['--disable-extensions'],
@@ -70,6 +72,16 @@ def chromium(args, ck):
         new_warn = warnings(new)
         print(f'new {new["version"]}: {new_warn}')
         ck.ok('Block content on any page' not in new_warn, 'the "Block content on any page" warning is gone')
+        if ANY_SITE in new.get('optional_host_permissions', []):
+            # Custom redirects list every site as an optional host permission. It must carry no warning, and the control shows that the
+            # same pattern as a required host would: the helper really does see a broad host.
+            ck.ok(ANY_SITE not in new.get('host_permissions', []), 'any site is not among the required hosts')
+            without = dict(new, optional_host_permissions=[p for p in new['optional_host_permissions'] if p != ANY_SITE])
+            ck.eq(warnings(without), new_warn, 'taking the optional any-site entry out changes no warning: it carries none')
+            required = dict(new, host_permissions=new['host_permissions'] + [ANY_SITE])
+            broad = [w for w in warnings(required) if w not in new_warn]
+            print(f'  control, the same pattern as a required host: {broad}')
+            ck.ok(len(broad) > 0, 'the same pattern as a required host would add a warning (the check can see it)')
         for version, old in baselines:
             old_warn = warnings(old)
             ck.section(f'Chrome update from {version}')
@@ -82,8 +94,11 @@ def chromium(args, ck):
                 ck.eq(alone, [], f'the new API permission {perm} shows no warning')
             added = uncovered(old.get('host_permissions', []), new.get('host_permissions', []))
             print(f'  hosts {version} does not cover: {added or "none"}')
-            if version == '1.0.4':
-                ck.eq(added, [], 'every required host is already covered by 1.0.4')
+            if version in ('1.0.4', '1.1.1'):
+                ck.eq(added, [], f'every required host is already covered by {version}')
+            if version == '1.1.1':
+                ck.eq(sorted(new.get('host_permissions', [])), sorted(old.get('host_permissions', [])), 'the required hosts are the same as in 1.1.1')
+                ck.eq(sorted(new.get('permissions', [])), sorted(old.get('permissions', [])), 'and so are the API permissions')
         ctx.close()
     print('\nNote: the published Chrome version is not readable without the developer dashboard. If it is 1.0.2, the hosts listed above for 1.0.2 are new to those users.')
 
@@ -112,7 +127,11 @@ def firefox(args, ck):
         const newP = newD.manifestVersion === 2 ? newD.getRequiredPermissions() : newD.getRequestedPermissions();
         const diff = ExtensionData.comparePermissions(oldP, newP);
         const fmt = await ExtensionData.formatPermissionStrings({ permissions: diff, optionalPermissions: { permissions: [], origins: [] } }, { collapseOrigins: true });
-        return { diff, text: fmt.msgs, oldVersion: oldD.manifest.version, newVersion: newD.manifest.version };
+        // control: the broad pattern as a required host, to show that the comparison would list it
+        const wide = { permissions: newP.permissions.slice(), origins: newP.origins.concat(['*://*/*']) };
+        const wideDiff = ExtensionData.comparePermissions(oldP, wide);
+        const wideFmt = await ExtensionData.formatPermissionStrings({ permissions: wideDiff, optionalPermissions: { permissions: [], origins: [] } }, { collapseOrigins: true });
+        return { diff, text: fmt.msgs, wideText: wideFmt.msgs, optional: newD.manifest.optional_host_permissions || [], requiredOrigins: newP.origins, oldVersion: oldD.manifest.version, newVersion: newD.manifest.version };
       })().then(done, (e) => done({ error: String(e) }));
     """
     live = Path(args.live_xpi).resolve()
@@ -131,6 +150,10 @@ def firefox(args, ck):
     ck.ok(not any(site in o for o in out['diff']['origins'] for site in ('wikipedia', 'stackoverflow', 'tumblr', 'twitch')),
           'Wikipedia, Stack Overflow, Tumblr and Twitch are not part of the prompt (they are optional permissions)')
     ck.eq(added, [], 'the update asks for no new domain')
+    ck.eq(out['text'], [], 'the update prompt lists nothing at all')
+    ck.ok('*://*/*' in out['optional'] and '*://*/*' not in out['requiredOrigins'], 'any site is optional only')
+    print('  control, the same pattern as a required host would list:', out['wideText'])
+    ck.ok(len(out['wideText']) > 0, 'the same pattern as a required host would be listed (the comparison can see it)')
 
 
 def main():
