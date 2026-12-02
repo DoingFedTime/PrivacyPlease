@@ -7,7 +7,7 @@ Open links to popular sites on open-source privacy front ends instead of on the 
 PERMISSION JUSTIFICATIONS:
 
 storage justification:
-Keeps the user's settings (which sites are redirected, which front end instance each uses, the user's own instance addresses) and the results of the instance checks the user starts. Everything stays on this device and nothing is sent anywhere.
+Keeps the user's settings (which sites are redirected, which front end instance each uses, the user's own instance addresses and custom redirects) and the results of the instance checks the user starts. Everything stays on this device and nothing is sent anywhere.
 
 declarativeNetRequestWithHostAccess justification:
 Applies the redirect rules that send a page load on a listed site to the chosen front end instance. The service worker builds the rules from the settings in storage and replaces them when a setting changes. The rules only apply to sites the extension has host access to, and only to top-level page loads. The extension reads no request or page content.
@@ -16,7 +16,7 @@ activeTab justification:
 Lets the popup read the address of the tab it was opened on, only after the user clicks the toolbar button. The popup uses it to offer "Open the original" for a redirected tab and "Check this page". It gives no access to other tabs and no background reading. Brave and Chrome describe this permission as 'read and change your data on sites'; that is their wording for every extension with activeTab, and here it means this one tab after the click.
 
 Host permission justification (the sites in the list, and optional hosts):
-Required so the redirect rules can apply to YouTube, YouTube Music, Twitter, X, Reddit, Google Translate, Google Search (search pages only), Medium and Imgur. The extension cannot redirect a page on a site it has no access to. Wikipedia, Stack Overflow, Tumblr, Twitch and the servers of the front end instances are optional host permissions: the user grants the first four from a button in Options, and the browser asks for the instance servers only when the user presses a check button. Chrome's install prompt lists this as "Read and change your data on a number of websites". The extension uses it only to apply the redirect to the address of a page load, and reads no page content. Nothing read from these sites leaves the device.
+Required so the redirect rules can apply to YouTube, YouTube Music, Twitter, X, Reddit, Google Translate, Google Search (search pages only), Medium and Imgur. The extension cannot redirect a page on a site it has no access to. Wikipedia, Stack Overflow, Tumblr, Twitch and the servers of the front end instances are optional host permissions: the user grants the first four from a button in Options, and the browser asks for the instance servers only when the user presses a check button. Any site is also listed as an optional host permission, only so that the browser can be asked for the one site a user types into a custom redirect; it is asked for that site alone, when the redirect is added. Chrome's install prompt lists this as "Read and change your data on a number of websites". The extension uses it only to apply the redirect to the address of a page load, and reads no page content. Nothing read from these sites leaves the device.
 
 ARE YOU USING REMOTE CODE?
 (x) No, I am not using remote code

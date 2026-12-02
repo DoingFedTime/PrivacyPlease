@@ -4,10 +4,11 @@
 |---|---|
 | Unit tests (site table, rules, migration, import and export, hostile addresses, the background against a stand-in browser API, README and manifest checks) | `node --test "tests/unit/*.test.js"` |
 | Browser suites, Chromium | `python3 tests/browser/run.py --browser chromium --ext build/chrome` |
+| Custom redirects with the browser's real permission prompt, Chromium | `xvfb-run -a python3 tests/browser/run.py --browser chromium --headed --ext build/chrome --suite rules` (run inside `unshare -rn` as the other suites are, with the display started inside it) |
 | Browser suites, Firefox | `python3 tests/browser/run.py --browser firefox --ext build/firefox` |
 | Update from an older version | `python3 tests/browser/upgrade.py --browser firefox --from <1.0.0 package> --to build/firefox`, or `--browser chromium --from <unpacked 1.0.4> --to build/chrome` |
 | Sites whose host access became optional (Stack Overflow, Tumblr, Twitch): do they still redirect after an update, and if not, does the extension say so | `python3 tests/browser/optionalupdate.py --browser firefox --from <1.0.0 package or unpacked 1.0.4> --to build/firefox`, or `--browser chromium --from <unpacked Chrome 1.0.x> --to build/chrome`; add `--saved` to save settings in the old page first, `--revoke` to see it fail when access is taken away. Chrome 1.0.4 does not load in current Chromium (its YouTube rule uses a lookahead that Chrome refuses), so the copy used has that one rule removed |
-| What a store update would ask the user | `python3 tests/browser/permissions.py --browser chromium`, or `--browser firefox --live-xpi <1.0.0 package>` |
+| What a store update would ask the user | `python3 tests/browser/permissions.py --browser chromium`, or `--browser firefox --live-xpi <1.0.0 or 1.1.1 package>` |
 | The harness itself (a browser that does not start is reported as that) | `python3 -m unittest tests/browser/test_drivers.py` |
 | Accessibility (axe-core) | `AXE_CORE_JS=<path to axe.min.js> python3 tests/browser/run.py --browser chromium --ext build/chrome --suite a11y` |
 
@@ -22,6 +23,8 @@ The unit tests read `CORE_JS` if set, to run them against another copy of `core.
 The `allcontrols` suite uses every control of the three pages with real clicks and key presses and checks what each does: the instance choice of every site, Reset to Defaults (asked twice, once answered no), the address row of every site, the button that moves sites off a dead instance, the popup's tracking switch and Options button, and the check page's address field and Check button.
 
 The `frontends` suite checks the three sites that have no public instance (YouTube Music, Google Translate, Stack Overflow): they ship switched off in Options and in the popup, the card says why, their links stay where they are, and a site turned on with an instance of the person's own redirects there. The suites that walk every case of `tests/cases.json` switch those three on first (`enable_all` in `suites/common.py`).
+
+The `rules` suite is the custom redirects: adding one, declining and allowing the browser's permission prompt, the redirect and what it leaves alone, the switches, the check page, "open the original", a rule with subdomains, the checks that refuse an overlap or a loop, export, import with its list and Apply, reset, removal and the permission it gives back, and the limit of 50. Firefox answers its prompt through the notification. Chromium shows its prompt only when it runs headed, so `--headed` (on a private display; it needs `xdotool` and ImageMagick) answers it for real; headless, the page's request is replaced by one that says no and the steps that need a granted permission are skipped, with a note.
 
 The `narrow` suite loads the popup, Options and the check page in a frame 360 pixels wide, which is what can be checked for Firefox for Android without a phone.
 

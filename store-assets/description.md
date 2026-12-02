@@ -8,7 +8,8 @@ Pick the instance per site in Options; some sites offer up to nine. You can swit
 - A check button that asks each instance for its home page and one sample page, only when you press it and after the browser asks your permission
 - "Open the original" in the popup sends a redirected tab back to the original address
 - "Check this page" says what happens to any address and why
-- Export and import your settings, or import a LibRedirect settings file
+- Custom redirects: send any other site you name, such as fandom.com or *.fandom.com, to an HTTPS address you choose, up to 50, each with its own switch
+- Export and import your settings, including your custom redirects, or import a LibRedirect settings file
 - Collects nothing, has no telemetry and downloads no lists; your settings stay on this device
 - Free software, GPL v3
 
@@ -19,6 +20,8 @@ Only the page you open is redirected. Embedded players, images and other parts o
 Wikipedia, Stack Overflow, Tumblr and Twitch each need one browser permission. You give it with a button on that site's card in Options. Until then, links to those sites open normally.
 
 YouTube Music, Google Translate and Stack Overflow are switched off when you install. No public instance of their front ends worked when this version was released. Add your own instance on the site's card, then switch the site on.
+
+A custom redirect needs access to its own site and nothing else. When you add one, the browser asks for that one site. If you decline, the redirect is kept and its links open normally until you press Allow access. Removing a redirect gives the access back. A file that adds or changes custom redirects is listed first when you import it, and nothing is applied until you press Apply.
 
 Public instances come and go, and some put a bot check in front of their pages. If one does, pick another instance in Options or add your own.
 
