@@ -14,7 +14,7 @@ test('a redirected address says where it goes, which rule matched and what was r
   const r = PP.explain(YT, settings(), { permission: true });
   assert.equal(r.verdict, 'redirected');
   assert.equal(r.target, first('youtube.com') + '/watch?v=abc123');
-  assert.deepEqual(r.site, { key: 'youtube.com', label: 'YouTube', frontend: 'Invidious', enabled: true, mode: 'fixed', optional: false });
+  assert.deepEqual(r.site, { key: 'youtube.com', label: 'YouTube', frontend: 'Invidious', enabled: true, mode: 'auto', optional: false });
   assert.equal(r.rule.kind, 'redirect');
   assert.ok(new RegExp(r.rule.pattern, 'i').test(YT), 'the pattern shown is the one that matches');
   assert.deepEqual(r.removed, ['si']);

@@ -15,11 +15,19 @@ def wait_for(tab, body, seconds=15):
     return False
 
 
+def settle_hop(drv, tab, seconds=15):
+    """A redirect first goes to the extension's own page, which asks the front end and then moves the tab on. Waits until the tab has left it."""
+    end = time.time() + seconds
+    while time.time() < end and tab.url.startswith(drv.origin + '/html/go.html'):
+        tab.pause(0.2)
+    return tab.url
+
+
 def visit(drv, url, wait=True):
-    """Opens `url` in a fresh tab and returns the URL the tab ends on."""
+    """Opens `url` in a fresh tab and returns the URL the tab ends on (after the page that checks the front end has moved it on)."""
     tab = drv.tab()
     tab.goto(url)
-    final = tab.url
+    final = settle_hop(drv, tab)
     if final == 'about:blank':
         print('  note: no navigation committed for', url, '-', getattr(tab, 'last_error', 'no error')[:300].replace('\n', ' '))
     tab.close()

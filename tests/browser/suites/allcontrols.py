@@ -14,7 +14,7 @@ from . import common as c
 YT = 'https://www.youtube.com/watch?v=abc123'
 # the sites that ship switched off: no public instance of their front end worked when this version was released
 OFF_BY_DEFAULT = ['music.youtube.com', 'translate.google.com', 'stackoverflow.com']
-MODE_HINT = {'fixed': 'Always uses the instance below', 'auto': 'Stays on the instance below', 'random': 'Uses one of the instances that served content'}
+MODE_HINT = {'fixed': 'If that one does not work when a link is opened', 'auto': 'moves to that one and stays there', 'random': 'Uses one of the instances that served content'}
 
 
 def state_of(tab):
@@ -80,8 +80,8 @@ def run(drv, mock, ck):
     ck.ok(c.wait_for(opts, 'return document.getElementById("message").textContent === "Defaults restored"', 15), 'answering yes says the defaults are back')
     after = state_of(opts)
     ck.ok(after['extensionEnabled'] is True and all(s['enabled'] == (k not in OFF_BY_DEFAULT) for k, s in after['sites'].items() if k in keys), 'master switch is on and every site is back to its default')
-    ck.ok(all(s['mode'] == 'fixed' for s in after['sites'].values()) and not after['sites']['youtube.com']['customInstances'], 'every site is on Fixed and the custom address is gone')
-    ck.ok(c.wait_for(opts, 'return document.querySelector("#master-toggle").checked && document.querySelector(\'[id="mode-youtube.com"]\').value === "fixed"'), 'the page shows the defaults')
+    ck.ok(all(s['mode'] == 'auto' for s in after['sites'].values()) and not after['sites']['youtube.com']['customInstances'], 'every site is on Auto and the custom address is gone')
+    ck.ok(c.wait_for(opts, 'return document.querySelector("#master-toggle").checked && document.querySelector(\'[id="mode-youtube.com"]\').value === "auto"'), 'the page shows the defaults')
     end = time.time() + 15
     while time.time() < end and not c.applied(opts, 'youtube.com', True, None, True):
         time.sleep(0.2)
@@ -104,6 +104,7 @@ def run(drv, mock, ck):
     ck.eq(state_of(opts)['sites']['youtube.com']['customInstances'], [], 'nothing was added by all that')
 
     ck.section('Move every site off an instance that does not serve content')
+    send(opts, 'saveSettings', {'sites': {'youtube.com': {'mode': 'fixed'}}})  # an Auto site has moved already, the button is for the others
     send(opts, 'recordHealth', [{'url': first, 'state': 'down', 'reason': 'HTTP 502', 'ms': 5}, {'url': second, 'state': 'content', 'reason': 'HTTP 200, 4000 bytes, Video', 'ms': 5}])
     opts.eval('await load()')
     ck.ok(c.wait_for(opts, 'return !document.getElementById("fix-btn").hidden', 5), 'the button shows when an instance is down and another one works')

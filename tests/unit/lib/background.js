@@ -27,7 +27,8 @@ function makeApi(options = {}) {
   const storageDelay = options.storageDelay === undefined ? 2 : options.storageDelay;
   const ruleDelay = options.ruleDelay === undefined ? 2 : options.ruleDelay;
   const data = { local: clone(options.local) || {}, sync: clone(options.sync) || {}, session: clone(options.session) || {} };
-  const calls = { storageSets: [], ruleChanges: [], listeners: {}, tabUpdates: [], permissionRemoves: [] };
+  const calls = { storageSets: [], ruleChanges: [], listeners: {}, tabUpdates: [], permissionRemoves: [], alarmCreates: [] };
+  const alarms = {};
   const granted = (options.granted || []).slice();
   const area = (name) => ({
     async get(keys) {
@@ -51,7 +52,13 @@ function makeApi(options = {}) {
   let rules = [];
   let session = [];
   const api = {
-    runtime: { id: 'test-id', onInstalled: event('runtime.onInstalled'), onMessage: event('runtime.onMessage'), getManifest: () => ({ version: '1.1.0' }) },
+    runtime: { id: 'test-id', onInstalled: event('runtime.onInstalled'), onMessage: event('runtime.onMessage'), getManifest: () => ({ version: '1.1.0' }), getURL: (p) => 'chrome-extension://test-id/' + p },
+    alarms: {
+      onAlarm: event('alarms.onAlarm'),
+      async create(name, info) { alarms[name] = info; calls.alarmCreates.push({ name, info }); },
+      async get(name) { return alarms[name] || null; },
+      async clear(name) { const had = name in alarms; delete alarms[name]; return had; }
+    },
     storage: { local: area('local'), sync: area('sync'), session: area('session') },
     permissions: {
       contains: async ({ origins }) => origins.every((o) => granted.includes(o)),
@@ -101,23 +108,35 @@ async function load(options = {}) {
   const errors = [];
   const sandbox = {
     console: { log() {}, warn() {}, error: (...a) => errors.push(a.map(String).join(' ')) },
-    setTimeout, clearTimeout, URL
+    setTimeout, clearTimeout, URL, AbortController, TextDecoder, fetch: options.fetch
   };
   sandbox[options.platform === 'firefox' ? 'browser' : 'chrome'] = fake.api;
   vm.createContext(sandbox);
   let thrown = null;
-  for (const file of ['core.js', 'migrate.js', 'background.js']) {
+  for (const file of ['core.js', 'migrate.js', 'failover.js', 'probe.js', 'background.js']) {
     try { vm.runInContext(fs.readFileSync(path.join(SRC, file), 'utf8'), sandbox, { filename: file }); } catch (e) { thrown = e; break; }
   }
   const listener = (name) => (fake.calls.listeners[name] || [])[0];
   /** Sends a message the way the popup and the options page do, and resolves with the background's answer. */
-  const send = (message) => new Promise((resolve, reject) => {
+  const send = (message, sender) => new Promise((resolve, reject) => {
     const entry = listener('runtime.onMessage');
     if (!entry) return reject(new Error('the background registered no message listener'));
-    const keep = entry.fn(message, { id: 'test-id' }, resolve);
+    const keep = entry.fn(message, Object.assign({ id: 'test-id' }, sender), resolve);
     if (keep !== true) reject(new Error('the message listener did not keep the channel open'));
   });
-  return Object.assign(fake, { sandbox, errors, thrown, send, listener, PP: sandbox.PP });
+  const bg = Object.assign(fake, { sandbox, errors, thrown, send, listener, PP: sandbox.PP, PPFailover: sandbox.PPFailover });
+  // Most tests look at where a redirect goes, so they run with "check before opening" off: a redirect then goes straight to the front end,
+  // as it did before that page existed. `hop: true` leaves it on, which is what a new install gets. The switch itself is not counted as a change.
+  if (!thrown) {
+    const first = await send({ action: 'getSettings' });  // answered once the first start is done
+    if (!options.hop && first.ok && first.result.checkFirst) {
+      await send({ action: 'saveSettings', data: { checkFirst: false } });
+      fake.calls.storageSets.length = 0;
+      fake.calls.ruleChanges.length = 0;
+      errors.length = 0;
+    }
+  }
+  return bg;
 }
 
 /** What the background hands back lives in another realm; this makes it comparable with deepEqual. */

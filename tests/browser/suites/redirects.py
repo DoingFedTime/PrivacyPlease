@@ -13,7 +13,8 @@ def follow(page, link, seconds=10):
     while time.time() < end:
         url = page.url
         # a tab that is still loading reports about:blank for a moment, so wait for an address that stays put
-        if not url.startswith('https://news.example/') and url != 'about:blank':
+        # a redirect first lands on the extension's own page, which moves the tab on once the front end has answered
+        if not url.startswith('https://news.example/') and url != 'about:blank' and '/html/go.html' not in url:
             stable = stable + 1 if url == last else 0
             if stable >= 2:
                 break

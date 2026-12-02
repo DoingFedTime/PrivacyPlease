@@ -43,9 +43,9 @@ test('there is a Chrome justification for every Chrome permission and the host, 
 });
 
 test('each store text names the permissions of its own browser and none that the manifest does not have', () => {
-  const chromeNames = ['storage', 'declarativeNetRequestWithHostAccess', 'activeTab'];
+  const chromeNames = ['storage', 'declarativeNetRequestWithHostAccess', 'activeTab', 'alarms'];
   assert.deepEqual(chrome.permissions, chromeNames);
-  const firefoxNames = ['storage', 'webRequest', 'webRequestBlocking'];
+  const firefoxNames = ['storage', 'webRequest', 'webRequestBlocking', 'alarms'];
   assert.deepEqual(firefox.permissions, firefoxNames);
   for (const n of chromeNames) assert.ok(text('chrome-privacy.txt').includes(n) && text('privacy-policy.html').includes(n), 'Chrome text names ' + n);
   for (const n of firefoxNames) assert.ok(text('amo-privacy.txt').includes(n) && text('privacy-policy.html').includes(n), 'Firefox text names ' + n);
@@ -83,9 +83,9 @@ test('the reviewer notes agree with the code', () => {
   const n = text('amo-reviewer-notes.txt');
   assert.ok(n.includes(PP.requiredPatterns().length + ' host patterns'));
   assert.ok(n.includes(firefox.browser_specific_settings.gecko.id));
-  const options = fs.readFileSync(path.join(ROOT, 'src', 'js', 'options.js'), 'utf8');
-  assert.ok(/CHECK_MAX_BYTES = 262144/.test(options) && n.includes('256 KB'));
-  assert.ok(/redirect: 'manual'/.test(options) && /credentials: 'omit'/.test(options) && /referrerPolicy: 'no-referrer'/.test(options));
+  const probe = fs.readFileSync(path.join(ROOT, 'src', 'js', 'probe.js'), 'utf8');
+  assert.ok(/CHECK_MAX_BYTES = 262144/.test(probe) && n.includes('256 KB'));
+  assert.ok(/redirect: 'manual'/.test(probe) && /credentials: 'omit'/.test(probe) && /referrerPolicy: 'no-referrer'/.test(probe));
   assert.equal(PP.CHECK_GAP_MS, 1000);
   assert.deepEqual(firefox.browser_specific_settings.gecko.data_collection_permissions, { required: ['none'] });
   assert.equal(fs.existsSync(path.join(ROOT, 'src', 'js', 'background.js')) && /types: \['main_frame'\]/.test(fs.readFileSync(path.join(ROOT, 'src', 'js', 'background.js'), 'utf8')), true);

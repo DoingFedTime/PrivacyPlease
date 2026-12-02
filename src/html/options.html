@@ -41,6 +41,26 @@
           </label>
           <span>Remove tracking parameters (utm_*, fbclid, gclid, si and similar) from redirected links</span>
         </div>
+        <div class="toggle-container">
+          <label class="switch">
+            <input type="checkbox" id="first-toggle" checked aria-label="Check a front end before opening it">
+            <span class="slider round"></span>
+          </label>
+          <span>Check a front end before opening it, and use the next one when it does not work</span>
+        </div>
+        <p class="hint">When a link is sent to a front end, Privacy Please first asks that front end for the same page, once, with no cookies and nothing else attached, and opens it only when it answers with a page. If it does not answer, or answers with an error or a bot check, the next instance of that site is asked, and when none works the original address is opened. A front end that answered in the last five minutes is opened at once. While it waits, a short page says which front end it is asking, and after three seconds it offers "Try another" and "Open the original". Switch this off and links go straight to the front end, as in earlier versions. Without access to a front end's server (the button below) Privacy Please can tell only whether the server answers, not whether the page it sent is an error or a bot check.</p>
+        <div class="health-row">
+          <button id="read-btn" class="secondary-btn" type="button">Allow reading the answers of the front ends</button>
+          <span id="read-state" class="hint" role="status"></span>
+        </div>
+        <div class="toggle-container">
+          <label class="switch">
+            <input type="checkbox" id="daily-toggle" aria-label="Check the front ends once a day">
+            <span class="slider round"></span>
+          </label>
+          <span>Check the front ends once a day (off by default)</span>
+        </div>
+        <p class="hint">When this is on, Privacy Please asks the instances of the sites that are switched on for their home page and one sample page, at most once a day, one request a second, with no cookies and nothing about what you browse. It keeps the result on this device and uses it to leave out instances that are down. It asks only servers you have given access to, and each of them sees your address, the same as when a link is sent there. This switch is never read from a settings file.</p>
         <div class="health-row">
           <button id="check-btn" class="secondary-btn" type="button">Check all instances</button>
           <button id="check-stop" class="secondary-btn" type="button" hidden>Stop checking</button>
@@ -87,6 +107,7 @@
   </div>
 
   <script src="../js/core.js"></script>
+  <script src="../js/probe.js"></script>
   <script src="../js/options.js"></script>
 </body>
 </html>

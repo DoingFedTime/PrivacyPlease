@@ -113,6 +113,9 @@ async function showTab() {
     const found = await send('originalFor', { tabId: openTab.id, url: openTab.url });
     if (!found.url) return;
     document.getElementById('tab-text').textContent = 'This tab was sent here from ' + new URL(found.url).hostname + '.';
+    const note = document.getElementById('tab-note');
+    note.textContent = found.note || '';
+    note.hidden = !found.note;
     box.hidden = false;
   } catch { /* nothing to offer */ }
 }
@@ -139,6 +142,9 @@ async function openOptions() {
 document.getElementById('options-btn').addEventListener('click', openOptions);
 document.getElementById('open-original').addEventListener('click', async () => {
   try { await send('openOriginal', { tabId: openTab.id, url: openTab.url }); window.close(); } catch (err) { showError(err, 'Could not open the original: '); }
+});
+document.getElementById('try-another').addEventListener('click', async () => {
+  try { await send('tryAnother', { tabId: openTab.id, url: openTab.url }); window.close(); } catch (err) { showError(err, 'Could not try another front end: '); }
 });
 document.getElementById('selfcheck-btn').addEventListener('click', async () => {
   const q = new URLSearchParams();

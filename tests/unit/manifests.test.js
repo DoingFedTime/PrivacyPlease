@@ -60,9 +60,31 @@ test('an update from the published Firefox 1.0.0 asks for no domain it did not h
   }
 });
 
-test('Chrome asks only for what the redirects need', () => {
-  assert.deepEqual([...chrome.permissions].sort(), ['activeTab', 'declarativeNetRequestWithHostAccess', 'storage']);
-  assert.deepEqual([...firefox.permissions].sort(), ['storage', 'webRequest', 'webRequestBlocking']);
+test('Chrome asks only for what the redirects need, and alarms for the daily check, which has no warning of its own', () => {
+  assert.deepEqual([...chrome.permissions].sort(), ['activeTab', 'alarms', 'declarativeNetRequestWithHostAccess', 'storage']);
+  assert.deepEqual([...firefox.permissions].sort(), ['alarms', 'storage', 'webRequest', 'webRequestBlocking']);
+  // These four carry a warning in Chrome ("Read your browsing history", "Display notifications") and a prompt in Firefox. An update that adds one
+  // makes Chrome switch the extension off and Firefox ask again, so none may ever be needed for the page that checks a front end.
+  for (const m of [chrome, firefox]) for (const p of ['tabs', 'webNavigation', 'declarativeNetRequestFeedback', 'notifications', 'history', 'scripting', 'cookies']) assert.equal(m.permissions.includes(p), false, p);
+});
+
+test('the page that checks a front end can be opened from a link on any site, and nothing else of the extension can', () => {
+  for (const m of [chrome, firefox]) {
+    assert.deepEqual(m.web_accessible_resources, [{ resources: ['html/go.html'], matches: ['<all_urls>'] }]);
+    assert.equal(m.content_scripts, undefined, 'no content script: no page content is read');
+  }
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'html', 'go.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script src="\.\.\/js\/([a-z]+\.js)"/g)].map((x) => x[1]);
+  assert.deepEqual(scripts, ['core.js', 'failover.js', 'probe.js', 'go.js']);
+  assert.equal(/<script(?![^>]*\bsrc=)/.test(html), false, 'no inline script');
+  for (const f of scripts) assert.ok(fs.existsSync(path.join(__dirname, '..', '..', 'src', 'js', f)), f);
+});
+
+test('the Firefox background loads every script the Chrome service worker imports, in the same order', () => {
+  const bg = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'js', 'background.js'), 'utf8');
+  const imported = /importScripts\(([^)]*)\)/.exec(bg)[1].split(',').map((s) => 'js/' + s.trim().replace(/'/g, ''));
+  assert.deepEqual(firefox.background.scripts.slice(0, imported.length), imported);
+  assert.deepEqual(firefox.background.scripts, imported.concat(['js/background.js']));
 });
 
 test('a check can only ask the browser for the servers of the built-in instances, one https host each, never a wildcard', () => {
@@ -114,7 +136,8 @@ test('the code uses only extension API namespaces that Firefox for Android has, 
   const dir = path.join(__dirname, '..', '..', 'src', 'js');
   const used = new Set();
   for (const file of fs.readdirSync(dir)) for (const m of fs.readFileSync(path.join(dir, file), 'utf8').matchAll(/\bapi\.([A-Za-z]+)\b/g)) used.add(m[1]);
-  const android = new Set(['runtime', 'storage', 'tabs', 'permissions', 'webRequest']);
+  // alarms (the daily check) is on Firefox for Android; the background still runs without it, see the self-check's list of what is missing
+  const android = new Set(['runtime', 'storage', 'tabs', 'permissions', 'webRequest', 'alarms']);
   for (const name of used) assert.ok(android.has(name) || name === 'declarativeNetRequest', name + ' is not known to exist on Firefox for Android');
   assert.ok(used.has('webRequest') && used.has('declarativeNetRequest'));
   assert.equal(firefox.permissions.includes('declarativeNetRequest') || firefox.permissions.includes('declarativeNetRequestWithHostAccess'), false);

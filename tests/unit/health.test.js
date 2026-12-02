@@ -90,16 +90,17 @@ test('a redirect result is stored and read back as its own state', () => {
   assert.equal(PP.explain('https://www.youtube.com/watch?v=1', PP.defaultSettings(), { health: stored, now: NOW }).instance.health.state, 'redirects');
 });
 
-test('anything that is not a result for a built-in instance is refused, and the old results stay', () => {
-  const before = PP.mergeHealth({}, [{ url: YT[0], state: 'content', reason: '', ms: 1 }], NOW);
+test('anything that is not a result for an address the settings use is refused, and the old results stay', () => {
+  const known = PP.knownInstances(PP.defaultSettings());
+  const before = PP.mergeHealth({}, [{ url: YT[0], state: 'content', reason: '', ms: 1 }], NOW, 'check', known);
   for (const bad of [
     [{ url: 'https://evil.example', state: 'content' }], [{ url: YT[0], state: 'great' }], [{ url: 7, state: 'down' }], [null], ['x'],
     [{ url: '__proto__', state: 'down' }], 'not a list', { url: YT[0], state: 'down' }, Array.from({ length: 201 }, () => ({ url: YT[0], state: 'down' }))
-  ]) assert.throws(() => PP.mergeHealth(before, bad, NOW + 1), /check result|list of check/, JSON.stringify(bad).slice(0, 60));
+  ]) assert.throws(() => PP.mergeHealth(before, bad, NOW + 1, 'check', known), /check result|list of check/, JSON.stringify(bad).slice(0, 60));
   assert.equal(before[YT[0]].state, 'content');
 });
 
-test('a result is never taken for an address the user added, and a hostile storage entry is dropped', () => {
+test('a stored result is kept only for an address the settings use, and a hostile storage entry is dropped', () => {
   const tampered = {
     [YT[0]]: { state: 'content', reason: '<img src=x onerror=alert(1)>\n', ms: 10, at: NOW },
     'https://custom.example': { state: 'content', reason: 'x', ms: 1, at: NOW },
@@ -107,7 +108,7 @@ test('a result is never taken for an address the user added, and a hostile stora
     [YT[2]]: { state: 'down', reason: 'x', ms: 1, at: NOW + 400 * DAY },
     [YT[3]]: { state: 'down', reason: 'x', ms: 1, at: 'yesterday' }
   };
-  const out = PP.normalizeHealth(tampered, NOW);
+  const out = PP.normalizeHealth(tampered, NOW, PP.knownInstances(PP.defaultSettings()));
   assert.deepEqual(Object.keys(out), [YT[0]]);
   assert.equal(out[YT[0]].reason, '<img src=x onerror=alert(1)>', 'kept as plain text; every page shows it as text');
   for (const bad of [null, 7, 'x', [], undefined]) assert.deepEqual(PP.normalizeHealth(bad, NOW), {});
@@ -190,6 +191,12 @@ test('Auto ignores results that are too old, leaves custom addresses alone and n
 
 // ---- Random ----
 
+const fixed = (key, extra = {}) => {
+  const s = PP.defaultSettings();
+  Object.assign(s.siteSettings[key], { mode: 'fixed' }, extra);
+  return s;
+};
+
 const random = (key, extra = {}) => {
   const s = PP.defaultSettings();
   Object.assign(s.siteSettings[key], { mode: 'random' }, extra);
@@ -233,31 +240,31 @@ test('the rules use the draw for a Random site and the chosen instance for every
 
 // ---- the setting itself ----
 
-test('every site starts Fixed, and a mode that is not one of the three is dropped or refused', () => {
+test('every site starts on Auto, and a mode that is not one of the three is dropped or refused', () => {
   const d = PP.defaultSettings();
-  for (const s of PP.SITES) assert.equal(d.siteSettings[s.key].mode, 'fixed');
+  for (const s of PP.SITES) assert.equal(d.siteSettings[s.key].mode, 'auto');
   const stored = JSON.parse(JSON.stringify(d));
   stored.siteSettings['youtube.com'].mode = 'random';
   stored.siteSettings['reddit.com'].mode = 'sometimes';
   stored.siteSettings['x.com'].mode = { evil: 1 };
   const out = PP.normalize(stored);
   assert.equal(out.siteSettings['youtube.com'].mode, 'random');
-  assert.equal(out.siteSettings['reddit.com'].mode, 'fixed');
-  assert.equal(out.siteSettings['x.com'].mode, 'fixed');
-  assert.equal(PP.applyChange(d, { sites: { 'youtube.com': { mode: 'auto' } } }).siteSettings['youtube.com'].mode, 'auto');
+  assert.equal(out.siteSettings['reddit.com'].mode, 'auto');
+  assert.equal(out.siteSettings['x.com'].mode, 'auto');
+  assert.equal(PP.applyChange(d, { sites: { 'youtube.com': { mode: 'fixed' } } }).siteSettings['youtube.com'].mode, 'fixed');
   for (const bad of ['sometimes', 7, null, {}, '__proto__']) assert.throws(() => PP.applyChange(d, { sites: { 'youtube.com': { mode: bad } } }), /way of choosing/);
 });
 
 test('the way of choosing survives an export and an import, and a bad value in a file is skipped and listed', () => {
-  const s = auto('youtube.com');
+  const s = fixed('youtube.com');
   s.siteSettings['reddit.com'].mode = 'random';
   const file = JSON.parse(JSON.stringify(PP.exportSettings(s, '1.1.0')));
-  assert.equal(file.sites['youtube.com'].mode, 'auto');
+  assert.equal(file.sites['youtube.com'].mode, 'fixed');
   const back = PP.importSettings(PP.defaultSettings(), file);
   assert.deepEqual(back.settings, s);
   const hostile = { app: 'privacy-please', format: 1, sites: { 'youtube.com': { mode: 'nonsense' }, 'reddit.com': { mode: ['auto'] }, 'x.com': { mode: 'auto' } } };
   const r = PP.importSettings(PP.defaultSettings(), hostile);
-  assert.equal(r.settings.siteSettings['youtube.com'].mode, 'fixed');
+  assert.equal(r.settings.siteSettings['youtube.com'].mode, 'auto');
   assert.equal(r.settings.siteSettings['x.com'].mode, 'auto');
   assert.equal(r.report.skipped.filter((l) => /way of choosing/.test(l)).length, 2);
 });

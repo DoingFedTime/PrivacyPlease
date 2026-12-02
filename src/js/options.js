@@ -10,6 +10,10 @@ async function send(action, data) {
 
 const masterToggle = document.getElementById('master-toggle');
 const stripToggle = document.getElementById('strip-toggle');
+const firstToggle = document.getElementById('first-toggle');
+const dailyToggle = document.getElementById('daily-toggle');
+const readBtn = document.getElementById('read-btn');
+const readState = document.getElementById('read-state');
 const checkBtn = document.getElementById('check-btn');
 const stopBtn = document.getElementById('check-stop');
 const forgetBtn = document.getElementById('forget-btn');
@@ -21,12 +25,10 @@ const ruleSource = document.getElementById('rule-source');
 const ruleTarget = document.getElementById('rule-target');
 const messageBox = document.getElementById('message');
 const updateNote = document.getElementById('update-note');
-let state = { extensionEnabled: true, stripTracking: true, sites: {}, rules: [], health: {} };
+let state = { extensionEnabled: true, stripTracking: true, checkFirst: true, dailyCheck: false, sites: {}, rules: [], health: {} };
 // What the background held when this page last heard from it. Save sends the difference between `state` and this and nothing
 // else, so a switch someone else changed since (the popup, another Options tab) is not put back to what this page showed.
 let saved = snapshot(state);
-const CHECK_TIMEOUT_MS = 10000;
-const CHECK_MAX_BYTES = 262144;
 const MODE_TEXT = { fixed: 'Fixed', auto: 'Auto', random: 'Random' };
 const STATE_TEXT = { content: 'serves content', challenge: 'needs a browser check', redirects: 'answers with a redirect', down: 'down' };
 let messageTimer = null;
@@ -42,7 +44,7 @@ function snapshot(view) {
   for (const [key, s] of Object.entries(view.sites)) {
     sites[key] = { enabled: s.enabled, mode: s.mode, preferredInstance: s.preferredInstance, customInstances: s.customInstances.slice(), deadInstances: s.deadInstances.slice() };
   }
-  return { extensionEnabled: view.extensionEnabled, stripTracking: view.stripTracking, sites, rules: ruleSwitches(view.rules) };
+  return { extensionEnabled: view.extensionEnabled, stripTracking: view.stripTracking, checkFirst: view.checkFirst, dailyCheck: view.dailyCheck, sites, rules: ruleSwitches(view.rules) };
 }
 
 /** { source: on or off } for a list of custom redirects. */
@@ -64,6 +66,8 @@ function pendingChange() {
   const change = { sites: {} };
   if (state.extensionEnabled !== saved.extensionEnabled) change.extensionEnabled = state.extensionEnabled;
   if (state.stripTracking !== saved.stripTracking) change.stripTracking = state.stripTracking;
+  if (state.checkFirst !== saved.checkFirst) change.checkFirst = state.checkFirst;
+  if (state.dailyCheck !== saved.dailyCheck) change.dailyCheck = state.dailyCheck;
   for (const [key, site] of Object.entries(state.sites)) {
     const was = saved.sites[key] || {};
     const part = {};
@@ -132,67 +136,6 @@ function instanceLabel(url) {
   return text ? url + ' (' + text + ')' : url;
 }
 
-/** One request a second, however many checks run: the next request waits until a second has passed since the last one started. */
-let lastRequestAt = 0;
-async function pace() {
-  const wait = lastRequestAt + PP.CHECK_GAP_MS - Date.now();
-  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-  lastRequestAt = Date.now();
-}
-
-/** Reads at most CHECK_MAX_BYTES of an answer. */
-async function readLimited(res) {
-  const reader = res.body ? res.body.getReader() : null;
-  const chunks = [];
-  let bytes = 0;
-  while (reader && bytes < CHECK_MAX_BYTES) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    bytes += value.length;
-  }
-  if (reader) reader.cancel().catch(() => {});
-  const all = new Uint8Array(Math.min(bytes, CHECK_MAX_BYTES));
-  let at = 0;
-  for (const c of chunks) { const part = c.subarray(0, all.length - at); all.set(part, at); at += part.length; if (at >= all.length) break; }
-  return { bytes: all.length, body: new TextDecoder('utf-8').decode(all) };
-}
-
-/**
- * One plain GET with no cookies and no referrer. Resolves with what came back, or { error }; never throws.
- * A redirect is not followed: the browser would send the request to whatever server the instance names, which is not a
- * server the user chose to check and may not be one this page has access to. The browser does not say where a redirect
- * goes (the answer is "opaque"), so an instance that answers with one is reported as such, whichever server it names. That is its own
- * result (`redirect`, class "redirects"): the instance may be fine, so it is not called down.
- */
-async function fetchPage(url) {
-  await pace();
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), CHECK_TIMEOUT_MS);
-  const started = Date.now();
-  try {
-    const res = await fetch(url, { redirect: 'manual', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal, headers: { Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8' } });
-    if (res.type === 'opaqueredirect') return { redirect: 'answers with a redirect, which the check does not follow', ms: Date.now() - started };
-    if (!res.url.startsWith('https://')) return { error: 'answered from an address that is not https', ms: Date.now() - started };
-    const page = await readLimited(res);
-    return { status: res.status, finalUrl: res.url, bytes: page.bytes, body: page.body, ms: Date.now() - started };
-  } catch (e) {
-    return { error: e && e.name === 'AbortError' ? 'no answer within ' + CHECK_TIMEOUT_MS / 1000 + ' seconds' : 'no readable answer (no connection or a certificate problem)', ms: Date.now() - started };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/** The home page, then (when that serves content) one page of the kind the site sends people to. At most two requests. */
-async function probeInstance(site, base) {
-  const host = new URL(base).hostname;
-  const rootRes = await fetchPage(base + '/');
-  const root = PP.classifyProbe(rootRes, host);
-  const sample = site.sample && root.class === 'content' ? PP.classifyProbe(await fetchPage(base + site.sample), host) : null;
-  const verdict = PP.healthOf(root, sample);
-  return { url: base, state: verdict.state, reason: verdict.reason, ms: rootRes.ms };
-}
-
 function setChecking(on) {
   for (const b of document.querySelectorAll('#check-btn, .check-site-btn')) b.disabled = on;
   stopBtn.hidden = !on;
@@ -225,7 +168,7 @@ async function runCheck(keys) {
       for (const url of asked(key)) {
         if (running.stop || done.has(url)) continue;
         say('Checking ' + site.label + ': ' + url.replace('https://', '') + ' (' + (done.size + 1) + ' of ' + total + ')...', false, true);
-        const result = await probeInstance(site, url);
+        const result = await PPProbe.probeInstance(site, url);
         done.add(url);
         found[result.state]++;
         batch.push(result);
@@ -455,11 +398,11 @@ function siteCard(key, site) {
   modeRow.append(modeLabel, modeSelect);
   body.appendChild(modeRow);
   const modeHint = el('p', 'mode-hint');
-  if (site.mode === 'auto') modeHint.textContent = 'Stays on the instance below. When a check finds that it does not serve content and another one does, it moves to that one and stays there.';
+  if (site.mode === 'auto') modeHint.textContent = 'Uses the instance below. When a check, or a page opened through it, finds that it does not work and another instance does, it moves to that one and stays there.';
   else if (site.mode === 'random') {
     modeHint.textContent = 'Uses one of the instances that served content in your last check, drawn once per browser session. The instance below is used until an instance has been checked.' +
       (site.inUse !== site.preferredInstance ? ' In use now: ' + site.inUse + '.' : '');
-  } else modeHint.textContent = 'Always uses the instance below.';
+  } else modeHint.textContent = 'Uses the instance below. If that one does not work when a link is opened, the next one is used for that link and you are told; your choice stays.';
   body.appendChild(modeHint);
 
   const selector = el('div', 'instance-selector');
@@ -595,6 +538,9 @@ function render() {
   showUpdateNote(state.notice);
   masterToggle.checked = state.extensionEnabled;
   stripToggle.checked = state.stripTracking;
+  firstToggle.checked = state.checkFirst;
+  dailyToggle.checked = state.dailyCheck;
+  showReadAccess();
   fixBtn.hidden = !Object.values(state.sites).some((s) => PP.rankOf(healthOf(s.preferredInstance), Date.now()) > 0 && firstWorking(s));
   sitesContainer.textContent = '';
   for (const [key, site] of Object.entries(state.sites)) sitesContainer.appendChild(siteCard(key, site));
@@ -712,6 +658,41 @@ async function reset() {
 
 masterToggle.addEventListener('change', () => { state.extensionEnabled = masterToggle.checked; });
 stripToggle.addEventListener('change', () => { state.stripTracking = stripToggle.checked; });
+firstToggle.addEventListener('change', () => { state.checkFirst = firstToggle.checked; });
+
+/** Whether the browser lets this extension read the answers of the built-in front ends: all of them, some or none. */
+async function readAccess() {
+  const patterns = PP.instancePatterns();
+  let granted = 0;
+  for (const p of patterns) { try { if (await api.permissions.contains({ origins: [p] })) granted++; } catch { /* not granted */ } }
+  return { granted, total: patterns.length };
+}
+
+async function showReadAccess() {
+  const a = await readAccess();
+  readBtn.hidden = a.granted === a.total;
+  readState.textContent = a.granted === a.total ? 'Access to the front ends is allowed, so a page that is an error or a bot check is told apart from a good one.'
+    : a.granted ? 'Access to ' + a.granted + ' of ' + a.total + ' front end servers is allowed.' : 'No access to the front end servers yet: only whether a server answers can be told.';
+}
+readBtn.addEventListener('click', async () => {
+  try {
+    if (!(await askPermission(PP.instancePatterns()))) say('Access was not granted, so Privacy Please can tell only whether a front end answers.', true);
+    else say('Access to the front ends granted');
+  } catch (err) { say('Could not ask for access: ' + err.message, true); }
+  showReadAccess();
+});
+// Switching the daily check on asks for access first, straight from the click, and stays off when the answer is no.
+dailyToggle.addEventListener('change', async () => {
+  if (!dailyToggle.checked) { state.dailyCheck = false; return; }
+  try {
+    if (await askPermission(PP.instancePatterns())) { state.dailyCheck = true; say('The daily check is on once you press Save Settings'); } else throw new Error('Access was not granted');
+  } catch (err) {
+    state.dailyCheck = false;
+    dailyToggle.checked = false;
+    say('The daily check stays off: ' + err.message, true);
+  }
+  showReadAccess();
+});
 checkBtn.addEventListener('click', () => runCheck(Object.keys(state.sites)));
 stopBtn.addEventListener('click', () => { if (running) running.stop = true; });
 forgetBtn.addEventListener('click', async () => {

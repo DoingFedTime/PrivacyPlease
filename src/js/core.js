@@ -21,6 +21,12 @@
   const HEALTH_STATES = ['content', 'challenge', 'redirects', 'down'];
   const HEALTH_MAX_AGE_MS = 14 * 24 * 3600 * 1000;
   const CHECK_GAP_MS = 1000;   // at most one request a second while checking
+  // What real use found (a page opened through an instance, see failover.js) counts for less than a check, because one failure may
+  // be a blip: a failure of that kind is believed for FAIL_SKIP_MS, and for SOFT_SKIP_MS when every instance tried failed at once
+  // (which looks like the connection of this computer, not the instances). After that the instance is simply unknown again.
+  const FAIL_SKIP_MS = 30 * 60 * 1000;
+  const SOFT_SKIP_MS = 5 * 60 * 1000;
+  const MAX_HEALTH = 300;      // instances kept in the health memory, oldest dropped first
   const MAX_REASON_LEN = 90;
   // Query parameters that only exist to follow you around. Removed on redirect when "remove tracking" is on.
   // Values that matter to the page (YouTube v= and t=, search q=) are never in this list.
@@ -490,8 +496,8 @@
 
   function defaultSettings() {
     const siteSettings = {};
-    for (const s of SITES) siteSettings[s.key] = { enabled: !s.noPublicInstance, mode: 'fixed', preferredInstance: s.instances[0], customInstances: [], deadInstances: [] };
-    return { extensionEnabled: true, stripTracking: true, siteSettings, customRules: [] };
+    for (const s of SITES) siteSettings[s.key] = { enabled: !s.noPublicInstance, mode: 'auto', preferredInstance: s.instances[0], customInstances: [], deadInstances: [] };
+    return { extensionEnabled: true, stripTracking: true, checkFirst: true, dailyCheck: false, siteSettings, customRules: [] };
   }
 
   /** Merges whatever is in storage (any version) onto the defaults. Unknown sites and unusable values are dropped. */
@@ -500,6 +506,8 @@
     if (!stored || typeof stored !== 'object') return out;
     if (typeof stored.extensionEnabled === 'boolean') out.extensionEnabled = stored.extensionEnabled;
     if (typeof stored.stripTracking === 'boolean') out.stripTracking = stored.stripTracking;
+    if (typeof stored.checkFirst === 'boolean') out.checkFirst = stored.checkFirst;
+    if (typeof stored.dailyCheck === 'boolean') out.dailyCheck = stored.dailyCheck;
     const saved = stored.siteSettings && typeof stored.siteSettings === 'object' ? stored.siteSettings : {};
     for (const s of SITES) {
       const prev = saved[s.key];
@@ -527,10 +535,11 @@
   }
 
   /**
-   * Where `url` should go, or null to leave it alone. Follows the same chain declarativeNetRequest does: a tracking rule
-   * rewrites the URL and the result is matched again, so the redirect rule then sees the cleaned URL.
+   * Follows the chain declarativeNetRequest does: a tracking rule rewrites the URL and the result is matched again, so the redirect
+   * rule then sees the cleaned URL. Returns { cleaned, to, site }: the address after the tracking cleanup, and where the redirect rule
+   * (of `site`) sends it, or null when no redirect rule applies.
    */
-  function computeRedirect(url, settings) {
+  function resolve(url, settings) {
     const rules = activeRules(settings);
     let cur = url;
     for (let hop = 0; hop < 10; hop++) {
@@ -542,13 +551,24 @@
         cur = next;
         continue;
       }
-      return expand(hit.rule.to, hit.instance, matchRule(hit.rule, cur), cur);
+      return { cleaned: cur, to: expand(hit.rule.to, hit.instance, matchRule(hit.rule, cur), cur), site: hit.site };
     }
-    return cur === url ? null : cur;
+    return { cleaned: cur, to: null, site: null };
   }
 
-  /** declarativeNetRequest rules for the current settings. Position in the list becomes priority. */
-  function buildDnrRules(settings) {
+  /** Where `url` should go, or null to leave it alone. */
+  function computeRedirect(url, settings) {
+    const r = resolve(url, settings);
+    if (r.to) return r.to;
+    return r.cleaned === url ? null : r.cleaned;
+  }
+
+  /**
+   * declarativeNetRequest rules for the current settings. Position in the list becomes priority. With `hop` (the address of the page that
+   * checks a front end before opening it) a redirect does not go to the front end but to `hop?o=<the address, as it is after the
+   * tracking cleanup>`, and that page sends the tab on; the cleanup rules are the same either way.
+   */
+  function buildDnrRules(settings, hop) {
     const flat = activeRules(settings);
     return flat.map(({ rule, instance }, i) => {
       const priority = flat.length - i;
@@ -558,7 +578,7 @@
         condition.isUrlFilterCaseSensitive = true;
         return { id: i + 1, priority, action: { type: 'redirect', redirect: { transform: { queryTransform: { removeParams: rule.params } } } }, condition };
       }
-      const target = rule.to.replace(/\{I\}/g, instance);
+      const target = hop ? hop + '?o=\\0' : rule.to.replace(/\{I\}/g, instance);
       return { id: i + 1, priority, action: { type: 'redirect', redirect: { regexSubstitution: target } }, condition };
     });
   }
@@ -587,7 +607,7 @@
       source: r.source, target: r.target, enabled: r.enabled, permissionPatterns: patternsOfRule(r),
       needsPermission: !(Array.isArray(more.grantedRules) && more.grantedRules.includes(r.source))
     }));
-    return { extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, sites, rules, health: normalizeHealth(more.health, more.now) };
+    return { extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, checkFirst: settings.checkFirst, dailyCheck: settings.dailyCheck, sites, rules, health: normalizeHealth(more.health, more.now) };
   }
 
   /** Applies a UI change (the options page "Save", a popup toggle) to `settings`, validating everything. */
@@ -595,6 +615,8 @@
     const next = normalize(settings);
     if (change && typeof change.extensionEnabled === 'boolean') next.extensionEnabled = change.extensionEnabled;
     if (change && typeof change.stripTracking === 'boolean') next.stripTracking = change.stripTracking;
+    if (change && typeof change.checkFirst === 'boolean') next.checkFirst = change.checkFirst;
+    if (change && typeof change.dailyCheck === 'boolean') next.dailyCheck = change.dailyCheck;
     if (change && change.rules !== undefined) applyRuleChange(next, change.rules);
     const sites = change && change.sites && typeof change.sites === 'object' ? change.sites : {};
     for (const key of Object.keys(sites)) {
@@ -646,7 +668,6 @@
 
   // ---- instance health: what a check found, and what the sites do with it -----------------------------------------------
 
-  const BUILTIN_INSTANCES = new Set(SITES.flatMap((s) => s.instances));
   const isObjectValue = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
   /** Text that came from a server, made safe to show: no control or direction characters, one line, short. */
@@ -674,6 +695,9 @@
   const CHALLENGE_BODY = [/Making sure you.?re not a bot/i, /\/\.within\.website\//i, /<title>\s*Just a moment/i, /cdn-cgi\/challenge-platform/i,
     /<title>[^<]*Checking your browser/i, /Attention Required! \| Cloudflare/i, /Verifying you are human/i, /<title>[^<]*DDoS-Guard/i];
   const CHALLENGE_URL = [/\.gandalf\//, /\/cdn-cgi\/(?:challenge|l\/chk)/];
+  // Anubis asks the browser for a small proof of work and lets it through, with nobody having to do anything. A fetch from an extension
+  // page cannot do that work, so it sees the check page every time; a person's browser passes it. Every other check needs a person.
+  const SELF_SOLVING = [/Making sure you.?re not a bot/i, /\/\.within\.website\//i];
   const SHORT_PAGE = 30000;
 
   /**
@@ -696,7 +720,9 @@
     const title = (/<title[^>]*>([^<]*)/i.exec(body) || [])[1] || '';
     const bodyMark = CHALLENGE_BODY.find((re) => re.test(body));
     if (bodyMark && (res.bytes < SHORT_PAGE || bodyMark.test('<title>' + title))) {
-      return { class: 'challenge', reason: 'HTTP ' + res.status + ', bot check page' + (title.trim() ? ': ' + cleanText(title, 50) : '') };
+      const out = { class: 'challenge', reason: 'HTTP ' + res.status + ', bot check page' + (title.trim() ? ': ' + cleanText(title, 50) : '') };
+      if (SELF_SOLVING.some((re) => re.test(body))) out.auto = true;
+      return out;
     }
     if (!(res.status >= 200 && res.status < 300)) return { class: 'error', reason: 'HTTP ' + res.status };
     if (res.bytes < 300) return { class: 'error', reason: 'only ' + res.bytes + ' bytes' };
@@ -715,7 +741,10 @@
   function healthOf(root, sample) {
     const verdict = probeVerdict(root, sample);
     if (verdict === 'content') return { state: 'content', reason: root.reason };
-    if (verdict === 'challenge') return { state: 'challenge', reason: (root.class === 'challenge' ? root : sample).reason };
+    if (verdict === 'challenge') {
+      const hit = root.class === 'challenge' ? root : sample;
+      return hit.auto ? { state: 'challenge', reason: hit.reason, auto: true } : { state: 'challenge', reason: hit.reason };
+    }
     if (verdict === 'redirects') return { state: 'redirects', reason: root.class === 'redirects' ? root.reason : 'the sample page ' + sample.reason };
     if (verdict === 'home page only') return { state: 'down', reason: 'the home page works, the sample page does not: ' + sample.reason };
     return { state: 'down', reason: root.reason };
@@ -723,36 +752,71 @@
 
   const finiteMs = (v) => (typeof v === 'number' && isFinite(v) && v >= 0 && v <= 600000 ? Math.round(v) : null);
 
-  /** What storage may hold: one entry per built-in instance, with a known state, a short plain reason and the time of the check. */
-  function normalizeHealth(stored, now) {
+  const isInstanceAddress = (url) => typeof url === 'string' && url.length <= MAX_INSTANCE_LEN && normalizeInstance(url) === url;
+
+  /**
+   * What storage may hold: one entry per instance (built in or the user's own), with a known state, a short plain reason and the
+   * time it was seen. `src` is 'check' (a check in Options or the daily one) or 'use' (a page opened through the instance);
+   * `soft` marks a failure seen while every instance that was tried failed; `auto` marks a bot check that a browser passes by itself.
+   * At most MAX_HEALTH entries stay, the oldest dropped. `known` (a Set from knownInstances) limits the entries to the addresses the settings use.
+   */
+  function normalizeHealth(stored, now, known) {
     const out = {};
     const clock = typeof now === 'number' ? now : Date.now();
     if (!isObjectValue(stored)) return out;
     for (const url of Object.keys(stored)) {
       const h = stored[url];
-      if (!BUILTIN_INSTANCES.has(url) || !isObjectValue(h) || !HEALTH_STATES.includes(h.state)) continue;
+      if (!isInstanceAddress(url) || (known && !known.has(url)) || !isObjectValue(h) || !HEALTH_STATES.includes(h.state)) continue;
       if (typeof h.at !== 'number' || !isFinite(h.at) || h.at <= 0 || h.at > clock + 24 * 3600 * 1000) continue;
-      out[url] = { state: h.state, reason: cleanText(h.reason, MAX_REASON_LEN), ms: finiteMs(h.ms), at: Math.round(h.at) };
+      const entry = { state: h.state, reason: cleanText(h.reason, MAX_REASON_LEN), ms: finiteMs(h.ms), at: Math.round(h.at) };
+      if (h.src === 'use') entry.src = 'use';
+      if (h.src === 'use' && h.soft === true) entry.soft = true;
+      if (h.state === 'challenge' && h.auto === true) entry.auto = true;
+      out[url] = entry;
     }
+    const urls = Object.keys(out);
+    if (urls.length > MAX_HEALTH) for (const url of urls.sort((a, b) => out[b].at - out[a].at).slice(MAX_HEALTH)) delete out[url];
     return out;
   }
 
-  /** Adds the results of a check, [{ url, state, reason, ms }], to what is known. Refuses anything that is not a result for a built-in instance. */
-  function mergeHealth(previous, results, now) {
+  /**
+   * Adds results, [{ url, state, reason, ms, auto?, soft? }], to what is known. `src` is 'check' or 'use'. Refuses anything that is not a
+   * result for an address that could be an instance, and (with `known`) for one the settings do not use.
+   */
+  function mergeHealth(previous, results, now, src, known) {
     if (!Array.isArray(results) || results.length > 200) throw new Error('Not a list of check results');
-    const out = normalizeHealth(previous, now);
+    const out = normalizeHealth(previous, now, known);
     for (const r of results) {
-      if (!isObjectValue(r) || typeof r.url !== 'string' || !BUILTIN_INSTANCES.has(r.url) || !HEALTH_STATES.includes(r.state)) {
+      if (!isObjectValue(r) || !isInstanceAddress(r.url) || (known && !known.has(r.url)) || !HEALTH_STATES.includes(r.state)) {
         throw new Error('Not a usable check result: ' + clip(isObjectValue(r) ? r.url : r));
       }
-      out[r.url] = { state: r.state, reason: cleanText(r.reason, MAX_REASON_LEN), ms: finiteMs(r.ms), at: now };
+      const entry = { state: r.state, reason: cleanText(r.reason, MAX_REASON_LEN), ms: finiteMs(r.ms), at: now };
+      if (src === 'use') { entry.src = 'use'; if (r.soft === true) entry.soft = true; }
+      if (r.state === 'challenge' && r.auto === true) entry.auto = true;
+      out[r.url] = entry;
     }
+    return normalizeHealth(out, now, known);
+  }
+
+  /** Every address the settings send links to: the instances of the sites, the ones the user added and the targets of custom redirects. */
+  function knownInstances(settings) {
+    const out = new Set();
+    for (const s of SITES) {
+      for (const u of s.instances) out.add(u);
+      const cfg = settings.siteSettings && settings.siteSettings[s.key];
+      for (const u of cfg ? cfg.customInstances : []) out.add(u);
+    }
+    for (const r of Array.isArray(settings.customRules) ? settings.customRules : []) out.add(r.target);
     return out;
   }
 
-  /** 0 serves content, 1 needs a browser check, 2 answers with a redirect, 3 down; null when nothing is known or the result is too old to rely on. */
+  /**
+   * 0 serves content, 1 needs a browser check, 2 answers with a redirect, 3 down; null when nothing is known or the result is too old
+   * to rely on. A failure that real use saw is believed only for a short while, and not at all when it was seen while every instance failed.
+   */
   function rankOf(h, now) {
     if (!h || !HEALTH_STATES.includes(h.state) || now - h.at > HEALTH_MAX_AGE_MS) return null;
+    if (h.src === 'use' && h.state !== 'content' && (h.soft || now - h.at > FAIL_SKIP_MS)) return null;
     return HEALTH_STATES.indexOf(h.state);
   }
 
@@ -773,8 +837,8 @@
 
   /**
    * Where an Auto site should be: where it is, unless that instance is known not to serve content and another one is known to
-   * do better. The first instance of the best kind wins, and nothing moves on unknown results. Custom addresses are never
-   * checked, so Auto never moves onto one and never leaves one.
+   * do better. The first instance of the best kind wins, and nothing moves on unknown results. A check never asks a custom
+   * address, so one is known only from pages that were opened through it.
    */
   function autoTarget(site, cfg, health, now) {
     const here = rankOf(health[cfg.preferredInstance], now);
@@ -1015,7 +1079,7 @@
       sites[s.key] = { enabled: cur.enabled, mode: cur.mode, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice(), deadInstances: cur.deadInstances.slice() };
     }
     const customRules = (settings.customRules || []).map((r) => ({ source: r.source, target: r.target, enabled: r.enabled }));
-    return { app: EXPORT_APP, format: EXPORT_FORMAT, version: version || '', extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, sites, customRules };
+    return { app: EXPORT_APP, format: EXPORT_FORMAT, version: version || '', extensionEnabled: settings.extensionEnabled, stripTracking: settings.stripTracking, checkFirst: settings.checkFirst, sites, customRules };
   }
 
   /** Adds `url` to `custom` if it is a usable address; returns a reason when it is not. */
@@ -1036,6 +1100,8 @@
     if (typeof data.format !== 'number' || data.format > EXPORT_FORMAT) throw new Error('This file comes from a newer version of Privacy Please');
     if (typeof data.extensionEnabled === 'boolean') { next.extensionEnabled = data.extensionEnabled; report.applied.push('master switch'); }
     if (typeof data.stripTracking === 'boolean') { next.stripTracking = data.stripTracking; report.applied.push('tracking cleanup'); }
+    // The daily check is never taken from a file: it makes requests of its own, which only the person at this browser may switch on.
+    if (typeof data.checkFirst === 'boolean') { next.checkFirst = data.checkFirst; report.applied.push('check before opening'); }
     const sites = isObject(data.sites) ? data.sites : {};
     for (const key of Object.keys(sites)) if (!SITE_BY_KEY[key]) report.skipped.push('unknown site "' + clip(key) + '"');
     for (const site of SITES) {
@@ -1165,9 +1231,9 @@
   }
 
   const PP = {
-    SITES, MAX_CUSTOM, MAX_RULES, parseSource, patternsOfRule, ruleProblem, instanceHostsOf, ruleForHost, TRACKING_PARAMS, TRACK_CHUNK, MODES, HEALTH_STATES, HEALTH_MAX_AGE_MS, CHECK_GAP_MS, matchPatterns, instancePatterns,
-    classifyProbe, probeVerdict, healthOf, cleanText, normalizeHealth, mergeHealth, rankOf, autoTarget, applyAuto, updatePicks, withPicks, siteForHost, explain, firstLive, normalizeInstance, patternsFor: (site) => patternsOf([site]), requiredPatterns, optionalPatterns, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
-    redirectForSite, buildDnrRules, activeRules, stripParams, describe, applyChange, originalFor, exportSettings, importSettings
+    SITES, MAX_CUSTOM, MAX_RULES, parseSource, patternsOfRule, ruleProblem, instanceHostsOf, ruleForHost, TRACKING_PARAMS, TRACK_CHUNK, MODES, HEALTH_STATES, HEALTH_MAX_AGE_MS, FAIL_SKIP_MS, SOFT_SKIP_MS, MAX_HEALTH, CHECK_GAP_MS, matchPatterns, instancePatterns,
+    classifyProbe, probeVerdict, healthOf, isInstanceAddress, knownInstances, choices, cleanText, normalizeHealth, mergeHealth, rankOf, autoTarget, applyAuto, updatePicks, withPicks, siteForHost, explain, firstLive, normalizeInstance, patternsFor: (site) => patternsOf([site]), requiredPatterns, optionalPatterns, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
+    redirectForSite, resolve, buildDnrRules, activeRules, stripParams, describe, applyChange, originalFor, exportSettings, importSettings
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = PP;
   else root.PP = PP;

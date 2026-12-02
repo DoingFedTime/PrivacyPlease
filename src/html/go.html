@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Privacy Please</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="../css/go.css">
+</head>
+<body data-state="start">
+  <main class="go">
+    <p class="brand">Privacy Please</p>
+    <h1 id="headline" role="status" aria-live="polite">Opening the page</h1>
+    <p id="detail" class="detail" aria-live="polite"></p>
+    <div id="bar" class="bar" hidden aria-hidden="true"><span></span></div>
+    <div id="actions" class="actions" hidden>
+      <button id="another" type="button">Try another</button>
+      <button id="original" type="button">Open the original</button>
+    </div>
+    <p id="problem" class="problem" role="alert" hidden></p>
+  </main>
+
+  <script src="../js/core.js"></script>
+  <script src="../js/failover.js"></script>
+  <script src="../js/probe.js"></script>
+  <script src="../js/go.js"></script>
+</body>
+</html>

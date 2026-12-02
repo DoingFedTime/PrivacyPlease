@@ -3,20 +3,24 @@
  *   Firefox: event page; answers webRequest blocking redirects from the same settings.
  * All redirect decisions live in core.js. */
 'use strict';
-if (typeof importScripts === 'function' && typeof PP === 'undefined') importScripts('core.js', 'migrate.js');
+if (typeof importScripts === 'function' && typeof PP === 'undefined') importScripts('core.js', 'migrate.js', 'failover.js', 'probe.js');
 
 const api = globalThis.browser || globalThis.chrome;
 const HAS_DNR = !!(api.declarativeNetRequest && api.declarativeNetRequest.updateDynamicRules);
 
-const KEYS = ['extensionEnabled', 'stripTracking', 'siteSettings', 'customRules'];
+const KEYS = ['extensionEnabled', 'stripTracking', 'checkFirst', 'dailyCheck', 'siteSettings', 'customRules'];
 const NOTICE_KEY = 'updateNotice';
 const HEALTH_KEY = 'instanceHealth';   // what the last checks found: instance -> { state, reason, ms, at }. Stays on this device.
 const REVISION_KEY = 'frontendRevision'; // the lists of front ends these settings have been brought onto (PPMigrate.FRONTENDS_REVISION)
 const PICKS_KEY = 'picks';             // the instance each Random site uses in this browser session (storage.session)
+const FRESH_KEY = 'freshOk';           // instance -> time a page opened through it last answered, so that it is not asked again at once (storage.session)
+const LAST_DAILY_KEY = 'lastDailyCheck';
+const DAILY_ALARM = 'ppDailyCheck';
 const LEGACY_KEYS = ['redirectSettings', 'extensionEnabled', 'siteSettings'];
 let settings = PP.defaultSettings();
 let health = {};            // see HEALTH_KEY
 let picks = {};             // see PICKS_KEY
+let freshOk = {};           // see FRESH_KEY
 let active = settings;      // what the rules are built from: `settings`, with each Random site on the instance it drew
 let notice = null;          // "what changed" note for people who updated from 1.0.x; null once dismissed
 let migrated = null;        // result of the one-time migration on this start, if it ran
@@ -51,13 +55,18 @@ function exclusive(task) {
 }
 
 async function persist(next) {
-  await api.storage.local.set({ extensionEnabled: next.extensionEnabled, stripTracking: next.stripTracking, siteSettings: next.siteSettings, customRules: next.customRules });
+  await api.storage.local.set({ extensionEnabled: next.extensionEnabled, stripTracking: next.stripTracking, checkFirst: next.checkFirst, dailyCheck: next.dailyCheck, siteSettings: next.siteSettings, customRules: next.customRules });
+}
+
+/** The page that checks a front end before a tab is sent there, or null when that is switched off. */
+function hopPage() {
+  return settings.checkFirst ? api.runtime.getURL('html/go.html') : null;
 }
 
 /** Makes the browser's redirect rules match `active`. No-op on Firefox, which asks us per request. */
 async function applyRules() {
   if (!HAS_DNR) return;
-  const wanted = PP.buildDnrRules(active);
+  const wanted = PP.buildDnrRules(active, hopPage());
   const current = await api.declarativeNetRequest.getDynamicRules();
   if (JSON.stringify(current) === JSON.stringify(wanted)) return;
   await api.declarativeNetRequest.updateDynamicRules({ removeRuleIds: current.map((r) => r.id), addRules: wanted });
@@ -74,8 +83,9 @@ async function settle() {
 const ready = exclusive(async () => {
   const stored = await api.storage.local.get(KEYS.concat(NOTICE_KEY, HEALTH_KEY, REVISION_KEY));
   notice = stored[NOTICE_KEY] || null;
-  health = PP.normalizeHealth(stored[HEALTH_KEY]);
+  health = PP.normalizeHealth(stored[HEALTH_KEY]);   // narrowed to the addresses the settings use once they are read, below
   picks = (await sessionGet(PICKS_KEY)) || {};
+  freshOk = (await sessionGet(FRESH_KEY)) || {};
   if (!stored.siteSettings && stored.extensionEnabled === undefined) {
     // First start of this version. Versions before 1.1 kept their settings in storage.sync (Chrome: extensionEnabled and
     // siteSettings, Firefox: redirectSettings). Take them over once; settings now stay on this device.
@@ -99,7 +109,9 @@ const ready = exclusive(async () => {
   } else {
     settings = PP.normalize(stored);
   }
+  health = PP.normalizeHealth(health, Date.now(), PP.knownInstances(settings));
   await settle();
+  await syncAlarm();
 }).catch((e) => console.error('Privacy Please: startup failed', e));
 
 async function setNotice(next) {
@@ -156,15 +168,22 @@ async function view() {
 // "Open the original" for one tab. Firefox decides per request, so it keeps a list of tabs to leave alone and remembers
 // the address each tab was sent from. Chrome adds a session rule for the tab (see openOriginal). Both are dropped when
 // the tab closes. Kept in storage.session so an unloaded background page does not forget them.
+// `skipSites` is the same for the tabs that were sent to the original because no front end worked: only that site is left alone in
+// the tab (the others are still redirected), `notes` what the page told the person about such a tab, `on` the instance a tab was
+// handed to and `tried` the instances "Try another" has already given up on for it.
 const TAB_KEY = 'tabState';
-const tabState = { skip: [], originals: {} };
+const tabState = { skip: [], originals: {}, skipSites: {}, notes: {}, on: {}, tried: {} };
 const tabsLoaded = (async () => {
   const saved = await sessionGet(TAB_KEY);
   if (saved && Array.isArray(saved.skip) && saved.originals && typeof saved.originals === 'object') Object.assign(tabState, saved);
+  for (const k of ['skipSites', 'notes', 'on', 'tried']) if (!tabState[k] || typeof tabState[k] !== 'object') tabState[k] = {};
 })();
 const saveTabs = () => sessionSet(TAB_KEY, tabState);
 const SESSION_RULE_BASE = 1000000;
 const sessionRuleId = (tabId) => SESSION_RULE_BASE + tabId;
+const SITE_RULE_BASE = 3000000;
+const siteRuleId = (tabId) => SITE_RULE_BASE + tabId;
+const underAny = (host, domains) => domains.some((d) => host === d || host.endsWith('.' + d));
 
 if (!HAS_DNR) {
   listen('webRequest.onBeforeRequest', api.webRequest && api.webRequest.onBeforeRequest,
@@ -172,10 +191,14 @@ if (!HAS_DNR) {
       await ready;
       await tabsLoaded;
       if (tabState.skip.includes(details.tabId)) return {};
-      const to = PP.computeRedirect(details.url, active);
-      if (!to) return {};
+      const r = PP.resolve(details.url, active);
+      const direct = r.to || (r.cleaned !== details.url ? r.cleaned : null);
+      if (!direct) return {};
+      const sites = tabState.skipSites[details.tabId];
+      if (sites && underAny(new URL(details.url).hostname, sites)) return {};
       if (details.tabId >= 0) { tabState.originals[details.tabId] = details.url; saveTabs(); }
-      return { redirectUrl: to };
+      const hop = r.to ? hopPage() : null;
+      return { redirectUrl: hop ? PPFailover.hopUrl(hop, r.cleaned) : direct };
     },
     // Every web address, because a custom redirect can be for any site the user names. The browser hands this listener only the
     // requests of hosts the extension has access to (the sites of the table that are not optional, and whatever the user granted),
@@ -188,9 +211,9 @@ if (!HAS_DNR) {
 async function releaseTab(tabId) {
   await tabsLoaded;
   tabState.skip = tabState.skip.filter((id) => id !== tabId);
-  delete tabState.originals[tabId];
-  saveTabs();
-  if (HAS_DNR) { try { await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: [sessionRuleId(tabId)] }); } catch { /* none */ } }
+  for (const k of ['originals', 'skipSites', 'notes', 'on', 'tried']) delete tabState[k][tabId];
+  await saveTabs();
+  if (HAS_DNR) { try { await api.declarativeNetRequest.updateSessionRules({ removeRuleIds: [sessionRuleId(tabId), siteRuleId(tabId)] }); } catch { /* none */ } }
 }
 listen('tabs.onRemoved', api.tabs && api.tabs.onRemoved, (tabId) => { releaseTab(tabId); });
 
@@ -202,10 +225,8 @@ async function originalOf(tabId, url) {
   return typeof url === 'string' ? PP.originalFor(url, settings) : null;
 }
 
-/** Sends the tab to its original address and leaves that tab alone from now on, until it is closed. */
-async function openOriginal(tabId, url) {
-  const original = await originalOf(tabId, url);
-  if (!original) throw new Error('This tab was not sent here by Privacy Please');
+/** Leaves the tab alone from now on, until it is closed. */
+async function exemptTab(tabId) {
   if (HAS_DNR) {
     await api.declarativeNetRequest.updateSessionRules({
       removeRuleIds: [sessionRuleId(tabId)],
@@ -213,10 +234,40 @@ async function openOriginal(tabId, url) {
     });
   } else if (!tabState.skip.includes(tabId)) {
     tabState.skip.push(tabId);
-    saveTabs();
+    await saveTabs();
   }
+}
+
+/** Sends the tab to its original address and leaves that tab alone from now on, until it is closed. */
+async function openOriginal(tabId, url) {
+  const original = await originalOf(tabId, url);
+  if (!original) throw new Error('This tab was not sent here by Privacy Please');
+  await exemptTab(tabId);
   await api.tabs.update(tabId, { url: original });
   return original;
+}
+
+/**
+ * Called by the page that checks a front end when no front end worked: the tab then opens the original. The tab is left alone for
+ * the original's own site only, until it closes, so that the address does not go straight back into a redirect; a link to any other
+ * listed site in that tab is still redirected. Returns the address to open.
+ */
+async function openOriginalAfterFailure(tabId, url, note) {
+  await tabsLoaded;
+  const domains = PPFailover.exemptDomains(url, settings);
+  if (!domains.length) throw new Error('Not an address of a site this extension redirects');
+  if (HAS_DNR) {
+    await api.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [siteRuleId(tabId)],
+      addRules: [{ id: siteRuleId(tabId), priority: 1000000, action: { type: 'allow' }, condition: { tabIds: [tabId], requestDomains: domains, resourceTypes: ['main_frame'] } }]
+    });
+  } else {
+    tabState.skipSites[tabId] = domains;
+  }
+  tabState.notes[tabId] = note;
+  delete tabState.on[tabId];
+  await saveTabs();
+  return url;
 }
 
 /**
@@ -250,19 +301,19 @@ async function selfCheck(tabId, url) {
   }
   if (HAS_DNR) {
     const held = await api.declarativeNetRequest.getDynamicRules();
-    report.rules = { expected: PP.buildDnrRules(active).length, held: held.length };
+    report.rules = { expected: PP.buildDnrRules(active, hopPage()).length, held: held.length };
   }
   return report;
 }
 
 /**
- * Stores the results of a check, [{ url, state, reason, ms }], and lets Auto sites move off an instance that does not serve
- * content. Answers with what is known now and which sites moved.
+ * Keeps results, [{ url, state, reason, ms }], in the health memory (`src` says whether a check or a page opened through the instance
+ * found them) and lets Auto sites move off an instance that does not serve content. Returns the sites that moved.
  */
-async function recordHealth(results) {
-  const switched = await exclusive(async () => {
+async function mergeResults(results, src) {
+  return exclusive(async () => {
     const now = Date.now();
-    const merged = PP.mergeHealth(health, results, now);
+    const merged = PP.mergeHealth(health, results, now, src, PP.knownInstances(settings));
     await api.storage.local.set({ [HEALTH_KEY]: merged });
     health = merged;
     const auto = PP.applyAuto(settings, health, now);
@@ -270,21 +321,126 @@ async function recordHealth(results) {
     await settle();
     return auto.switched;
   });
+}
+
+/** What a check in Options found. Answers with what is known now and which sites moved. */
+async function recordHealth(results) {
+  const switched = await mergeResults(results, 'check');
   const answer = await view();
   answer.switched = switched;
   return answer;
 }
+
+/** Remembers that a page opened through `instance` answered just now, so that it is opened at once for the next few minutes. */
+async function markFresh(instances) {
+  const now = Date.now();
+  for (const url of instances) if (PP.isInstanceAddress(url)) freshOk[url] = now;
+  for (const url of Object.keys(freshOk)) if (now - freshOk[url] > PPFailover.LIMITS.freshOkMs) delete freshOk[url];
+  await sessionSet(FRESH_KEY, freshOk);
+}
+
+/**
+ * What the page that opens a front end reports when it is done: the instances it asked, what each answered, and where the tab went.
+ * Nothing of it is kept for a private window.
+ *   data { results: [{ url, state, reason, ms, auto, soft }], ok: [instance], on: instance, note }
+ */
+async function recordUse(tab, data) {
+  const incognito = !!(tab && tab.incognito);
+  const results = Array.isArray(data.results) ? data.results.slice(0, PPFailover.LIMITS.maxTries) : [];
+  if (!incognito) {
+    if (results.length) await mergeResults(results, 'use');
+    await markFresh(Array.isArray(data.ok) ? data.ok.slice(0, PPFailover.LIMITS.maxTries) : []);
+  }
+  if (tab && Number.isInteger(tab.id) && tab.id >= 0) {
+    await tabsLoaded;
+    if (typeof data.on === 'string' && PP.isInstanceAddress(data.on)) tabState.on[tab.id] = data.on;
+    if (typeof data.note === 'string' && data.note) tabState.notes[tab.id] = PP.cleanText(data.note, 200);
+    await saveTabs();
+  }
+  return { ok: true };
+}
+
+/** "Try another" for a tab that is already on a front end: back to the page that checks, which leaves out the instances already given up on. */
+async function tryAnother(tabId, url) {
+  const original = await originalOf(tabId, url);
+  if (!original) throw new Error('This tab was not sent here by Privacy Please');
+  await tabsLoaded;
+  let here = null;
+  try { here = new URL(url).origin; } catch { /* the address is not known: Firefox keeps only where it came from */ }
+  const tried = (tabState.tried[tabId] || []).concat([tabState.on[tabId], here].filter((x) => typeof x === 'string' && PP.isInstanceAddress(x)));
+  tabState.tried[tabId] = Array.from(new Set(tried)).slice(-12);
+  await saveTabs();
+  await api.tabs.update(tabId, { url: PPFailover.hopUrl(api.runtime.getURL('html/go.html'), original, tabState.tried[tabId]) });
+  return original;
+}
+
+// ---- the daily check: opt in, off by default ----
+
+async function syncAlarm() {
+  if (!api.alarms || typeof api.alarms.create !== 'function') return;
+  try {
+    if (settings.dailyCheck && settings.extensionEnabled) {
+      // A random first start, so that every copy of the extension does not ask a server at the same minute of the day.
+      if (!(await api.alarms.get(DAILY_ALARM))) api.alarms.create(DAILY_ALARM, { delayInMinutes: 60 + Math.floor(Math.random() * 540), periodInMinutes: 24 * 60 });
+    } else {
+      await api.alarms.clear(DAILY_ALARM);
+    }
+  } catch { /* no alarms here: the daily check does not run */ }
+}
+
+/**
+ * At most once a day, and only when the person switched it on: asks each instance of every site that is switched on, among those the
+ * browser lets this extension read, for its home page and one sample page, one request a second, with no cookies and nothing about
+ * what the person browses. Results are kept as soon as a site is done, so a check that is cut short still leaves what it found.
+ */
+async function dailyCheck() {
+  await ready;
+  if (!settings.dailyCheck || !settings.extensionEnabled) return;
+  const last = (await api.storage.local.get(LAST_DAILY_KEY))[LAST_DAILY_KEY];
+  if (typeof last === 'number' && Date.now() - last < 23 * 3600 * 1000) return;
+  await api.storage.local.set({ [LAST_DAILY_KEY]: Date.now() });
+  const granted = await grantedSites();
+  for (const site of PP.SITES) {
+    const cfg = settings.siteSettings[site.key];
+    if (!cfg.enabled || (site.optional && !granted.includes(site.key)) || !settings.dailyCheck) continue;
+    const results = [];
+    for (const url of site.instances.filter((u) => !cfg.deadInstances.includes(u))) {
+      let allowed = false;
+      try { allowed = await api.permissions.contains({ origins: [url + '/*'] }); } catch { allowed = false; }
+      if (allowed) results.push(await PPProbe.probeInstance(site, url));
+    }
+    if (results.length) await mergeResults(results, 'check');
+  }
+}
+listen('alarms.onAlarm', api.alarms && api.alarms.onAlarm, (alarm) => { if (alarm.name === DAILY_ALARM) dailyCheck().catch((e) => console.error('Privacy Please: daily check failed', e)); });
 
 listen('runtime.onMessage', api.runtime.onMessage, (message, sender, sendResponse) => {
   if (sender.id !== api.runtime.id || !message) return false;
   (async () => {
     await ready;
     if (message.action === 'getSettings') return await view();
-    if (message.action === 'originalFor' || message.action === 'openOriginal') {
+    if (message.action === 'originalFor' || message.action === 'openOriginal' || message.action === 'tryAnother') {
       const { tabId, url } = message.data || {};
       if (!Number.isInteger(tabId) || tabId < 0) throw new Error('Not a tab');
       const address = typeof url === 'string' ? url : undefined;
-      return { url: message.action === 'originalFor' ? await originalOf(tabId, address) : await openOriginal(tabId, address) };
+      if (message.action === 'tryAnother') return { url: await tryAnother(tabId, address) };
+      if (message.action === 'openOriginal') return { url: await openOriginal(tabId, address) };
+      await tabsLoaded;
+      return { url: await originalOf(tabId, address), note: tabState.notes[tabId] || null };
+    }
+    // The page that checks a front end before a tab is sent there (html/go.html): what to try, what it found, and the way out.
+    if (message.action === 'failoverPlan') {
+      const { url, skip } = message.data || {};
+      if (typeof url !== 'string' || url.length > 1048576) throw new Error('Not an address');
+      await tabsLoaded;
+      if (sender.tab && Number.isInteger(sender.tab.id) && !(Array.isArray(skip) && skip.length)) { delete tabState.tried[sender.tab.id]; delete tabState.notes[sender.tab.id]; }
+      return PPFailover.plan(url, settings, active, health, Date.now(), { fresh: freshOk, skip: Array.isArray(skip) ? skip.filter((x) => typeof x === 'string') : [] });
+    }
+    if (message.action === 'recordUse') return await recordUse(sender.tab, message.data || {});
+    if (message.action === 'openOriginalAfterFailure') {
+      if (!sender.tab || !Number.isInteger(sender.tab.id) || sender.tab.id < 0) throw new Error('Not a tab');
+      const { url, note } = message.data || {};
+      return { url: await openOriginalAfterFailure(sender.tab.id, typeof url === 'string' ? url : '', typeof note === 'string' ? PP.cleanText(note, 200) : '') };
     }
     // What an import would add or change, without applying anything: the Options page shows it and asks first when it brings custom redirects.
     if (message.action === 'previewImport') return { report: PP.importSettings(settings, message.data).report };
@@ -293,7 +449,13 @@ listen('runtime.onMessage', api.runtime.onMessage, (message, sender, sendRespons
     if (message.action === 'recordHealth') return await recordHealth(message.data);
     if (message.action === 'selfCheck') { const { tabId, url } = message.data || {}; return await selfCheck(tabId, url); }
     if (message.action === 'clearHealth') {
-      await exclusive(async () => { await api.storage.local.remove(HEALTH_KEY); health = {}; await settle(); });
+      await exclusive(async () => {
+        await api.storage.local.remove(HEALTH_KEY);
+        health = {};
+        freshOk = {};
+        await sessionSet(FRESH_KEY, freshOk);
+        await settle();
+      });
       return await view();
     }
     if (message.action !== 'saveSettings' && message.action !== 'reset' && message.action !== 'importSettings') throw new Error('Unknown action: ' + message.action);
@@ -311,6 +473,7 @@ listen('runtime.onMessage', api.runtime.onMessage, (message, sender, sendRespons
       await persist(auto.settings);
       settings = auto.settings;
       await settle();
+      await syncAlarm();
       await releaseAccess(before, settings);
       return { report, switched: auto.switched };
     });

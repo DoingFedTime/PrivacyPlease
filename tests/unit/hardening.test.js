@@ -106,7 +106,7 @@ test('an imported file full of the wrong kinds of values changes nothing and doe
     if (typeof v === 'string' && PP.MODES.includes(v)) continue;
     assert.deepEqual(r.settings.siteSettings['reddit.com'], expect.siteSettings['reddit.com']);
     assert.equal(r.settings.siteSettings['youtube.com'].enabled, true, JSON.stringify(v));
-    assert.equal(r.settings.siteSettings['youtube.com'].mode, 'fixed', JSON.stringify(v));
+    assert.equal(r.settings.siteSettings['youtube.com'].mode, 'auto', JSON.stringify(v));
     assert.deepEqual(r.settings.siteSettings['youtube.com'].customInstances, []);
     assert.equal(r.settings.extensionEnabled, true);
   }
@@ -149,7 +149,7 @@ test('the browser is asked for permissions in exactly one place, and that place 
   const fn = options.slice(options.indexOf('async function askPermission'), options.indexOf('const healthOf'));
   assert.match(fn, /navigator\.userActivation\.isActive/);
   assert.ok(fn.indexOf('userActivation') < fn.indexOf('permissions.request'), 'the activation is checked before the request is made');
-  assert.equal((options.match(/askPermission\(/g) || []).length, 5, 'one definition and four calls (a check, an optional site, a new custom redirect, a redirect that waits), each started by a click or the Enter key');
+  assert.equal((options.match(/askPermission\(/g) || []).length, 7, 'one definition and six calls (a check, an optional site, a new custom redirect, a redirect that waits, the button that allows reading the front ends, the daily check switch), each started by a click or the Enter key');
   // a new custom redirect asks for exactly the source it names: the patterns come from the rule, never from the broad manifest entry
   assert.match(options, /const origins = PP\.patternsOfRule\(rule\);\s*let granted = false;\s*let reason = '';\s*try \{ granted = await askPermission\(origins\)/);
   assert.ok(!/askPermission\(\[?\s*['"]\*:\/\/\*\/\*/.test(options), 'nothing asks for every site');
@@ -184,7 +184,7 @@ test('garbage in storage is replaced by safe settings and does not stop the star
   assert.ok(view.ok, JSON.stringify(view));
   assert.equal(view.result.extensionEnabled, true);
   assert.equal(view.result.sites['youtube.com'].enabled, true);
-  assert.equal(view.result.sites['youtube.com'].mode, 'fixed');
+  assert.equal(view.result.sites['youtube.com'].mode, 'auto');
   assert.deepEqual(plain(view.result.sites['youtube.com'].customInstances), []);
   assert.deepEqual(plain(view.result.health), {});
   assert.deepEqual(bg.errors, []);

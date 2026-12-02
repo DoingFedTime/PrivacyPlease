@@ -30,6 +30,7 @@ test('a result for an Auto site that is down moves it, in storage and in the bro
 test('a Fixed site does not move on a result, and a site switched to Auto afterwards moves at once', async () => {
   const bg = await load({ platform: 'firefox' });
   const [a, b] = yt(bg);
+  await setMode(bg, 'youtube.com', 'fixed');
   const r = await bg.send({ action: 'recordHealth', data: [probe(a, 'down'), probe(b, 'content')] });
   assert.equal(r.result.sites['youtube.com'].preferredInstance, a);
   assert.equal(r.result.switched.length, 0);

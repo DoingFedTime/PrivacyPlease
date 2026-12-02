@@ -6,12 +6,15 @@
   "permissions": [
     "storage",
     "webRequest",
-    "webRequestBlocking"
+    "webRequestBlocking",
+    "alarms"
   ],
   "background": {
     "scripts": [
       "js/core.js",
       "js/migrate.js",
+      "js/failover.js",
+      "js/probe.js",
       "js/background.js"
     ]
   },
@@ -46,6 +49,16 @@
       "strict_min_version": "142.0"
     }
   },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "html/go.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
   "host_permissions": [
     "*://youtube.com/*",
     "*://www.youtube.com/*",

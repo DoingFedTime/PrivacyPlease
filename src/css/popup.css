@@ -173,7 +173,15 @@ h2 {
   color: #596668;
 }
 
-#open-original {
+.tab-box #tab-note {
+  margin: 0 0 8px 0;
+}
+
+#try-another {
+  margin-right: 6px;
+}
+
+#open-original, #try-another {
   background-color: #2471a3;
   color: white;
   border: none;

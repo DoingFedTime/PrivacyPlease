@@ -21,6 +21,8 @@ def visit(drv, url):
     tab.goto(url)
     time.sleep(0.5)
     tab.pause(0.5)
+    c.settle_hop(drv, tab)
+    tab.pause(0.5)
     return tab, tab.url
 
 

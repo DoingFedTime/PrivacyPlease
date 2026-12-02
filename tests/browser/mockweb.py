@@ -36,7 +36,8 @@ def page(host, path):
         return f'<!doctype html><title>{title}</title>{body}<iframe id="f" src="https://fandom.com/embed"></iframe><img src="https://fandom.com/pic.png">'
     if host == 'news.example' and path.startswith('/frame'):
         return f'<!doctype html><title>{title}</title><iframe id="f" src="https://www.youtube.com/embed/abc123"></iframe>'
-    return f'<!doctype html><meta charset="utf-8"><title>{title}</title><h1>{host}</h1><p>{path}</p>'
+    # long enough to count as a page: an answer of a few bytes is called empty by the check that a front end gets before a tab is sent there
+    return f'<!doctype html><meta charset="utf-8"><title>{title}</title><h1>{host}</h1><p>{path}</p><p>{"A page of the kind a front end serves. " * 12}</p>'
 
 
 def _under(host, domains):
