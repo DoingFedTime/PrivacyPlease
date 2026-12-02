@@ -877,6 +877,498 @@
         "reason": "HTTP 200, 1090 bytes, SafeTwitch"
       },
       "source": "built-in"
+    },
+    {
+      "site": "genius.com",
+      "instance": "https://intellectual.insprill.net",
+      "verdict": "content",
+      "root": {
+        "url": "https://intellectual.insprill.net/",
+        "status": 200,
+        "ms": 187,
+        "class": "content",
+        "reason": "HTTP 200, 2012 bytes, Intellectual"
+      },
+      "sample": {
+        "url": "https://intellectual.insprill.net/Naughty-boy-la-la-la-lyrics",
+        "status": 200,
+        "ms": 3260,
+        "class": "content",
+        "reason": "HTTP 200, 35676 bytes, La La La - Intellectual"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "genius.com",
+      "instance": "https://dumb.bloat.cat",
+      "verdict": "content",
+      "root": {
+        "url": "https://dumb.bloat.cat/",
+        "status": 200,
+        "ms": 732,
+        "class": "content",
+        "reason": "HTTP 200, 2274 bytes, dumb"
+      },
+      "sample": {
+        "url": "https://dumb.bloat.cat/Naughty-boy-la-la-la-lyrics",
+        "status": 200,
+        "ms": 3615,
+        "class": "content",
+        "reason": "HTTP 200, 10362 bytes, Naughty Boy (Ft. Sam Smith) - La La La l"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "genius.com",
+      "instance": "https://dumb.artemislena.eu",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://dumb.artemislena.eu/",
+        "status": 200,
+        "ms": 593,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!",
+        "auto": true
+      },
+      "sample": {
+        "url": "https://dumb.artemislena.eu/Naughty-boy-la-la-la-lyrics",
+        "status": 200,
+        "ms": 134,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!",
+        "auto": true
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "genius.com",
+      "instance": "https://intellectual.catsarch.com",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://intellectual.catsarch.com/",
+        "status": 429,
+        "ms": 137,
+        "class": "challenge",
+        "reason": "HTTP 429, bot check page: Oh noes!",
+        "auto": true
+      },
+      "sample": {
+        "url": "https://intellectual.catsarch.com/Naughty-boy-la-la-la-lyrics",
+        "status": 429,
+        "ms": 31,
+        "class": "challenge",
+        "reason": "HTTP 429, bot check page: Oh noes!",
+        "auto": true
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "goodreads.com",
+      "instance": "https://br.bloat.cat",
+      "verdict": "content",
+      "root": {
+        "url": "https://br.bloat.cat/",
+        "status": 200,
+        "ms": 709,
+        "class": "content",
+        "reason": "HTTP 200, 13659 bytes, BiblioReads"
+      },
+      "sample": {
+        "url": "https://br.bloat.cat/book/show/4671.The_Great_Gatsby",
+        "status": 200,
+        "ms": 155,
+        "class": "content",
+        "reason": "HTTP 200, 12798 bytes, BiblioReads - Loading..."
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "goodreads.com",
+      "instance": "https://biblioreads.ducks.party",
+      "verdict": "content",
+      "root": {
+        "url": "https://biblioreads.ducks.party/",
+        "status": 200,
+        "ms": 508,
+        "class": "content",
+        "reason": "HTTP 200, 13659 bytes, BiblioReads"
+      },
+      "sample": {
+        "url": "https://biblioreads.ducks.party/book/show/4671.The_Great_Gatsby",
+        "status": 200,
+        "ms": 118,
+        "class": "content",
+        "reason": "HTTP 200, 12798 bytes, BiblioReads - Loading..."
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "goodreads.com",
+      "instance": "https://biblioreads.utilibre.org",
+      "verdict": "content",
+      "root": {
+        "url": "https://biblioreads.utilibre.org/",
+        "status": 200,
+        "ms": 1008,
+        "class": "content",
+        "reason": "HTTP 200, 13149 bytes, BiblioReads"
+      },
+      "sample": {
+        "url": "https://biblioreads.utilibre.org/book/show/4671.The_Great_Gatsby",
+        "status": 200,
+        "ms": 157,
+        "class": "content",
+        "reason": "HTTP 200, 12447 bytes, BiblioReads - Loading..."
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "goodreads.com",
+      "instance": "https://biblioreads.eu.org",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://biblioreads.eu.org/",
+        "status": 200,
+        "ms": 654,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: BiblioReads"
+      },
+      "sample": {
+        "url": "https://biblioreads.eu.org/book/show/4671.The_Great_Gatsby",
+        "status": 403,
+        "ms": 52,
+        "class": "challenge",
+        "reason": "HTTP 403, bot check page: Just a moment..."
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "goodreads.com",
+      "instance": "https://biblioreads.canine.tools",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://biblioreads.canine.tools/",
+        "status": 200,
+        "ms": 196,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Checking if wolf...",
+        "auto": true
+      },
+      "sample": {
+        "url": "https://biblioreads.canine.tools/book/show/4671.The_Great_Gatsby",
+        "status": 200,
+        "ms": 37,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Checking if wolf...",
+        "auto": true
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "instance": "https://tabs.adast.dk",
+      "verdict": "content",
+      "root": {
+        "url": "https://tabs.adast.dk/",
+        "status": 200,
+        "ms": 906,
+        "class": "content",
+        "reason": "HTTP 200, 5205 bytes, Freetar"
+      },
+      "sample": {
+        "url": "https://tabs.adast.dk/tab/oasis/wonderwall-chords-27596",
+        "status": 200,
+        "ms": 565,
+        "class": "content",
+        "reason": "HTTP 200, 61575 bytes, Oasis - Wonderwall"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "instance": "https://freetar.habedieeh.re",
+      "verdict": "content",
+      "root": {
+        "url": "https://freetar.habedieeh.re/",
+        "status": 200,
+        "ms": 280,
+        "class": "content",
+        "reason": "HTTP 200, 5887 bytes, Freetar - guitar chords from Ultimate Gu"
+      },
+      "sample": {
+        "url": "https://freetar.habedieeh.re/tab/oasis/wonderwall-chords-27596",
+        "status": 200,
+        "ms": 140,
+        "class": "content",
+        "reason": "HTTP 200, 72969 bytes, Oasis - Wonderwall"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "instance": "https://tabs.utilibre.org",
+      "verdict": "content",
+      "root": {
+        "url": "https://tabs.utilibre.org/",
+        "status": 200,
+        "ms": 584,
+        "class": "content",
+        "reason": "HTTP 200, 8257 bytes, Freetar - guitar chords from Ultimate Gu"
+      },
+      "sample": {
+        "url": "https://tabs.utilibre.org/tab/oasis/wonderwall-chords-27596",
+        "status": 200,
+        "ms": 1403,
+        "class": "content",
+        "reason": "HTTP 200, 113864 bytes, Oasis - Wonderwall"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "instance": "https://freetar.de",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://freetar.de/",
+        "status": 200,
+        "ms": 677,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Freetar - guitar chords from Ultimate Guitar"
+      },
+      "sample": {
+        "url": "https://freetar.de/tab/oasis/wonderwall-chords-27596",
+        "status": 200,
+        "ms": 180,
+        "class": "content",
+        "reason": "HTTP 200, 74349 bytes, Oasis - Wonderwall"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "soundcloud.com",
+      "instance": "https://soundcloak.nadeko.net",
+      "verdict": "content",
+      "root": {
+        "url": "https://soundcloak.nadeko.net/",
+        "status": 200,
+        "ms": 301,
+        "class": "content",
+        "reason": "HTTP 200, 1497 bytes, soundcloak"
+      },
+      "sample": {
+        "url": "https://soundcloak.nadeko.net/soundcloud",
+        "status": 200,
+        "ms": 547,
+        "class": "content",
+        "reason": "HTTP 200, 3574 bytes, SoundCloud ~ soundcloak"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "soundcloud.com",
+      "instance": "https://sc2.maid.zone",
+      "verdict": "content",
+      "root": {
+        "url": "https://sc2.maid.zone/",
+        "status": 200,
+        "ms": 811,
+        "class": "content",
+        "reason": "HTTP 200, 1587 bytes, soundcloak"
+      },
+      "sample": {
+        "url": "https://sc2.maid.zone/soundcloud",
+        "status": 200,
+        "ms": 1102,
+        "class": "content",
+        "reason": "HTTP 200, 4345 bytes, SoundCloud ~ soundcloak"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "soundcloud.com",
+      "instance": "https://sc1.maid.zone",
+      "verdict": "home page only",
+      "root": {
+        "url": "https://sc1.maid.zone/",
+        "status": 200,
+        "ms": 579,
+        "class": "content",
+        "reason": "HTTP 200, 1587 bytes, soundcloak"
+      },
+      "sample": {
+        "url": "https://sc1.maid.zone/soundcloud",
+        "status": 500,
+        "ms": 193,
+        "class": "error",
+        "reason": "HTTP 500"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "soundcloud.com",
+      "instance": "https://sc3.maid.zone",
+      "verdict": "content",
+      "root": {
+        "url": "https://sc3.maid.zone/",
+        "status": 200,
+        "ms": 328,
+        "class": "content",
+        "reason": "HTTP 200, 1587 bytes, soundcloak"
+      },
+      "sample": {
+        "url": "https://sc3.maid.zone/soundcloud",
+        "status": 200,
+        "ms": 740,
+        "class": "content",
+        "reason": "HTTP 200, 4345 bytes, SoundCloud ~ soundcloak"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "soundcloud.com",
+      "instance": "https://soundcloak.tijn.dev",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://soundcloak.tijn.dev/",
+        "status": 200,
+        "ms": 282,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: soundcloak.tijn.dev"
+      },
+      "sample": {
+        "url": "https://soundcloak.tijn.dev/soundcloud",
+        "status": 500,
+        "ms": 153,
+        "class": "error",
+        "reason": "HTTP 500"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "pixiv.net",
+      "instance": "https://vx.maid.zone",
+      "verdict": "content",
+      "root": {
+        "url": "https://vx.maid.zone/",
+        "status": 200,
+        "ms": 1044,
+        "class": "content",
+        "reason": "HTTP 200, 51955 bytes, Home | vx.maid.zone"
+      },
+      "sample": {
+        "url": "https://vx.maid.zone/users/11",
+        "status": 200,
+        "ms": 1895,
+        "class": "content",
+        "reason": "HTTP 200, 54831 bytes, pixiv事務局 | vx.maid.zone"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "pixiv.net",
+      "instance": "https://vixipy.kogasa.tatar",
+      "verdict": "content",
+      "root": {
+        "url": "https://vixipy.kogasa.tatar/",
+        "status": 200,
+        "ms": 1631,
+        "class": "content",
+        "reason": "HTTP 200, 51961 bytes, Home | Kogasa&#39;s Vixipy"
+      },
+      "sample": {
+        "url": "https://vixipy.kogasa.tatar/users/11",
+        "status": 200,
+        "ms": 1165,
+        "class": "content",
+        "reason": "HTTP 200, 54844 bytes, pixiv事務局 | Kogasa&#39;s Vixipy"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "pixiv.net",
+      "instance": "https://vx2.maid.zone",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://vx2.maid.zone/",
+        "status": 200,
+        "ms": 711,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!",
+        "auto": true
+      },
+      "sample": {
+        "url": "https://vx2.maid.zone/users/11",
+        "status": 200,
+        "ms": 194,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!",
+        "auto": true
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "tenor.com",
+      "instance": "https://tenor.nadeko.net",
+      "verdict": "content",
+      "root": {
+        "url": "https://tenor.nadeko.net/",
+        "status": 200,
+        "ms": 497,
+        "class": "content",
+        "reason": "HTTP 200, 2674 bytes, Mezzo"
+      },
+      "sample": {
+        "url": "https://tenor.nadeko.net/view/hmm-suspect-gif-22611582",
+        "status": 200,
+        "ms": 580,
+        "class": "content",
+        "reason": "HTTP 200, 29679 bytes, Hmm Suspect GIF - Mezzo"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "tenor.com",
+      "instance": "https://tenor.fsky.io",
+      "verdict": "content",
+      "root": {
+        "url": "https://tenor.fsky.io/",
+        "status": 200,
+        "ms": 514,
+        "class": "content",
+        "reason": "HTTP 200, 2668 bytes, Mezzo"
+      },
+      "sample": {
+        "url": "https://tenor.fsky.io/view/hmm-suspect-gif-22611582",
+        "status": 200,
+        "ms": 535,
+        "class": "content",
+        "reason": "HTTP 200, 29658 bytes, Hmm Suspect GIF - Mezzo"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "tenor.com",
+      "instance": "https://mezzo.libre.tw",
+      "verdict": "content",
+      "root": {
+        "url": "https://mezzo.libre.tw/",
+        "status": 200,
+        "ms": 1215,
+        "class": "content",
+        "reason": "HTTP 200, 241437 bytes, Prouve ton humanité"
+      },
+      "sample": {
+        "url": "https://mezzo.libre.tw/view/hmm-suspect-gif-22611582",
+        "status": 200,
+        "ms": 468,
+        "class": "content",
+        "reason": "HTTP 200, 234297 bytes, Prouve ton humanité"
+      },
+      "source": "built-in"
     }
-  ]
+  ],
+  "addedSites": {
+    "generated": "2026-12-02T13:21:44.112Z",
+    "what": "The six sites added in 1.2.0 were asked with node tools/check-instances.js --only genius.com,goodreads.com,ultimate-guitar.com,soundcloud.com,pixiv.net,tenor.com after the first run of this file, with the same user agent, one request a second and the same classifier."
+  }
 }

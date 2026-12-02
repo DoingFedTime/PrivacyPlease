@@ -60,6 +60,19 @@
     return rules;
   }
 
+  // SoundCloud pages that need an account or that no front end has. Chrome compiles a pattern with RE2 and refuses one that comes to more than
+  // 2KB, which a single list of all these names does, so the names are cut into rules of five (checked with declarativeNetRequest.isRegexSupported).
+  const SOUNDCLOUD_OWN = ['you', 'stream', 'feed', 'discover', 'upload', 'settings', 'notifications', 'messages', 'pages', 'charts', 'logout', 'signin',
+    'jobs', 'terms-of-use', 'imprint', 'popular', 'mobile', 'download', 'people', 'creators', 'company'];
+  function soundcloudAllows() {
+    const rules = [];
+    for (let i = 0; i < SOUNDCLOUD_OWN.length; i += 5) {
+      rules.push({ allow: true, regex: '^https?://(?:www\\.|m\\.)?soundcloud\\.com/(?:' + SOUNDCLOUD_OWN.slice(i, i + 5).join('|') + ')(?:[/?#].*)?$' });
+    }
+    rules.push({ allow: true, regex: '^https?://(?:www\\.|m\\.)?soundcloud\\.com/search/.*$' });
+    return rules;
+  }
+
   const NITTER = ['https://nitter.tiekoetter.is', 'https://nitter.space', 'https://lightbrd.com'];
 
   // Shown on the card of a site that has `noPublicInstance`: it ships switched off, because no public instance of its front end
@@ -218,6 +231,88 @@
       trackParams: [],
       instances: ['https://safetwitch.darkness.services', 'https://safetwitch.ducks.party'],
       rules: [{ regex: '^https?://(?:www\\.)?twitch\\.tv(/.*)$', to: '{I}\\1' }]
+    },
+    {
+      key: 'genius.com', label: 'Genius', frontend: 'Intellectual and Dumb',
+      sample: '/Naughty-boy-la-la-la-lyrics',
+      hosts: ['genius.com', 'www.genius.com'],
+      optional: true, // added in 1.2: see Stack Overflow
+      track: '^https?://(?:www\\.)?genius\\.com/',
+      trackParams: [],
+      instances: ['https://intellectual.insprill.net', 'https://dumb.bloat.cat', 'https://dumb.artemislena.eu', 'https://intellectual.catsarch.com'],
+      // Song pages and album pages only: the artist pages, search and articles are not served the same way by both front ends.
+      rules: [
+        { regex: '^https?://(?:www\\.)?genius\\.com(/[^/?#]+-lyrics)([?#].*)?$', to: '{I}\\1\\2' },
+        { regex: '^https?://(?:www\\.)?genius\\.com(/albums/[^/?#]+/[^/?#]+)([?#].*)?$', to: '{I}\\1\\2' }
+      ]
+    },
+    {
+      key: 'goodreads.com', label: 'Goodreads', frontend: 'BiblioReads',
+      sample: '/book/show/4671.The_Great_Gatsby',
+      hosts: ['goodreads.com', 'www.goodreads.com'],
+      optional: true,
+      track: '^https?://(?:www\\.)?goodreads\\.com/',
+      trackParams: [],
+      instances: ['https://br.bloat.cat', 'https://biblioreads.ducks.party', 'https://biblioreads.utilibre.org', 'https://biblioreads.canine.tools'],
+      rules: [
+        { regex: '^https?://(?:www\\.)?goodreads\\.com(/(?:book/show|author/show|author/list|series|quotes|list/show)(?:[/?#].*)?)$', to: '{I}\\1' },
+        { regex: '^https?://(?:www\\.)?goodreads\\.com(/work/(?:editions|quotes|questions)(?:[/?#].*)?)$', to: '{I}\\1' },
+        { regex: '^https?://(?:www\\.)?goodreads\\.com/search\\?(?:[^#]*&)?q=([^&#]*)[^#]*', to: '{I}/search/\\1' }
+      ]
+    },
+    {
+      key: 'ultimate-guitar.com', label: 'Ultimate Guitar', frontend: 'Freetar',
+      sample: '/tab/oasis/wonderwall-chords-27596',
+      hosts: ['ultimate-guitar.com', 'www.ultimate-guitar.com', 'tabs.ultimate-guitar.com'],
+      optional: true,
+      track: '^https?://(?:www\\.|tabs\\.)?ultimate-guitar\\.com/',
+      trackParams: [],
+      instances: ['https://tabs.adast.dk', 'https://freetar.habedieeh.re', 'https://tabs.utilibre.org', 'https://freetar.de'],
+      // Chords, tabs, bass, drums and ukulele pages; Pro, Power and Official tabs, videos and the rest stay on Ultimate Guitar.
+      rules: [
+        { regex: '^https?://(?:www\\.|tabs\\.)?ultimate-guitar\\.com(/tab/[^/?#]+/[^/?#]+-(?:chords|tabs|bass|drums|ukulele)-[0-9]+)/?(?:[?#].*)?$', to: '{I}\\1' },
+        { regex: '^https?://(?:www\\.)?ultimate-guitar\\.com/search\\.php\\?(?:[^#]*&)?value=([^&#]*)[^#]*', to: '{I}/search?search_term=\\1' }
+      ]
+    },
+    {
+      key: 'soundcloud.com', label: 'SoundCloud', frontend: 'soundcloak',
+      sample: '/soundcloud',
+      hosts: ['soundcloud.com', 'www.soundcloud.com', 'm.soundcloud.com', 'on.soundcloud.com'],
+      optional: true,
+      track: '^https?://(?:www\\.|m\\.)?soundcloud\\.com/',
+      trackParams: ['si'],
+      instances: ['https://soundcloak.nadeko.net', 'https://sc2.maid.zone'],
+      // Pages that need an account (your stream, uploads, settings) and the typed searches stay on SoundCloud.
+      rules: soundcloudAllows().concat([
+        { regex: '^https?://(?:www\\.|m\\.)?soundcloud\\.com/search\\?(?:[^#]*&)?q=([^&#]*)[^#]*', to: '{I}/search?q=\\1' },
+        { regex: '^https?://on\\.soundcloud\\.com/([A-Za-z0-9]+)/?(?:[?#].*)?$', to: '{I}/on/\\1' },
+        { regex: '^https?://(?:www\\.|m\\.)?soundcloud\\.com(/[^/?#]+(?:/[^?#]*)?)([?#].*)?$', to: '{I}\\1\\2' }
+      ])
+    },
+    {
+      key: 'pixiv.net', label: 'Pixiv', frontend: 'Vixipy',
+      sample: '/users/11',
+      hosts: ['pixiv.net', 'www.pixiv.net'],
+      optional: true,
+      track: '^https?://(?:www\\.)?pixiv\\.net/',
+      trackParams: [],
+      instances: ['https://vx.maid.zone', 'https://vixipy.kogasa.tatar', 'https://vx2.maid.zone'],
+      // Artworks, users (with their illustrations and manga) and tags; a language folder such as /en/ is dropped.
+      rules: [
+        { regex: '^https?://(?:www\\.)?pixiv\\.net/(?:[a-z]{2}(?:_[a-z]{2})?/)?(artworks/[0-9]+)/?([?#].*)?$', to: '{I}/\\1\\2' },
+        { regex: '^https?://(?:www\\.)?pixiv\\.net/(?:[a-z]{2}(?:_[a-z]{2})?/)?(users/[0-9]+(?:/(?:illustrations|manga))?)/?([?#].*)?$', to: '{I}/\\1\\2' },
+        { regex: '^https?://(?:www\\.)?pixiv\\.net/(?:[a-z]{2}(?:_[a-z]{2})?/)?(tags/[^/?#]+(?:/(?:artworks|illustrations|manga|novels))?)/?([?#].*)?$', to: '{I}/\\1\\2' }
+      ]
+    },
+    {
+      key: 'tenor.com', label: 'Tenor', frontend: 'Mezzo',
+      sample: '/view/hmm-suspect-gif-22611582',
+      hosts: ['tenor.com', 'www.tenor.com'],
+      optional: true,
+      track: '^https?://(?:www\\.)?tenor\\.com/',
+      trackParams: [],
+      instances: ['https://tenor.nadeko.net', 'https://tenor.fsky.io'],
+      rules: [{ regex: '^https?://(?:www\\.)?tenor\\.com(/view/[^/?#]+)([?#].*)?$', to: '{I}\\1\\2' }]
     }
   ];
 
@@ -1025,6 +1120,25 @@
       u.searchParams.delete('lang');
       return 'https://' + lang + '.wikipedia.org' + u.pathname + u.search;
     },
+    'genius.com': (rest) => (/^\/(?:albums\/[^/?#]+\/[^/?#]+|[^/?#]+-lyrics)(?:[?#]|$)/.test(rest) ? hostUrl('genius.com', rest) : null),
+    'goodreads.com': (rest) => {
+      const m = /^\/search\/([^/?#]+)\/?$/.exec(rest);
+      return m ? hostUrl('www.goodreads.com', '/search?q=' + m[1]) : hostUrl('www.goodreads.com', rest);
+    },
+    'ultimate-guitar.com': (rest) => {
+      const u = new URL('https://x.invalid' + rest);
+      if (u.pathname === '/search') {
+        const q = u.searchParams.get('search_term');
+        return q === null ? null : 'https://www.ultimate-guitar.com/search.php?value=' + encodeURIComponent(q);
+      }
+      return u.pathname.startsWith('/tab/') ? hostUrl('tabs.ultimate-guitar.com', rest) : null;
+    },
+    'soundcloud.com': (rest) => {
+      const m = /^\/on\/([A-Za-z0-9]+)\/?$/.exec(rest);
+      return m ? hostUrl('on.soundcloud.com', '/' + m[1]) : hostUrl('soundcloud.com', rest);
+    },
+    'pixiv.net': (rest) => hostUrl('www.pixiv.net', rest),
+    'tenor.com': (rest) => (rest.startsWith('/view/') ? hostUrl('tenor.com', rest) : null),
     'tumblr.com': (rest) => {
       const m = /^\/([^/?#]+)(\/[^]*)?$/.exec(rest);
       if (!m) return hostUrl('www.tumblr.com', rest);
@@ -1086,7 +1200,9 @@
     'youtube.com': ['youtube', 'invidious'], 'twitter.com': ['twitter', 'nitter'], 'x.com': ['twitter', 'nitter'],
     'reddit.com': ['reddit', 'redlib'], 'google.com': ['search', 'searxng'], 'medium.com': ['medium', 'scribe'],
     'imgur.com': ['imgur', 'rimgo'], 'stackoverflow.com': ['stackOverflow', 'anonymousOverflow'],
-    'wikipedia.org': ['wikipedia', 'wikiless'], 'tumblr.com': ['tumblr', 'priviblur'], 'twitch.tv': ['twitch', 'safetwitch']
+    'wikipedia.org': ['wikipedia', 'wikiless'], 'tumblr.com': ['tumblr', 'priviblur'], 'twitch.tv': ['twitch', 'safetwitch'],
+    'genius.com': ['genius', 'dumb'], 'goodreads.com': ['goodreads', 'biblioReads'], 'ultimate-guitar.com': ['ultimateGuitar', 'freetar'],
+    'soundcloud.com': ['soundcloud', 'soundcloak'], 'pixiv.net': ['pixiv', 'vixipy'], 'tenor.com': ['tenor', 'mezzo']
   };
 
   const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);

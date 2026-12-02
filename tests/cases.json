@@ -171,6 +171,297 @@
       "from": "https://www.twitch.tv/somechannel",
       "to": "{I}/somechannel",
       "optional": true
+    },
+    {
+      "site": "genius.com",
+      "from": "https://genius.com/Naughty-boy-la-la-la-lyrics",
+      "to": "{I}/Naughty-boy-la-la-la-lyrics",
+      "optional": true
+    },
+    {
+      "site": "genius.com",
+      "from": "https://www.genius.com/Naughty-boy-la-la-la-lyrics?utm_source=x&a=1",
+      "to": "{I}/Naughty-boy-la-la-la-lyrics?a=1",
+      "optional": true
+    },
+    {
+      "site": "genius.com",
+      "from": "https://genius.com/albums/Naughty-boy/Hotel-cabana",
+      "to": "{I}/albums/Naughty-boy/Hotel-cabana",
+      "optional": true
+    },
+    {
+      "site": "genius.com",
+      "from": "https://genius.com/",
+      "to": null
+    },
+    {
+      "site": "genius.com",
+      "from": "https://genius.com/artists/Naughty-boy",
+      "to": null
+    },
+    {
+      "site": "genius.com",
+      "from": "https://genius.com/search?q=naughty",
+      "to": null
+    },
+    {
+      "site": "genius.com",
+      "from": "https://genius.com/Naughty-boy-la-la-la-annotated",
+      "to": null
+    },
+    {
+      "site": "genius.com",
+      "from": "https://genius.com/12345/Naughty-boy-la-la-la/Hush-dont-speak",
+      "to": null
+    },
+    {
+      "site": "goodreads.com",
+      "from": "https://www.goodreads.com/book/show/4671.The_Great_Gatsby",
+      "to": "{I}/book/show/4671.The_Great_Gatsby",
+      "optional": true
+    },
+    {
+      "site": "goodreads.com",
+      "from": "https://goodreads.com/author/show/3190.F_Scott_Fitzgerald?from_search=true",
+      "to": "{I}/author/show/3190.F_Scott_Fitzgerald?from_search=true",
+      "optional": true
+    },
+    {
+      "site": "goodreads.com",
+      "from": "https://www.goodreads.com/series/45175-the-hunger-games",
+      "to": "{I}/series/45175-the-hunger-games",
+      "optional": true
+    },
+    {
+      "site": "goodreads.com",
+      "from": "https://www.goodreads.com/search?utf8=%E2%9C%93&q=the+hobbit&search_type=books",
+      "to": "{I}/search/the+hobbit",
+      "optional": true
+    },
+    {
+      "site": "goodreads.com",
+      "from": "https://www.goodreads.com/",
+      "to": null
+    },
+    {
+      "site": "goodreads.com",
+      "from": "https://www.goodreads.com/user/show/1-x",
+      "to": null
+    },
+    {
+      "site": "goodreads.com",
+      "from": "https://www.goodreads.com/review/show/1",
+      "to": null
+    },
+    {
+      "site": "goodreads.com",
+      "from": "https://www.goodreads.com/book/shower",
+      "to": null
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "from": "https://tabs.ultimate-guitar.com/tab/oasis/wonderwall-chords-27596",
+      "to": "{I}/tab/oasis/wonderwall-chords-27596",
+      "optional": true
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "from": "https://www.ultimate-guitar.com/tab/oasis/wonderwall-ukulele-1357808",
+      "to": "{I}/tab/oasis/wonderwall-ukulele-1357808",
+      "optional": true
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "from": "https://www.ultimate-guitar.com/search.php?search_type=title&value=wonderwall",
+      "to": "{I}/search?search_term=wonderwall",
+      "optional": true
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "from": "https://tabs.ultimate-guitar.com/tab/oasis/wonderwall-power-308536",
+      "to": null
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "from": "https://tabs.ultimate-guitar.com/tab/oasis/wonderwall-pro-1",
+      "to": null
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "from": "https://tabs.ultimate-guitar.com/tab/oasis/wonderwall-video-781155",
+      "to": null
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "from": "https://www.ultimate-guitar.com/",
+      "to": null
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "from": "https://www.ultimate-guitar.com/explore",
+      "to": null
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "from": "https://www.ultimate-guitar.com/search.php",
+      "to": null
+    },
+    {
+      "site": "soundcloud.com",
+      "from": "https://soundcloud.com/soundcloud",
+      "to": "{I}/soundcloud",
+      "optional": true
+    },
+    {
+      "site": "soundcloud.com",
+      "from": "https://m.soundcloud.com/soundcloud/sets/foo?si=abc&utm_source=clipboard",
+      "to": "{I}/soundcloud/sets/foo",
+      "optional": true
+    },
+    {
+      "site": "soundcloud.com",
+      "from": "https://on.soundcloud.com/boiKDP46fayYDoVK9",
+      "to": "{I}/on/boiKDP46fayYDoVK9",
+      "optional": true
+    },
+    {
+      "site": "soundcloud.com",
+      "from": "https://soundcloud.com/tags/house",
+      "to": "{I}/tags/house",
+      "optional": true
+    },
+    {
+      "site": "soundcloud.com",
+      "from": "https://soundcloud.com/search?q=cats",
+      "to": "{I}/search?q=cats",
+      "optional": true
+    },
+    {
+      "site": "soundcloud.com",
+      "from": "https://soundcloud.com/",
+      "to": null
+    },
+    {
+      "site": "soundcloud.com",
+      "from": "https://soundcloud.com/you/likes",
+      "to": null
+    },
+    {
+      "site": "soundcloud.com",
+      "from": "https://soundcloud.com/stream",
+      "to": null
+    },
+    {
+      "site": "soundcloud.com",
+      "from": "https://soundcloud.com/discover/sets/x",
+      "to": null
+    },
+    {
+      "site": "soundcloud.com",
+      "from": "https://soundcloud.com/search/sounds?q=cats",
+      "to": null
+    },
+    {
+      "site": "soundcloud.com",
+      "from": "https://soundcloud.com/settings/account",
+      "to": null
+    },
+    {
+      "site": "soundcloud.com",
+      "from": "https://soundcloud.com/upload",
+      "to": null
+    },
+    {
+      "site": "pixiv.net",
+      "from": "https://www.pixiv.net/en/artworks/152741802",
+      "to": "{I}/artworks/152741802",
+      "optional": true
+    },
+    {
+      "site": "pixiv.net",
+      "from": "https://www.pixiv.net/artworks/152741802",
+      "to": "{I}/artworks/152741802",
+      "optional": true
+    },
+    {
+      "site": "pixiv.net",
+      "from": "https://www.pixiv.net/zh_tw/users/11/illustrations?p=2",
+      "to": "{I}/users/11/illustrations?p=2",
+      "optional": true
+    },
+    {
+      "site": "pixiv.net",
+      "from": "https://pixiv.net/ja/tags/cat",
+      "to": "{I}/tags/cat",
+      "optional": true
+    },
+    {
+      "site": "pixiv.net",
+      "from": "https://www.pixiv.net/",
+      "to": null
+    },
+    {
+      "site": "pixiv.net",
+      "from": "https://www.pixiv.net/en/",
+      "to": null
+    },
+    {
+      "site": "pixiv.net",
+      "from": "https://www.pixiv.net/en/users/11/bookmarks/artworks",
+      "to": null
+    },
+    {
+      "site": "pixiv.net",
+      "from": "https://www.pixiv.net/ranking.php",
+      "to": null
+    },
+    {
+      "site": "pixiv.net",
+      "from": "https://www.pixiv.net/novel/show.php?id=1",
+      "to": null
+    },
+    {
+      "site": "pixiv.net",
+      "from": "https://www.pixiv.net/artworks/abc",
+      "to": null
+    },
+    {
+      "site": "tenor.com",
+      "from": "https://tenor.com/view/hmm-suspect-gif-22611582",
+      "to": "{I}/view/hmm-suspect-gif-22611582",
+      "optional": true
+    },
+    {
+      "site": "tenor.com",
+      "from": "https://www.tenor.com/view/a-on-the-test-gif-16733124990588327175?utm_source=x",
+      "to": "{I}/view/a-on-the-test-gif-16733124990588327175",
+      "optional": true
+    },
+    {
+      "site": "tenor.com",
+      "from": "https://tenor.com/",
+      "to": null
+    },
+    {
+      "site": "tenor.com",
+      "from": "https://tenor.com/search/cat-gifs",
+      "to": null
+    },
+    {
+      "site": "tenor.com",
+      "from": "https://tenor.com/de/view/x-gif-1",
+      "to": null
+    },
+    {
+      "site": "tenor.com",
+      "from": "https://media.tenor.com/abc/x.gif",
+      "to": null
+    },
+    {
+      "site": "tenor.com",
+      "from": "https://tenor.com/view/",
+      "to": null
     }
   ]
 }

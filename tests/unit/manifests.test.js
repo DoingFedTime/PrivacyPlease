@@ -32,14 +32,16 @@ test('no update address and no extra identity fields', () => {
 const ANY_SITE = '*://*/*';
 
 // The sites added after the published 1.0.x versions. Each is an optional permission, asked for from a button in Options.
-const ADDED_AFTER_1_0 = ['wikipedia.org', 'stackoverflow.com', 'tumblr.com', 'twitch.tv'];
+const ADDED_AFTER_1_0 = ['wikipedia.org', 'stackoverflow.com', 'tumblr.com', 'twitch.tv', 'genius.com', 'goodreads.com', 'ultimate-guitar.com', 'soundcloud.com', 'pixiv.net', 'tenor.com'];
 
 test('host permissions are exactly the hosts the site table needs, and the sites added after 1.0.x are asked for from a button', () => {
   assert.deepEqual(PP.SITES.filter((s) => s.optional).map((s) => s.key).sort(), ADDED_AFTER_1_0.slice().sort());
   for (const m of [chrome, firefox]) {
     assert.deepEqual([...m.host_permissions].sort(), PP.requiredPatterns().sort());
     assert.deepEqual([...m.optional_host_permissions].sort(), PP.optionalPatterns().concat(PP.instancePatterns(), [ANY_SITE]).sort());
-    assert.deepEqual(PP.optionalPatterns().sort(), ['*://*.tumblr.com/*', '*://*.wikipedia.org/*', '*://stackoverflow.com/*', '*://tumblr.com/*', '*://twitch.tv/*', '*://www.stackoverflow.com/*', '*://www.twitch.tv/*']);
+    assert.deepEqual(PP.optionalPatterns().sort(), ['*://*.tumblr.com/*', '*://*.wikipedia.org/*', '*://genius.com/*', '*://goodreads.com/*', '*://m.soundcloud.com/*', '*://on.soundcloud.com/*', '*://pixiv.net/*', '*://soundcloud.com/*', '*://stackoverflow.com/*',
+      '*://tabs.ultimate-guitar.com/*', '*://tenor.com/*', '*://tumblr.com/*', '*://twitch.tv/*', '*://ultimate-guitar.com/*', '*://www.genius.com/*', '*://www.goodreads.com/*', '*://www.pixiv.net/*', '*://www.soundcloud.com/*',
+      '*://www.stackoverflow.com/*', '*://www.tenor.com/*', '*://www.twitch.tv/*', '*://www.ultimate-guitar.com/*']);
     for (const key of ADDED_AFTER_1_0) {
       assert.equal(m.host_permissions.some((h) => h.includes(key.split('.')[0])), false, key + ': an update must not add a warning');
     }

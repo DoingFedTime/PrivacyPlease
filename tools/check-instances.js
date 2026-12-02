@@ -4,10 +4,11 @@
  * Probes the instances in src/js/core.js (and optionally more addresses) the way a person would meet them, and records
  * whether each one serves content. Run it by hand before a release; the extension never does this and never fetches a list.
  *
- *   node tools/check-instances.js [--extra file.json] [--out file.json] [--timeout ms]
+ *   node tools/check-instances.js [--extra file.json] [--out file.json] [--timeout ms] [--only site.key,site.key]
  *
  * --extra   a JSON object { "<site key>": ["https://instance", ...] } of further addresses to probe for those sites
  * --out     where to write the result (default tools/results/instances-<date>.json)
+ * --only    ask only the sites with these keys (for example genius.com,tenor.com), for a site that was added since the last full run
  *
  * Per instance it makes two plain GET requests, one second apart from any other request: the home page and one sample page
  * of the kind the extension sends people to. No cookies, no login, a common browser user agent with nothing personal in it.
@@ -88,9 +89,12 @@ async function main() {
   const day = new Date().toISOString().slice(0, 10);
   const out = opt('--out', path.join(__dirname, 'results', 'instances-' + day + '.json'));
 
+  const only = opt('--only') ? opt('--only').split(',').map((k) => k.trim()).filter(Boolean) : null;
+  const unknown = (only || []).filter((k) => !PP.SITES.some((s) => s.key === k));
+  if (unknown.length) { console.error('Not a site key: ' + unknown.join(', ')); process.exit(1); }
   const work = [];
   const seen = new Set();
-  for (const site of PP.SITES) {
+  for (const site of PP.SITES.filter((s) => !only || only.includes(s.key))) {
     const builtin = new Set(site.instances);
     for (const url of site.instances.concat(extra[site.key] || [])) {
       const base = PP.normalizeInstance(url);

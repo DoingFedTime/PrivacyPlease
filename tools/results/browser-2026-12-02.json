@@ -227,6 +227,127 @@
       "site": "twitch.tv",
       "instance": "https://twitch.sudovanilla.org",
       "reading": "broken"
+    },
+    {
+      "site": "genius.com",
+      "instance": "https://intellectual.insprill.net",
+      "reading": "loads"
+    },
+    {
+      "site": "genius.com",
+      "instance": "https://dumb.bloat.cat",
+      "reading": "loads"
+    },
+    {
+      "site": "genius.com",
+      "instance": "https://dumb.artemislena.eu",
+      "reading": "loads"
+    },
+    {
+      "site": "genius.com",
+      "instance": "https://intellectual.catsarch.com",
+      "reading": "loads"
+    },
+    {
+      "site": "goodreads.com",
+      "instance": "https://br.bloat.cat",
+      "reading": "loads"
+    },
+    {
+      "site": "goodreads.com",
+      "instance": "https://biblioreads.ducks.party",
+      "reading": "loads"
+    },
+    {
+      "site": "goodreads.com",
+      "instance": "https://biblioreads.utilibre.org",
+      "reading": "loads"
+    },
+    {
+      "site": "goodreads.com",
+      "instance": "https://biblioreads.eu.org",
+      "reading": "needs a person"
+    },
+    {
+      "site": "goodreads.com",
+      "instance": "https://biblioreads.canine.tools",
+      "reading": "loads"
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "instance": "https://tabs.adast.dk",
+      "reading": "loads"
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "instance": "https://freetar.habedieeh.re",
+      "reading": "loads"
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "instance": "https://tabs.utilibre.org",
+      "reading": "loads"
+    },
+    {
+      "site": "ultimate-guitar.com",
+      "instance": "https://freetar.de",
+      "reading": "loads"
+    },
+    {
+      "site": "soundcloud.com",
+      "instance": "https://soundcloak.nadeko.net",
+      "reading": "loads"
+    },
+    {
+      "site": "soundcloud.com",
+      "instance": "https://sc2.maid.zone",
+      "reading": "loads"
+    },
+    {
+      "site": "soundcloud.com",
+      "instance": "https://sc1.maid.zone",
+      "reading": "broken"
+    },
+    {
+      "site": "soundcloud.com",
+      "instance": "https://sc3.maid.zone",
+      "reading": "broken"
+    },
+    {
+      "site": "soundcloud.com",
+      "instance": "https://soundcloak.tijn.dev",
+      "reading": "broken"
+    },
+    {
+      "site": "pixiv.net",
+      "instance": "https://vx.maid.zone",
+      "reading": "loads"
+    },
+    {
+      "site": "pixiv.net",
+      "instance": "https://vixipy.kogasa.tatar",
+      "reading": "loads"
+    },
+    {
+      "site": "pixiv.net",
+      "instance": "https://vx2.maid.zone",
+      "reading": "passes after a bot check"
+    },
+    {
+      "site": "tenor.com",
+      "instance": "https://tenor.nadeko.net",
+      "reading": "loads"
+    },
+    {
+      "site": "tenor.com",
+      "instance": "https://tenor.fsky.io",
+      "reading": "loads"
+    },
+    {
+      "site": "tenor.com",
+      "instance": "https://mezzo.libre.tw",
+      "reading": "needs a person"
     }
-  ]
+  ],
+  "added": "The six sites added in 1.2.0 (Genius, Goodreads, Ultimate Guitar, SoundCloud, Pixiv, Tenor) were read the same way later on 2026-12-02. biblioreads.eu.org, sc1.maid.zone, sc3.maid.zone, soundcloak.tijn.dev and mezzo.libre.tw are in the reading but not in the lists: the first and the last asked for a person, the three SoundCloud ones answered \"resolve: got status code 429\" (SoundCloud turning the front end away)."
 }
