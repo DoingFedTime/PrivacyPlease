@@ -212,7 +212,7 @@
       optional: true, // added after 1.0.x: see Stack Overflow
       track: '^https?://(?:www\\.)?twitch\\.tv/',
       trackParams: [],
-      instances: ['https://safetwitch.darkness.services', 'https://safetwitch.ducks.party', 'https://twitch.sudovanilla.org'],
+      instances: ['https://safetwitch.darkness.services', 'https://safetwitch.ducks.party'],
       rules: [{ regex: '^https?://(?:www\\.)?twitch\\.tv(/.*)$', to: '{I}\\1' }]
     }
   ];
