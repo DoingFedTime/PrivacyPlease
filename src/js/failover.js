@@ -11,6 +11,7 @@
     maxTries: 5,               // instances tried for one page ...
     budgetMs: 12000,           // ... but no new one is started once this long has gone by, so the wait before the original opens is bounded
     freshOkMs: 5 * 60 * 1000,  // an instance that answered this recently is opened at once, without asking again
+    maxProbedLink: 8192,       // a link longer than this is sent to the front end without asking it first: it is not what a person opened, and a front end answers it with an error that says nothing about itself
     noteMs: 1800,              // how long the page stays on the screen to say what happened before it opens the original
     loopHops: 3,               // this many hand-offs of one tab within loopMs mean the instance sends the tab back to the original
     loopMs: 10000
@@ -31,6 +32,7 @@
     if (h.state === 'content') return age <= PP.HEALTH_MAX_AGE_MS ? 0 : 1;
     if (h.state === 'challenge' && h.auto) return age <= PP.HEALTH_MAX_AGE_MS ? 0.5 : 1;
     if (h.state === 'redirects') return 1;
+    if (age < 0) return 1;   // the clock was set back: what was seen then says nothing about now
     if (age < PP.backoffMs(h.fails)) return Infinity;
     return age <= PP.HEALTH_MAX_AGE_MS ? 2 : 1;
   }
@@ -94,6 +96,8 @@
       const late = picked.left.includes(instance);
       return { instance, to: PP.resolve(r.cleaned, withInstance(active, site.key, instance)).to, fresh: fresh(instance) && !late, late };
     }).filter((c) => c.to);
+    // An address this long is passed on without a probe and without anything being remembered about the instance.
+    if (url.length > LIMITS.maxProbedLink && candidates.length) candidates.splice(0, candidates.length, Object.assign({}, candidates[0], { fresh: true, late: false }));
     const left = picked.left.map((instance) => ({ instance, state: health[instance].state, reason: health[instance].reason, ago: secondsAgo(health[instance].at, now) }));
     return { site: { key: site.key, label: site.label, frontend: site.frontend, custom: false }, original: r.cleaned, candidates, left };
   }

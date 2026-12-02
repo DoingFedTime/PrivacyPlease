@@ -155,6 +155,9 @@ test('the browser is asked for permissions in three places, the setup page, the 
   assert.match(popup, /getElementById\('access-allow'\)\.addEventListener\('click'/);
   assert.equal((popup.match(/permissions\.request/g) || []).length, 1);
   assert.match(popup, /origins: readPatterns/);
+  // Firefox refuses a request that does not come straight from the click: nothing may be awaited between the start of the handler and the request
+  const handler = popup.slice(popup.indexOf("getElementById('access-allow')"), popup.indexOf('permissions.request'));
+  assert.equal(/\bawait\b/.test(handler), false, 'nothing is awaited before the popup asks the browser');
   const welcome = read('js/welcome.js');
   assert.match(welcome, /\$\('read-btn'\)\.addEventListener\('click'[^]*ask\(PP\.instancePatterns\(\)\)/);
   assert.match(welcome, /\$\('sites-btn'\)\.addEventListener\('click'[^]*ask\(PP\.optionalPatterns\(\)\)/);

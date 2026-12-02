@@ -31,7 +31,7 @@ async function show() {
   $('read-state').textContent = r === read.length ? 'Allowed. A front end that shows an error, a bot check or a parking page is skipped.'
     : r ? 'Allowed for ' + r + ' of ' + read.length + ' front end servers.' : 'Not allowed yet.';
   $('sites-btn').hidden = s === sites.length;
-  $('sites-state').textContent = s === sites.length ? 'Allowed. These sites are redirected.' : s ? 'Allowed for some of the extra sites.' : 'Not allowed yet: those sites open normally.';
+  $('sites-state').textContent = s === sites.length ? 'Allowed. Links to these sites can now be redirected.' : s ? 'Allowed for some of the extra sites.' : 'Not allowed yet: those sites open normally.';
 }
 
 $('read-btn').addEventListener('click', async () => {
@@ -39,7 +39,7 @@ $('read-btn').addEventListener('click', async () => {
   show();
 });
 $('sites-btn').addEventListener('click', async () => {
-  try { say((await ask(PP.optionalPatterns())) ? 'Done. The extra sites are redirected.' : 'Not allowed. Links to those sites open normally. You can allow each site later in Options.', false); } catch (err) { say('Could not ask: ' + err.message, true); }
+  try { say((await ask(PP.optionalPatterns())) ? 'Done. Links to the extra sites can now be redirected (a site that ships switched off, like Stack Overflow, still needs its own switch).' : 'Not allowed. Links to those sites open normally. You can allow each site later in Options.', false); } catch (err) { say('Could not ask: ' + err.message, true); }
   show();
 });
 $('options-btn').addEventListener('click', async () => {

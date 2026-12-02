@@ -17,6 +17,7 @@ const REVISION_KEY = 'frontendRevision'; // the lists of front ends these settin
 const PICKS_KEY = 'picks';             // the instance each Random site uses in this browser session (storage.session)
 const FRESH_KEY = 'freshOk';           // instance -> time a page opened through it last answered, so that it is not asked again at once (storage.session)
 const LAST_DAILY_KEY = 'lastDailyCheck';
+const MAX_LINK_LEN = 1048576;         // the longest address the page that opens a front end is given
 const DAILY_ALARM = 'ppDailyCheck';
 const LEGACY_KEYS = ['redirectSettings', 'extensionEnabled', 'siteSettings'];
 let settings = PP.defaultSettings();
@@ -494,7 +495,7 @@ listen('runtime.onMessage', api.runtime.onMessage, (message, sender, sendRespons
     if (['failoverPlan', 'recordUse', 'openOriginalAfterFailure'].includes(message.action) && sender.frameId > 0) throw new Error('Not from a frame');
     if (message.action === 'failoverPlan') {
       const { url, skip } = message.data || {};
-      if (typeof url !== 'string' || url.length > 1048576) throw new Error('Not an address');
+      if (typeof url !== 'string' || url.length > MAX_LINK_LEN) throw new Error('Not an address');
       await tabsLoaded;
       if (sender.tab && Number.isInteger(sender.tab.id) && !(Array.isArray(skip) && skip.length)) { delete tabState.tried[sender.tab.id]; delete tabState.notes[sender.tab.id]; }
       return PPFailover.plan(url, settings, active, health, Date.now(), { fresh: freshOk, skip: Array.isArray(skip) ? skip.filter((x) => typeof x === 'string') : [] });

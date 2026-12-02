@@ -16,7 +16,7 @@ def run(drv, mock, ck):
     opts = c.options(drv)
     c.enable_all(opts)
     keys = [k for k in opts.eval('return PP.SITES.filter((s) => s.optional).map((s) => s.key)') if k != 'wikipedia.org']
-    ck.eq(sorted(keys), ['stackoverflow.com', 'tumblr.com', 'twitch.tv'], 'the optional sites besides Wikipedia')
+    ck.eq(sorted(keys), ['genius.com', 'goodreads.com', 'pixiv.net', 'soundcloud.com', 'stackoverflow.com', 'tenor.com', 'tumblr.com', 'twitch.tv', 'ultimate-guitar.com'], 'the optional sites besides Wikipedia')
     defaults = opts.eval('return Object.fromEntries(PP.SITES.map((s) => [s.key, s.instances[0]]))')
     first = defaults['youtube.com']
     cases = [x for x in c.load_cases() if x['site'] in keys]
@@ -34,7 +34,7 @@ def run(drv, mock, ck):
             ck.ok(key in text and 'open normally' in text, f'{key}: it says what the permission is for: {text}')
         pop = c.popup(drv)
         lines = pop.eval('return [...document.querySelectorAll("#sites-list li")].map((li) => li.textContent)')
-        ck.ok(all(any('needs permission' in t for t in lines if label in t) for label in ('Stack Overflow', 'Tumblr', 'Twitch')), 'the popup says each of them needs permission')
+        ck.ok(all(any('needs permission' in t for t in lines if label in t) for label in ('Stack Overflow', 'Tumblr', 'Twitch', 'Genius', 'Goodreads', 'Ultimate Guitar', 'SoundCloud', 'Pixiv', 'Tenor')), 'the popup says each of them needs permission')
         pop.close()
         if drv.name != 'firefox':
             ck.section('Allowing them (Chromium cannot answer the permission prompt headless; run with --grant-optional for the state after allowing)')

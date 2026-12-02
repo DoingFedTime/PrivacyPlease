@@ -135,6 +135,18 @@ test('one failure, the same instance failing again and again, and a recovery, as
   assert.equal(mem[YT[0]].fails, 1, 'and a failure long after the last one starts the count again');
 });
 
+test('naming an instance five times in one message is one more failure, and a clock set back does not hold an instance in back-off', () => {
+  const known = PP.knownInstances(defaults());
+  const five = Array.from({ length: 5 }, () => ({ url: YT[0], state: 'down', reason: 'x', ms: 1 }));
+  assert.equal(PP.mergeHealth({}, five, NOW, 'use', known)[YT[0]].fails, 1, 'from nothing');
+  const once = PP.mergeHealth({}, five.slice(0, 1), NOW, 'use', known);
+  assert.equal(PP.mergeHealth(once, five, NOW + 1000, 'use', known)[YT[0]].fails, 2, 'from one failure before');
+  const future = { [YT[0]]: use('down', NOW + 5 * 3600 * 1000, { fails: 4 }) };
+  assert.equal(F.standing(future[YT[0]], NOW), 1, 'what was seen "in the future" says nothing about now');
+  assert.deepEqual(F.order(site('youtube.com'), cfgOf(defaults()), future, NOW).left, []);
+  assert.equal(PP.mergeHealth(future, [{ url: YT[0], state: 'down', reason: 'x', ms: 1 }], NOW, 'use', known)[YT[0]].fails, 1, 'and does not count toward the next failure');
+});
+
 test('one instance failing says nothing about the others, and a check does not add to the count of real use', () => {
   const known = PP.knownInstances(defaults());
   let mem = PP.mergeHealth({}, [{ url: YT[0], state: 'down', reason: 'x', ms: 1 }, { url: YT[1], state: 'content', reason: 'x', ms: 1 }], NOW, 'use', known);
@@ -219,6 +231,17 @@ test('an instance that answered a moment ago and failed since is not opened at o
   assert.equal(plan.candidates[4].fresh, false);
 });
 
+test('a link of more than 8 KB goes to the first instance without being probed, so a web page cannot use it to make an instance look broken', () => {
+  const s = defaults();
+  const long = VIDEO + '&x=' + 'a'.repeat(F.LIMITS.maxProbedLink);
+  const plan = F.plan(long, s, activeOf(s), {}, NOW);
+  assert.deepEqual(plan.candidates.map((c) => [c.instance, c.fresh]), [[YT[0], true]]);
+  assert.ok(plan.candidates[0].to.startsWith(YT[0] + '/watch?v=abc123'));
+  const back = F.plan(long, s, activeOf(s), { [YT[0]]: use('down', NOW - 5000, { fails: 1 }) }, NOW);
+  assert.equal(back.candidates[0].instance, YT[1], 'an instance in back-off is still passed over');
+  assert.equal(F.plan(VIDEO, s, activeOf(s), {}, NOW).candidates.length, 5, 'and an ordinary link is probed as before');
+});
+
 test('an instance that answered in the last five minutes is marked fresh, so the page opens it at once', () => {
   const s = defaults();
   const plan = F.plan(VIDEO, s, activeOf(s), {}, NOW, { fresh: { [YT[0]]: NOW - 4 * MIN, [YT[1]]: NOW - 6 * MIN } });
@@ -250,17 +273,21 @@ test('a custom redirect has one candidate, its target', () => {
   assert.deepEqual(plan.candidates.map((c) => [c.instance, c.to]), [['https://breeze.example.net/fan', 'https://breeze.example.net/fan/wiki/Luke']]);
 });
 
-test('a plan never offers an address that the rules would redirect again', () => {
+test('a plan never offers an address that the rules would redirect again, for a link of every site', () => {
+  const cases = require('../cases.json').cases;
+  let sites = 0;
   for (const s of PP.SITES) {
     const settings = defaults();
     settings.siteSettings[s.key].enabled = true;
-    const sample = { 'youtube.com': VIDEO, 'twitter.com': 'https://twitter.com/jack', 'x.com': 'https://x.com/jack', 'reddit.com': 'https://www.reddit.com/r/privacy', 'google.com': 'https://www.google.com/search?q=cats',
-      'translate.google.com': 'https://translate.google.com/?sl=en&tl=de&text=hi' }[s.key];
-    if (!sample) continue;
+    const sample = (cases.find((c) => c.site === s.key && c.to !== null) || {}).from;
+    assert.ok(sample, s.key + ' has a link in tests/cases.json that is redirected');
     const plan = F.plan(sample, settings, activeOf(settings), {}, NOW);
-    assert.ok(plan.candidates.length > 0, s.key);
+    assert.ok(plan.candidates.length >= Math.min(2, s.instances.length), s.key + ': ' + plan.candidates.length + ' candidates');
+    assert.equal(plan.candidates.length, Math.min(s.instances.length, F.LIMITS.maxTries), s.key);
     for (const c of plan.candidates) assert.equal(PP.computeRedirect(c.to, settings), null, c.to);
+    sites++;
   }
+  assert.equal(sites, PP.SITES.length);
 });
 
 // ---- judging one probe ----

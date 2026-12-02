@@ -63,7 +63,7 @@
   // SoundCloud pages that need an account or that no front end has. Chrome compiles a pattern with RE2 and refuses one that comes to more than
   // 2KB, which a single list of all these names does, so the names are cut into rules of five (checked with declarativeNetRequest.isRegexSupported).
   const SOUNDCLOUD_OWN = ['you', 'stream', 'feed', 'discover', 'upload', 'settings', 'notifications', 'messages', 'pages', 'charts', 'logout', 'signin',
-    'jobs', 'terms-of-use', 'imprint', 'popular', 'mobile', 'download', 'people', 'creators', 'company'];
+    'jobs', 'terms-of-use', 'imprint', 'popular', 'mobile', 'download', 'people', 'creators', 'company', 'go', 'pro', 'connect', 'legal', 'apps', 'help'];
   function soundcloudAllows() {
     const rules = [];
     for (let i = 0; i < SOUNDCLOUD_OWN.length; i += 5) {
@@ -894,7 +894,8 @@
    */
   function mergeHealth(previous, results, now, src, known) {
     if (!Array.isArray(results) || results.length > 200) throw new Error('Not a list of check results');
-    const out = normalizeHealth(previous, now, known);
+    const base = normalizeHealth(previous, now, known);
+    const out = Object.assign({}, base);
     for (const r of results) {
       if (!isObjectValue(r) || !isInstanceAddress(r.url) || (known && !known.has(r.url)) || !HEALTH_STATES.includes(r.state)) {
         throw new Error('Not a usable check result: ' + clip(isObjectValue(r) ? r.url : r));
@@ -903,8 +904,9 @@
       if (src === 'use') entry.src = 'use';
       if (r.state === 'challenge' && r.auto === true) entry.auto = true;
       if (isFailure(entry)) {
-        const was = out[r.url];
-        const before = was && isFailure(was) && now - was.at <= FAIL_FORGET_MS ? was.fails : 0;
+        // counted against what was known before this call, so that one message naming an instance five times is one more failure, not five
+        const was = base[r.url];
+        const before = was && isFailure(was) && now - was.at >= 0 && now - was.at <= FAIL_FORGET_MS ? was.fails : 0;
         entry.fails = Math.min(src === 'use' ? before + 1 : Math.max(before, 1), MAX_FAILS);
       }
       out[r.url] = entry;

@@ -184,12 +184,15 @@ document.getElementById('selfcheck-btn').addEventListener('click', async () => {
 });
 document.getElementById('notice-details').addEventListener('click', openOptions);
 // The note is spent when the button is pressed, whatever the browser's answer: a Chrome popup closes while the prompt is up, so the note
-// cannot wait for it. Declining leaves everything working as before, and Options has the same button.
+// cannot wait for it. Declining leaves everything working as before, and Options has the same button. The request is made in the same turn as the
+// click, with nothing awaited before it, because Firefox refuses a request that does not come straight from the click.
 document.getElementById('access-allow').addEventListener('click', async () => {
   try {
     if (!navigator.userActivation || !navigator.userActivation.isActive) throw new Error('Access can only be requested from a click');
-    await send('dismissAccessNote');
-    const granted = await api.permissions.request({ origins: readPatterns });
+    const spent = send('dismissAccessNote').catch(() => {});
+    const asking = api.permissions.request({ origins: readPatterns });
+    await spent;
+    const granted = await asking;
     accessResult.textContent = granted ? 'Done. A front end that is down is skipped.' : 'Not allowed. Privacy Please keeps working as before; you can allow this in Options.';
     accessResult.hidden = false;
     document.querySelector('#access-note .notice-actions').hidden = true;
