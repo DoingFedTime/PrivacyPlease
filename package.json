@@ -1,0 +1,13 @@
+{
+  "name": "privacy-please",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "test": "node --test \"tests/unit/*.test.js\"",
+    "check-instances": "node tools/check-instances.js",
+    "browser-check": "node tools/browser-check.js",
+    "release-gate": "node tools/release-gate.js",
+    "build": "./build.sh",
+    "build:release": "./build.sh --release"
+  }
+}

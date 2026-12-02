@@ -18,6 +18,7 @@ Earlier releases: see `store-assets/release-notes.txt`.
 - The popup shows what happened to a tab and has "Try another front end".
 - An optional daily check of the front ends (off by default, never switched on by a settings file).
 - A release gate: `./build.sh --release` builds nothing when the default instance of a site that ships switched on does not show its page in the latest browser reading.
+- `tools/browser-check.js` (`npm run browser-check`) makes that browser reading itself: it opens every instance of the site table on its sample page in a headless Chrome with a new profile, one at a time, and writes `tools/results/browser-<date>.json`.
 - The instance check in Options moved to `probe.js`, which the new page and the daily check share.
 
 - A setup page opens once after a new install. Its first step, recommended and in plain words, asks the browser (from a click, as an optional permission, so there is no install or update warning) for access to read the answers of the front ends; its second turns on the ten sites that need a permission. People who update from before 1.2 get no tab but one note in the popup with the first button, shown until it is answered (the note is spent when the button is pressed, whatever the answer) and kept as `accessNote` in storage. Whether this start is an install or an update is read from the saved settings and the version stamp `seenVersion`, not only from the browser's install event, which says "install" for an add-on loaded by hand.

@@ -1,353 +1,403 @@
 {
   "generated": "2026-12-02",
-  "what": "What a person meets, read in a browser: each built-in instance opened on a page of the kind the extension sends people to (Chrome 157, headless, fresh profile, an ordinary user agent, up to 25 seconds, waiting for the text of the real page). The plain check in instances-2026-12-02.json reads a bot check page (Anubis, Cloudflare, and the like) as a bot check even where a browser passes it, and the other way round, so the order of the lists for YouTube, Reddit and Google Search follows this reading.",
+  "what": "What a person meets, read in a browser by tools/browser-check.js: each instance opened on a page of the kind the extension sends people to (a headless Chrome with a new profile, an ordinary user agent, a context of its own for every address, up to 25 seconds, waiting for the text of the real page). The plain check in instances-<date>.json reads a bot check page (Anubis, Cloudflare, and the like) as a bot check even where a browser passes it, and the other way round.",
+  "browser": "Chrome/157.0.8103.78",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
   "readings": {
     "loads": "the sample page showed",
     "passes after a bot check": "the sample page showed after an automatic check of a few seconds",
     "needs a person": "a check that the browser could not pass (an image or button to answer) came first",
-    "broken": "the page loaded but the sample page did not show (an error or the home page)"
+    "broken": "the page loaded but the sample page did not show (an error or the home page), or the address did not answer"
   },
   "results": [
     {
       "site": "youtube.com",
       "instance": "https://invidious.tiekoetter.com",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 2
     },
     {
       "site": "youtube.com",
       "instance": "https://inv.nadeko.net",
-      "reading": "loads"
+      "reading": "passes after a bot check",
+      "seconds": 3
     },
     {
       "site": "youtube.com",
       "instance": "https://yewtu.be",
-      "reading": "needs a person"
+      "reading": "needs a person",
+      "seconds": 25,
+      "note": "Verifying your browser…: Checking your browser Automated verification failed. If you can't pass the test, whitelist your extensions on this "
     },
     {
       "site": "youtube.com",
       "instance": "https://yt.chocolatemoo53.com",
-      "reading": "needs a person"
+      "reading": "needs a person",
+      "seconds": 25,
+      "note": "Invidious: Invidious Please complete this check to confirm you are not a bot. Choose how to verify: AUTOMATIC CHECK HCAPTCHA VISUAL PUZZLE T"
     },
     {
       "site": "youtube.com",
       "instance": "https://invidious.nerdvpn.de",
-      "reading": "needs a person"
+      "reading": "needs a person",
+      "seconds": 25,
+      "note": "Invidious - search: Gandalf is checking your connection VERIFICATION STEP 2 / 2 Please complete the security check to proceed I'm not a robo"
     },
     {
       "site": "music.youtube.com",
       "instance": "https://beatbump.io",
-      "reading": "needs a person"
+      "reading": "needs a person",
+      "seconds": 25,
+      "note": "Just a moment...: beatbump.io Performing security verification This website uses a security service to protect against malicious bots. This "
     },
     {
       "site": "twitter.com",
       "instance": "https://nitter.tiekoetter.is",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "twitter.com",
       "instance": "https://nitter.space",
-      "reading": "loads"
+      "reading": "broken",
+      "seconds": 25,
+      "note": "Error | nitter.space: nitter.space Instance has been rate limited. Use another instance or try again later."
     },
     {
       "site": "twitter.com",
       "instance": "https://lightbrd.com",
-      "reading": "needs a person"
+      "reading": "needs a person",
+      "seconds": 25,
+      "note": "Just a moment...: lightbrd.com Performing security verification This website uses a security service to protect against malicious bots. This"
     },
     {
       "site": "reddit.com",
       "instance": "https://redlib.zanity.net",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "reddit.com",
       "instance": "https://redlib.reallyaweso.me",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "reddit.com",
       "instance": "https://redlib.hbubli.cc",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 2
     },
     {
       "site": "reddit.com",
       "instance": "https://redlib.utilibre.org",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "reddit.com",
       "instance": "https://safereddit.com",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 2
     },
     {
       "site": "reddit.com",
       "instance": "https://red.artemislena.eu",
-      "reading": "loads"
-    },
-    {
-      "site": "reddit.com",
-      "instance": "https://redlib.privadency.com",
-      "reading": "passes after a bot check"
+      "reading": "loads",
+      "seconds": 2
     },
     {
       "site": "reddit.com",
       "instance": "https://redlib.catsarch.com",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.privadency.com",
+      "reading": "passes after a bot check",
+      "seconds": 5
     },
     {
       "site": "reddit.com",
       "instance": "https://redlib.thepixora.com",
-      "reading": "needs a person"
+      "reading": "needs a person",
+      "seconds": 25,
+      "note": "Prove You're Human: Prove You're Human I'm a scraper Click the dog's NOSE. Challenge Image If you want a different challenge image, refresh "
     },
     {
       "site": "translate.google.com",
       "instance": "https://lingva.ml",
-      "reading": "broken"
+      "reading": "broken",
+      "seconds": 9,
+      "note": "Free English to German Translator | Lingva.ml: lingva.ml Translate API Docs Languages Contact English German 5 / 5000 Translation provider t"
     },
     {
       "site": "translate.google.com",
       "instance": "https://lingva.garudalinux.org",
-      "reading": "needs a person"
+      "reading": "needs a person",
+      "seconds": 25,
+      "note": "Just a moment...: lingva.garudalinux.org Performing security verification This website uses a security service to protect against malicious "
     },
     {
       "site": "google.com",
       "instance": "https://paulgo.io",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "google.com",
       "instance": "https://sear.lurx.net",
-      "reading": "loads"
+      "reading": "broken",
+      "seconds": 25,
+      "note": "SearXNG: Powered by SearXNG - 2026.11.30+ac80ddb03 — a privacy-respecting, open metasearch engine Source code | Issue tracker | Engine stats"
     },
     {
       "site": "google.com",
       "instance": "https://search.unredacted.org",
-      "reading": "loads"
+      "reading": "broken",
+      "seconds": 25,
+      "note": "SearXNG: Powered by SearXNG - 2026.12.1+21ec6283b — a privacy-respecting, open metasearch engine Source code | Issue tracker | Engine stats "
     },
     {
       "site": "google.com",
       "instance": "https://search.inetol.net",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 2
     },
     {
       "site": "google.com",
       "instance": "https://searx.tsmdt.de",
-      "reading": "loads"
+      "reading": "broken",
+      "seconds": 25,
+      "note": "SearXNG: Powered by SearXNG - 2026.12.1+21ec6283b — a privacy-respecting, open metasearch engine Source code | Issue tracker | Engine stats "
     },
     {
       "site": "google.com",
       "instance": "https://search.einfachzocken.eu",
-      "reading": "loads"
+      "reading": "broken",
+      "seconds": 25,
+      "note": "SearXNG hosted by EinfachZocken: Powered by SearXNG - 2026.12.1+21ec6283b — a privacy-respecting, open metasearch engine Source code | Issue"
     },
     {
       "site": "google.com",
       "instance": "https://search.rhscz.eu",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "google.com",
       "instance": "https://search.disroot.org",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "google.com",
       "instance": "https://searx.be",
-      "reading": "needs a person"
+      "reading": "needs a person",
+      "seconds": 25,
+      "note": "Verifying your browser…: Checking your browser Automated verification failed. If you can't pass the test, whitelist your extensions on this "
     },
     {
       "site": "medium.com",
       "instance": "https://scribe.rawbit.ninja",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "imgur.com",
       "instance": "https://rimgo.reallyaweso.me",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "imgur.com",
       "instance": "https://rimgo.catsarch.com",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 2
     },
     {
       "site": "imgur.com",
       "instance": "https://rimgo.canine.tools",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 2
     },
     {
       "site": "imgur.com",
       "instance": "https://r.opnxng.com",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "imgur.com",
       "instance": "https://imgur.artemislena.eu",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 2
     },
     {
       "site": "stackoverflow.com",
       "instance": "https://overflow.hostux.net",
-      "reading": "broken"
+      "reading": "broken",
+      "seconds": 9,
+      "note": "AnonymousOverflow - Private frontend for StackOverflow: Anonymous­Overflow Get programming help without compromising your privacy. Anonymous"
     },
     {
       "site": "wikipedia.org",
       "instance": "https://wikiless.tiekoetter.com",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "wikipedia.org",
       "instance": "https://wikiless.rawbit.ninja",
-      "reading": "needs a person"
+      "reading": "needs a person",
+      "seconds": 25,
+      "note": "Just a moment...: wikiless.rawbit.ninja Performing security verification This website uses a security service to protect against malicious b"
     },
     {
       "site": "tumblr.com",
       "instance": "https://priviblur.canine.tools",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "tumblr.com",
       "instance": "https://tumblr.nerdvpn.de",
-      "reading": "needs a person"
+      "reading": "needs a person",
+      "seconds": 25,
+      "note": "Trending topics - Priviblur: Gandalf is checking your connection VERIFICATION STEP 2 / 2 Please complete the security check to proceed I'm n"
     },
     {
       "site": "tumblr.com",
       "instance": "https://priviblur.privadency.com",
-      "reading": "loads"
+      "reading": "passes after a bot check",
+      "seconds": 3
     },
     {
       "site": "twitch.tv",
       "instance": "https://safetwitch.darkness.services",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 2
     },
     {
       "site": "twitch.tv",
       "instance": "https://safetwitch.ducks.party",
-      "reading": "loads"
-    },
-    {
-      "site": "twitch.tv",
-      "instance": "https://twitch.sudovanilla.org",
-      "reading": "broken"
+      "reading": "loads",
+      "seconds": 2
     },
     {
       "site": "genius.com",
       "instance": "https://intellectual.insprill.net",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "genius.com",
       "instance": "https://dumb.bloat.cat",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "genius.com",
       "instance": "https://dumb.artemislena.eu",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "genius.com",
       "instance": "https://intellectual.catsarch.com",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "goodreads.com",
       "instance": "https://br.bloat.cat",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 2
     },
     {
       "site": "goodreads.com",
       "instance": "https://biblioreads.ducks.party",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "goodreads.com",
       "instance": "https://biblioreads.utilibre.org",
-      "reading": "loads"
-    },
-    {
-      "site": "goodreads.com",
-      "instance": "https://biblioreads.eu.org",
-      "reading": "needs a person"
+      "reading": "loads",
+      "seconds": 3
     },
     {
       "site": "goodreads.com",
       "instance": "https://biblioreads.canine.tools",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "ultimate-guitar.com",
       "instance": "https://tabs.adast.dk",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "ultimate-guitar.com",
       "instance": "https://freetar.habedieeh.re",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "ultimate-guitar.com",
       "instance": "https://tabs.utilibre.org",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "ultimate-guitar.com",
       "instance": "https://freetar.de",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "soundcloud.com",
       "instance": "https://soundcloak.nadeko.net",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "soundcloud.com",
       "instance": "https://sc2.maid.zone",
-      "reading": "loads"
-    },
-    {
-      "site": "soundcloud.com",
-      "instance": "https://sc1.maid.zone",
-      "reading": "broken"
-    },
-    {
-      "site": "soundcloud.com",
-      "instance": "https://sc3.maid.zone",
-      "reading": "broken"
-    },
-    {
-      "site": "soundcloud.com",
-      "instance": "https://soundcloak.tijn.dev",
-      "reading": "broken"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "pixiv.net",
       "instance": "https://vx.maid.zone",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "pixiv.net",
       "instance": "https://vixipy.kogasa.tatar",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "pixiv.net",
       "instance": "https://vx2.maid.zone",
-      "reading": "passes after a bot check"
+      "reading": "passes after a bot check",
+      "seconds": 3
     },
     {
       "site": "tenor.com",
       "instance": "https://tenor.nadeko.net",
-      "reading": "loads"
+      "reading": "loads",
+      "seconds": 1
     },
     {
       "site": "tenor.com",
       "instance": "https://tenor.fsky.io",
-      "reading": "loads"
-    },
-    {
-      "site": "tenor.com",
-      "instance": "https://mezzo.libre.tw",
-      "reading": "needs a person"
+      "reading": "loads",
+      "seconds": 1
     }
-  ],
-  "added": "The six sites added in 1.2.0 (Genius, Goodreads, Ultimate Guitar, SoundCloud, Pixiv, Tenor) were read the same way later on 2026-12-02. biblioreads.eu.org, sc1.maid.zone, sc3.maid.zone, soundcloak.tijn.dev and mezzo.libre.tw are in the reading but not in the lists: the first and the last asked for a person, the three SoundCloud ones answered \"resolve: got status code 429\" (SoundCloud turning the front end away)."
+  ]
 }
