@@ -5,7 +5,7 @@ Pick the instance per site in Options; some sites offer up to nine. You can swit
 - 13 sites, each with its own switch: YouTube, YouTube Music, Twitter, X, Reddit, Google Translate, Google Search, Medium, Imgur, Stack Overflow, Wikipedia, Tumblr and Twitch
 - Removes tracking parameters (utm_*, fbclid, gclid and similar) from the links it redirects; you can switch that off
 - Auto, Fixed or Random instance per site, your own instance address for any site, and a mark for an instance you know is dead
-- Before a front end opens, the extension asks it for the same page once, with no cookies. It remembers which instances failed and leaves them out for half an hour. You can switch this off in Options
+- Before a front end opens, the extension asks it for the same page once, with no cookies. It remembers which instances failed and tries them last for a short while, 30 seconds after one failure and longer after repeated ones. You can switch this off in Options
 - An optional daily check of the front ends, off until you switch it on
 - A check button that asks each instance for its home page and one sample page, only when you press it and after the browser asks your permission
 - "Open the original" in the popup sends a redirected tab back to the original address

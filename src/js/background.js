@@ -342,13 +342,15 @@ async function markFresh(instances) {
 /**
  * What the page that opens a front end reports when it is done: the instances it asked, what each answered, and where the tab went.
  * Nothing of it is kept for a private window.
- *   data { results: [{ url, state, reason, ms, auto, soft }], ok: [instance], on: instance, note }
+ *   data { results: [{ url, state, reason, ms, auto }], ok: [instance], on: instance, note }
  */
 async function recordUse(tab, data) {
   const incognito = !!(tab && tab.incognito);
   const results = Array.isArray(data.results) ? data.results.slice(0, PPFailover.LIMITS.maxTries) : [];
   if (!incognito) {
     if (results.length) await mergeResults(results, 'use');
+    // An instance that just failed is not opened at once on the strength of an earlier answer.
+    for (const r of results) if (r && PP.isFailure(r)) delete freshOk[r.url];
     await markFresh(Array.isArray(data.ok) ? data.ok.slice(0, PPFailover.LIMITS.maxTries) : []);
   }
   if (tab && Number.isInteger(tab.id) && tab.id >= 0) {

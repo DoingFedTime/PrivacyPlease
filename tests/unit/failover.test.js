@@ -21,13 +21,16 @@ const VIDEO = 'https://www.youtube.com/watch?v=abc123';
 
 // ---- health memory ----
 
-test('a result from real use is remembered with where it came from, and a failure seen while every instance failed is marked soft', () => {
+test('a result from real use is remembered with where it came from; a failure carries how many times in a row it happened', () => {
   const known = PP.knownInstances(defaults());
-  const merged = PP.mergeHealth({}, [{ url: YT[0], state: 'down', reason: 'did not answer', ms: 5000, soft: true }, { url: YT[1], state: 'content', reason: 'HTTP 200', ms: 120 }], NOW, 'use', known);
-  assert.deepEqual(merged[YT[0]], { state: 'down', reason: 'did not answer', ms: 5000, at: NOW, src: 'use', soft: true });
+  const merged = PP.mergeHealth({}, [{ url: YT[0], state: 'down', reason: 'did not answer', ms: 5000 }, { url: YT[1], state: 'content', reason: 'HTTP 200', ms: 120 }], NOW, 'use', known);
+  assert.deepEqual(merged[YT[0]], { state: 'down', reason: 'did not answer', ms: 5000, at: NOW, src: 'use', fails: 1 });
   assert.deepEqual(merged[YT[1]], { state: 'content', reason: 'HTTP 200', ms: 120, at: NOW, src: 'use' });
-  const checked = PP.mergeHealth({}, [{ url: YT[0], state: 'down', reason: 'x', ms: 1, soft: true, src: 'use' }], NOW, 'check', known);
-  assert.deepEqual(Object.keys(checked[YT[0]]).sort(), ['at', 'ms', 'reason', 'state'], 'a check carries no source and no soft mark, whatever the result says');
+  const checked = PP.mergeHealth({}, [{ url: YT[0], state: 'down', reason: 'x', ms: 1, src: 'use', fails: 9 }], NOW, 'check', known);
+  assert.deepEqual(Object.keys(checked[YT[0]]).sort(), ['at', 'fails', 'ms', 'reason', 'state'], 'a check carries no source, whatever the result says');
+  assert.equal(checked[YT[0]].fails, 1, 'and the count is its own business, not the result\'s');
+  const old = PP.normalizeHealth({ [YT[0]]: { state: 'down', reason: 'x', ms: 1, at: NOW, src: 'use', soft: true } }, NOW);
+  assert.deepEqual(old[YT[0]], { state: 'down', reason: 'x', ms: 1, at: NOW, src: 'use', fails: 1 }, 'a result stored by 1.2 before the back-off had no count and a soft mark');
 });
 
 test('a bot check that a browser passes by itself is kept as such, and only a bot check can be', () => {
@@ -51,12 +54,16 @@ test('Anubis is a bot check that solves itself; Cloudflare, Gandalf and a captch
   assert.equal(PP.healthOf(PP.classifyProbe(page(403, '<title>Just a moment...</title>' + filler), 'inv.example'), null).auto, undefined);
 });
 
-test('a failure seen in real use is believed for half an hour, a soft one is not believed by Auto at all, a check result for two weeks', () => {
-  assert.equal(PP.rankOf(use('down', NOW - 29 * MIN), NOW), 3);
-  assert.equal(PP.rankOf(use('down', NOW - 31 * MIN), NOW), null);
-  assert.equal(PP.rankOf(use('down', NOW, { soft: true }), NOW), null);
+test('Auto believes a failure from real use only when it happened twice in a row, and for as long as its back-off lasts; a check result for two weeks', () => {
+  assert.equal(PP.rankOf(use('down', NOW - MIN, { fails: 1 }), NOW), null, 'one failure may be a blip');
+  assert.equal(PP.rankOf(use('down', NOW - MIN, { fails: 2 }), NOW), 3);
+  assert.equal(PP.rankOf(use('down', NOW - 3 * MIN, { fails: 2 }), NOW), null, 'two failures count for two minutes');
+  assert.equal(PP.rankOf(use('down', NOW - 20 * MIN, { fails: 4 }), NOW), 3, 'and four for half an hour');
+  assert.equal(PP.rankOf(use('down', NOW - 31 * MIN, { fails: 4 }), NOW), null);
+  assert.equal(PP.rankOf(use('redirects', NOW - 29 * MIN), NOW), 2);
+  assert.equal(PP.rankOf(use('redirects', NOW - 31 * MIN), NOW), null);
   assert.equal(PP.rankOf(use('content', NOW - 10 * DAY), NOW), 0, 'a success is believed as long as a check result');
-  assert.equal(PP.rankOf(entry('down', NOW - 3 * DAY), NOW), 3, 'a check result of three days ago still counts for Auto');
+  assert.equal(PP.rankOf(entry('down', NOW - 3 * DAY, { fails: 1 }), NOW), 3, 'a check result of three days ago still counts for Auto');
 });
 
 test('the memory holds results for addresses the user added, and never more than the limit, oldest dropped first', () => {
@@ -84,30 +91,69 @@ test('the instance in use is tried first, then those that served content, then t
   assert.deepEqual(order, [YT[0], YT[1], YT[3], YT[2], YT[4]]);
 });
 
-test('an instance that failed in the last half hour is left out, and comes back after that', () => {
+test('an instance that failed a moment ago is tried after the others, not left out, and is in its normal place once its back-off is over', () => {
   const s = defaults();
-  const health = { [YT[0]]: use('down', NOW - 10 * MIN), [YT[2]]: entry('down', NOW - 5 * MIN) };
+  const health = { [YT[0]]: use('down', NOW - 10000, { fails: 1 }), [YT[2]]: entry('down', NOW - 5000, { fails: 1 }) };
   const first = F.order(site('youtube.com'), cfgOf(s), health, NOW);
-  assert.deepEqual(first.order, [YT[1], YT[3], YT[4]]);
+  assert.deepEqual(first.order, [YT[1], YT[3], YT[4], YT[0], YT[2]], 'the one whose back-off ends first comes first of the late ones');
   assert.deepEqual(first.left, [YT[0], YT[2]]);
-  const later = F.order(site('youtube.com'), cfgOf(s), health, NOW + 40 * MIN);
-  assert.deepEqual(later.order, [YT[0], YT[1], YT[2], YT[3], YT[4]], 'unknown again, tried in the list\'s own order with the chosen one first');
+  const later = F.order(site('youtube.com'), cfgOf(s), health, NOW + 40000);
   assert.deepEqual(later.left, []);
+  assert.deepEqual(later.order, [YT[0], YT[1], YT[3], YT[4], YT[2]], 'the chosen one is first again; the other that failed, known to have failed, after the unknown ones');
 });
 
-test('a failure seen while every instance failed is believed for five minutes only', () => {
-  const health = { [YT[0]]: use('down', NOW - 4 * MIN, { soft: true }) };
-  assert.deepEqual(F.order(site('youtube.com'), cfgOf(defaults()), health, NOW).left, [YT[0]]);
-  assert.deepEqual(F.order(site('youtube.com'), cfgOf(defaults()), health, NOW + 2 * MIN).left, []);
+test('the back-off of one instance grows with every failure in a row, 30 seconds, 2 minutes, 8 minutes, then half an hour at most', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 9, 50].map((n) => PP.backoffMs(n) / 1000), [30, 120, 480, 1800, 1800, 1800, 1800]);
+  assert.equal(PP.backoffMs(undefined), 30000);
+  for (const [fails, secs] of [[1, 30], [2, 120], [3, 480], [4, 1800]]) {
+    const health = { [YT[0]]: use('down', NOW - (secs - 1) * 1000, { fails }) };
+    assert.deepEqual(F.order(site('youtube.com'), cfgOf(defaults()), health, NOW).left, [YT[0]], fails + ' failures, one second before the end');
+    assert.deepEqual(F.order(site('youtube.com'), cfgOf(defaults()), health, NOW + 2000).left, [], fails + ' failures, one second after');
+  }
+});
+
+test('one failure, the same instance failing again and again, and a recovery, as the health memory sees them', () => {
+  const known = PP.knownInstances(defaults());
+  const fail = (at, who = YT[0]) => [{ url: who, state: 'down', reason: 'did not answer', ms: 5000 }, at];
+  let mem = {};
+  const feed = ([r, at]) => { mem = PP.mergeHealth(mem, [r], at, 'use', known); };
+  feed(fail(NOW));
+  assert.equal(mem[YT[0]].fails, 1);
+  assert.equal(PP.rankOf(mem[YT[0]], NOW + 1000), null, 'a blip does not move an Auto site');
+  feed(fail(NOW + 40000));
+  feed(fail(NOW + 3 * MIN));
+  assert.equal(mem[YT[0]].fails, 3);
+  assert.equal(F.standing(mem[YT[0]], NOW + 3 * MIN + 7 * MIN), Infinity, 'three in a row: eight minutes');
+  assert.equal(F.standing(mem[YT[0]], NOW + 3 * MIN + 9 * MIN), 2, 'then it is tried again, after the instances nobody has had a problem with');
+  assert.equal(PP.rankOf(mem[YT[0]], NOW + 3 * MIN + MIN), 3, 'a repeated failure does move an Auto site');
+  feed([{ url: YT[0], state: 'content', reason: 'HTTP 200', ms: 100 }, NOW + 20 * MIN]);
+  assert.equal(mem[YT[0]].fails, undefined, 'one success clears the count');
+  assert.equal(F.standing(mem[YT[0]], NOW + 20 * MIN), 0);
+  feed(fail(NOW + 21 * MIN));
+  assert.equal(mem[YT[0]].fails, 1, 'the next failure is the first again');
+  feed(fail(NOW + 21 * MIN + PP.FAIL_FORGET_MS + 1000));
+  assert.equal(mem[YT[0]].fails, 1, 'and a failure long after the last one starts the count again');
+});
+
+test('one instance failing says nothing about the others, and a check does not add to the count of real use', () => {
+  const known = PP.knownInstances(defaults());
+  let mem = PP.mergeHealth({}, [{ url: YT[0], state: 'down', reason: 'x', ms: 1 }, { url: YT[1], state: 'content', reason: 'x', ms: 1 }], NOW, 'use', known);
+  mem = PP.mergeHealth(mem, [{ url: YT[0], state: 'down', reason: 'x', ms: 1 }], NOW + 1000, 'use', known);
+  assert.deepEqual([mem[YT[0]].fails, mem[YT[1]].fails], [2, undefined]);
+  mem = PP.mergeHealth(mem, [{ url: YT[0], state: 'down', reason: 'x', ms: 1 }], NOW + 2000, 'check', known);
+  assert.equal(mem[YT[0]].fails, 2, 'a check that sees it down again leaves the count where it was');
+  mem = PP.mergeHealth(mem, [{ url: YT[3], state: 'down', reason: 'x', ms: 1 }], NOW + 3000, 'check', known);
+  assert.equal(mem[YT[3]].fails, 1);
 });
 
 test('a bot check that needs a person counts like a failure; one that solves itself does not', () => {
-  const health = { [YT[0]]: use('challenge', NOW), [YT[1]]: use('challenge', NOW, { auto: true }) };
+  const health = { [YT[0]]: use('challenge', NOW, { fails: 1 }), [YT[1]]: use('challenge', NOW, { auto: true }) };
   const out = F.order(site('youtube.com'), cfgOf(defaults()), health, NOW);
   assert.deepEqual(out.left, [YT[0]]);
-  assert.equal(out.order[0], YT[1], 'the chosen one is out, so the first of the rest: the one whose check solves itself, which stands better than an unknown one');
+  assert.equal(out.order[0], YT[1], 'the chosen one is in back-off, so the first of the rest: the one whose check solves itself, which stands better than an unknown one');
+  assert.equal(out.order[out.order.length - 1], YT[0]);
   assert.equal(F.standing(use('challenge', NOW, { auto: true }), NOW), 0.5);
-  assert.equal(F.standing(use('challenge', NOW), NOW + 31 * MIN), 1, 'a bot check seen long ago is not held against it');
+  assert.equal(F.standing(use('challenge', NOW, { fails: 1 }), NOW + 31000), 2, 'a bot check seen a while ago is tried again');
 });
 
 test('a Fixed pick that is not known to fail is first even when others are known to serve content; an instance marked dead is never in the list', () => {
@@ -145,11 +191,32 @@ test('the plan lists where the page would go on each instance, with the tracking
   assert.deepEqual(plan.left, []);
 });
 
-test('the plan names what was left out and how long ago it failed', () => {
+test('the plan puts an instance that failed a moment ago last, says so, and still tries it when the others do not work', () => {
   const s = defaults();
-  const plan = F.plan(VIDEO, s, activeOf(s), { [YT[0]]: use('down', NOW - 12 * MIN) }, NOW);
+  const plan = F.plan(VIDEO, s, activeOf(s), { [YT[0]]: use('down', NOW - 12000, { fails: 1 }) }, NOW);
   assert.equal(plan.candidates[0].instance, YT[1]);
+  assert.deepEqual(plan.candidates.map((c) => [c.instance, c.late]), [[YT[1], false], [YT[2], false], [YT[3], false], [YT[4], false], [YT[0], true]]);
   assert.deepEqual(plan.left, [{ instance: YT[0], state: 'down', reason: 'r', ago: 12 }]);
+});
+
+test('a short outage of every instance does not leave a site with nothing to try: all of them are candidates, the one that failed longest ago first', () => {
+  const s = defaults();
+  const health = {};
+  YT.forEach((u, i) => { health[u] = use('down', NOW - (5 + i) * 1000, { fails: 1 }); });
+  const plan = F.plan(VIDEO, s, activeOf(s), health, NOW);
+  assert.deepEqual(plan.candidates.map((c) => c.instance), YT.slice().reverse(), 'the oldest failure first: it is the one whose back-off ends first');
+  assert.ok(plan.candidates.every((c) => c.late && !c.fresh));
+  const hard = {};
+  YT.forEach((u) => { hard[u] = use('down', NOW - 1000, { fails: 4 }); });
+  assert.equal(F.plan(VIDEO, s, activeOf(s), hard, NOW).candidates.length, 5, 'even half an hour of back-off each does not keep the original from being the last thing tried');
+  assert.equal(F.plan(VIDEO, s, activeOf(s), {}, NOW, { skip: YT }).candidates.length, 0, 'only instances the person turned down are left out');
+});
+
+test('an instance that answered a moment ago and failed since is not opened at once', () => {
+  const s = defaults();
+  const plan = F.plan(VIDEO, s, activeOf(s), { [YT[0]]: use('down', NOW - 5000, { fails: 1 }) }, NOW, { fresh: { [YT[0]]: NOW - 60000, [YT[1]]: NOW - 60000 } });
+  assert.deepEqual(plan.candidates.slice(0, 2).map((c) => [c.instance, c.fresh]), [[YT[1], true], [YT[2], false]]);
+  assert.equal(plan.candidates[4].fresh, false);
 });
 
 test('an instance that answered in the last five minutes is marked fresh, so the page opens it at once', () => {
@@ -245,14 +312,14 @@ test('a redirect that was not followed is delivered: the instance may simply mov
   assert.deepEqual([v.deliver, v.kind, v.record.state], [true, 'redirect', 'redirects']);
 });
 
-test('what a visit remembers: every failure is soft when nothing was delivered, and none is when something was', () => {
+test('what a visit remembers is each instance\'s own result, whether or not anything was delivered', () => {
   const bad = (instance) => ({ instance, verdict: F.judge({ error: 'no readable answer' }, 'x') });
   const good = { instance: YT[1], verdict: F.judge(page(200, '<title>V</title>' + filler), 'inv.example') };
   const skipped = { instance: YT[2], verdict: { deliver: false, kind: 'skipped', text: 'was skipped', record: null } };
-  const lost = F.tally([bad(YT[0]), skipped], false);
-  assert.deepEqual(lost.map((r) => [r.url, r.state, r.soft]), [[YT[0], 'down', true]]);
-  const won = F.tally([bad(YT[0]), good], true);
-  assert.deepEqual(won.map((r) => [r.url, r.state, r.soft]), [[YT[0], 'down', undefined], [YT[1], 'content', undefined]]);
+  const lost = F.tally([bad(YT[0]), skipped]);
+  assert.deepEqual(lost.map((r) => [r.url, r.state, 'soft' in r]), [[YT[0], 'down', false]]);
+  const won = F.tally([bad(YT[0]), good]);
+  assert.deepEqual(won.map((r) => [r.url, r.state]), [[YT[0], 'down'], [YT[1], 'content']]);
 });
 
 // ---- the page's address ----

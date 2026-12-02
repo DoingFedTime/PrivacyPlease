@@ -22,7 +22,8 @@
 
   /**
    * How an instance stands, from what is known about it: 0 served content, 0.5 a bot check that a browser passes by itself, 1 unknown (or
-   * an answer with a redirect), Infinity a failure or a bot check that needs a person, seen so recently that it is not asked again.
+   * an answer with a redirect), 2 failed earlier and its back-off is over, Infinity failed so recently that it is in back-off (see
+   * PP.backoffMs): it is still tried, but only after every instance that is not.
    */
   function standing(h, now) {
     if (!h) return 1;
@@ -30,15 +31,16 @@
     if (h.state === 'content') return age <= PP.HEALTH_MAX_AGE_MS ? 0 : 1;
     if (h.state === 'challenge' && h.auto) return age <= PP.HEALTH_MAX_AGE_MS ? 0.5 : 1;
     if (h.state === 'redirects') return 1;
-    const window = h.soft ? PP.SOFT_SKIP_MS : PP.FAIL_SKIP_MS;
-    return age < window ? Infinity : 1;
+    if (age < PP.backoffMs(h.fails)) return Infinity;
+    return age <= PP.HEALTH_MAX_AGE_MS ? 2 : 1;
   }
 
   /**
    * The instances of a site in the order they are tried. The one the settings use comes first (Fixed: the pick; Auto and Random: the
-   * one they settled on), unless it is known to fail right now. The others follow, those that served content first, then those not
-   * known, then the ones that need a browser check. An instance marked dead is never in the list. `skip` leaves addresses out
-   * (the page that was just given up on). Returns { order, left }, `left` being the instances not tried because they failed recently.
+   * one they settled on), unless it is in back-off. The others follow, those that served content first, then those not known, then those
+   * that failed before but are out of back-off, then the ones that need a browser check. An instance marked dead is never in the list.
+   * `skip` leaves addresses out (the page that was just given up on). Returns { order, left }: `order` is every instance in that order, and
+   * `left` the ones in back-off, which are at the end of it, the one whose back-off ends soonest first.
    */
   function order(site, cfg, health, now, skip) {
     const out = new Set(skip || []);
@@ -46,7 +48,8 @@
     const usable = scored.filter((x) => x.s !== Infinity);
     const first = usable.find((x) => x.url === cfg.preferredInstance);
     const rest = usable.filter((x) => x !== first).sort((a, b) => a.s - b.s || a.i - b.i);
-    return { order: (first ? [first] : []).concat(rest).map((x) => x.url), left: scored.filter((x) => x.s === Infinity).map((x) => x.url) };
+    const waiting = scored.filter((x) => x.s === Infinity).sort((a, b) => (health[a.url].at + PP.backoffMs(health[a.url].fails)) - (health[b.url].at + PP.backoffMs(health[b.url].fails)) || a.i - b.i);
+    return { order: (first ? [first] : []).concat(rest, waiting).map((x) => x.url), left: waiting.map((x) => x.url) };
   }
 
   const withInstance = (settings, key, instance) => {
@@ -55,7 +58,7 @@
     return copy;
   };
 
-  const minutesAgo = (at, now) => Math.max(0, Math.round((now - at) / 60000));
+  const secondsAgo = (at, now) => Math.max(0, Math.round((now - at) / 1000));
 
   /**
    * What the page that opens a front end needs to know about `url`, an address of a site this extension acts on:
@@ -63,8 +66,9 @@
    *   { passthrough } a switch is off, so the address is simply opened
    *   { site, original, candidates, left }
    *     original    the address after the tracking cleanup: where "Open the original" goes
-   *     candidates  [{ instance, to, fresh }] in the order to try them, at most LIMITS.maxTries; `to` is the page on that instance
-   *     left        [{ instance, state, reason, ago }] instances that were not tried because they failed within the last half hour
+   *     candidates  [{ instance, to, fresh, late }] in the order to try them, at most LIMITS.maxTries; `to` is the page on that instance;
+   *                 `late` marks an instance that failed a moment ago and is only tried because the others did not work
+   *     left        [{ instance, state, reason, ago }] (`ago` in seconds) instances that failed a moment ago (they come last among the candidates)
    * `active` is the settings the rules are built from (a Random site on the instance it drew); `opts.fresh` is { instance: time it last
    * answered } and `opts.skip` instances to leave out.
    */
@@ -81,15 +85,16 @@
     const fresh = (instance) => typeof (o.fresh || {})[instance] === 'number' && now - o.fresh[instance] < LIMITS.freshOkMs;
     if (custom) {
       return { site: { key: 'custom:' + custom.source, label: custom.source, frontend: new URL(custom.target).hostname, custom: true }, original: r.cleaned,
-        candidates: [{ instance: custom.target, to: r.to, fresh: fresh(custom.target) }], left: [] };
+        candidates: [{ instance: custom.target, to: r.to, fresh: fresh(custom.target), late: false }], left: [] };
     }
     const site = builtin;
     const cfg = active.siteSettings[site.key];
     const picked = order(site, cfg, health, now, o.skip);
-    const candidates = picked.order.slice(0, LIMITS.maxTries).map((instance) => ({
-      instance, to: PP.resolve(r.cleaned, withInstance(active, site.key, instance)).to, fresh: fresh(instance)
-    })).filter((c) => c.to);
-    const left = picked.left.map((instance) => ({ instance, state: health[instance].state, reason: health[instance].reason, ago: minutesAgo(health[instance].at, now) }));
+    const candidates = picked.order.slice(0, LIMITS.maxTries).map((instance) => {
+      const late = picked.left.includes(instance);
+      return { instance, to: PP.resolve(r.cleaned, withInstance(active, site.key, instance)).to, fresh: fresh(instance) && !late, late };
+    }).filter((c) => c.to);
+    const left = picked.left.map((instance) => ({ instance, state: health[instance].state, reason: health[instance].reason, ago: secondsAgo(health[instance].at, now) }));
     return { site: { key: site.key, label: site.label, frontend: site.frontend, custom: false }, original: r.cleaned, candidates, left };
   }
 
@@ -122,11 +127,11 @@
   }
 
   /**
-   * The results of one visit to the page, [{ url, record }] for the instances that failed, as the health memory should hold them. When
-   * nothing was delivered every failure is "soft": all of them failing together looks like this computer's connection, not the instances.
+   * The results of one visit to the page, [{ url, record }] for the instances that were asked and said something about themselves, as the
+   * health memory should hold them. Each is its own instance's result: one instance failing says nothing about another.
    */
-  function tally(tried, delivered) {
-    return tried.filter((t) => t.verdict.record).map((t) => Object.assign({ url: t.instance }, t.verdict.record, delivered ? {} : { soft: true }));
+  function tally(tried) {
+    return tried.filter((t) => t.verdict.record).map((t) => Object.assign({ url: t.instance }, t.verdict.record));
   }
 
   /** The domains (with their subdomains) of the site that `url` belongs to, built in or a custom redirect, or [] when it is neither. */

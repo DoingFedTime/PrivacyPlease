@@ -45,6 +45,8 @@ test('the page asks for a plan and gets the instances in order, with what was le
   await bg.send({ action: 'recordUse', data: { results: [use(a, 'down', { reason: 'did not answer' })] } }, tab(7));
   const next = await plan(bg, VIDEO);
   assert.deepEqual(plain(next.candidates.map((x) => x.instance))[0], b);
+  assert.deepEqual(plain(next.candidates.map((x) => x.instance)).slice(-1), [a], 'the one that failed is last, not gone');
+  assert.equal(next.candidates[4].late, true);
   assert.equal(next.left[0].instance, a);
   assert.equal(next.left[0].reason, 'did not answer');
   assert.equal(await plan(bg, 'https://example.org/'), null);
@@ -52,20 +54,26 @@ test('the page asks for a plan and gets the instances in order, with what was le
   assert.equal(off.ok, false);
 });
 
-test('what a visit found is kept as real use, moves an Auto site and leaves a Fixed pick where it is', async () => {
+test('what a visit found is kept as real use; one failure leaves an Auto site where it is, the second in a row moves it, a Fixed pick stays', async () => {
   const bg = await load({ platform: 'chrome', hop: true });
   const [a, b] = yt(bg);
   const done = await bg.send({ action: 'recordUse', data: { results: [use(a, 'down'), use(b, 'content')], ok: [b], on: b, note: 'x did not answer' } }, tab(7));
   assert.ok(done.ok, JSON.stringify(done));
   assert.equal(bg.data.local.instanceHealth[a].src, 'use');
+  assert.equal(bg.data.local.instanceHealth[a].fails, 1);
   assert.equal(bg.data.local.instanceHealth[b].state, 'content');
-  assert.equal(bg.data.local.siteSettings['youtube.com'].preferredInstance, b, 'Auto moved to the instance that answered');
+  assert.equal(bg.data.local.siteSettings['youtube.com'].preferredInstance, a, 'one failure may be a blip: the setting stays');
+  assert.equal((await plan(bg, VIDEO)).candidates[0].instance, b, 'but this link and the next ones try the other first');
+  await bg.send({ action: 'recordUse', data: { results: [use(a, 'down')] } }, tab(7));
+  assert.equal(bg.data.local.instanceHealth[a].fails, 2);
+  assert.equal(bg.data.local.siteSettings['youtube.com'].preferredInstance, b, 'Auto moved to the instance that answered once the same one failed again');
   const fixed = await load({ platform: 'chrome', hop: true });
   await fixed.send({ action: 'saveSettings', data: { sites: { 'youtube.com': { mode: 'fixed' } } } });
   await fixed.send({ action: 'recordUse', data: { results: [use(a, 'down'), use(b, 'content')] } }, tab(7));
+  await fixed.send({ action: 'recordUse', data: { results: [use(a, 'down'), use(b, 'content')] } }, tab(7));
   assert.equal(fixed.data.local.siteSettings['youtube.com'].preferredInstance, a, 'a Fixed pick stays, even when it failed');
   const p = await plan(fixed, VIDEO);
-  assert.equal(p.candidates[0].instance, b, 'but it is not asked again while it is known to fail');
+  assert.equal(p.candidates[0].instance, b, 'but it is not asked first again while it is known to fail');
   assert.equal(p.left[0].instance, a);
 });
 
@@ -102,7 +110,7 @@ test('a result for an address the user added is kept, so a Fixed pick of their o
   assert.equal((await plan(bg, VIDEO)).candidates[0].instance, mine);
   await bg.send({ action: 'recordUse', data: { results: [use(mine, 'down')] } }, tab(7));
   const p = await plan(bg, VIDEO);
-  assert.ok(!p.candidates.some((c) => c.instance === mine));
+  assert.notEqual(p.candidates[0].instance, mine);
   assert.equal(p.left[0].instance, mine);
 });
 

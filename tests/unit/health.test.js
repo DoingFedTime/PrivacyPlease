@@ -77,7 +77,7 @@ test('text that came from a server is one short plain line', () => {
 test('results are stored per built-in instance, stamped, and cleaned', () => {
   const stored = PP.mergeHealth({}, [{ url: YT[0], state: 'content', reason: 'HTTP 200\nok\u202e', ms: 321.7 }, { url: YT[1], state: 'down', reason: 'HTTP 502', ms: null }], NOW);
   assert.deepEqual(stored[YT[0]], { state: 'content', reason: 'HTTP 200 ok', ms: 322, at: NOW });
-  assert.deepEqual(stored[YT[1]], { state: 'down', reason: 'HTTP 502', ms: null, at: NOW });
+  assert.deepEqual(stored[YT[1]], { state: 'down', reason: 'HTTP 502', ms: null, at: NOW, fails: 1 });
   const later = PP.mergeHealth(stored, [{ url: YT[0], state: 'down', reason: 'HTTP 530', ms: 5 }], NOW + 1000);
   assert.equal(later[YT[0]].state, 'down');
   assert.equal(later[YT[1]].at, NOW, 'an instance that was not asked again keeps its old result');

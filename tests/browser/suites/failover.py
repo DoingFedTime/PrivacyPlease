@@ -183,7 +183,7 @@ def run(drv, mock, ck):
             h = stored_health(opts)
             ck.eq((h.get(a) or {}).get('state'), 'down', 'the dead one is remembered as down')
             ck.eq((h.get(a) or {}).get('src'), 'use', 'as found by use')
-            ck.ok(not (h.get(a) or {}).get('soft'), 'and not as a blip, because another instance answered')
+            ck.eq((h.get(a) or {}).get('fails'), 1, 'as one failure, which is a short back-off and nothing more')
             pop = drv.ext_tab(f'html/popup.html?tab={tab_id}&url={quote(tab.url, safe="")}')
             ck.ok(c.wait_for(pop, 'return !document.getElementById("tab-box").hidden', 10), 'the popup has something for the tab')
             note = pop.eval('return document.getElementById("tab-note").textContent')
@@ -200,7 +200,7 @@ def run(drv, mock, ck):
         if read:
             ck.eq(st['preferredInstance'], b, 'Auto stays on the one that worked')
         else:
-            ck.eq(st['preferredInstance'], a, 'Auto cannot tell that B serves content without reading it, so it keeps its choice and skips the dead one for half an hour')
+            ck.eq(st['preferredInstance'], a, 'Auto cannot tell that B serves content without reading it, and one failure is not enough to move it, so it keeps its choice and tries the others first for a moment')
 
         # -- no answer in time --
         reset(opts, mock)
@@ -300,7 +300,7 @@ def run(drv, mock, ck):
         # Firefox asks a connection that was dropped again, so a count is not exact there
         ck.eq([len(page_hits(mock, drv, host_of(u))) > 0 for u in yt], [True] * 5, 'all five were asked (each failure is quick, so the twelve seconds were not used up), by the extension only')
         h = stored_health(opts)
-        ck.ok(all((h.get(u) or {}).get('soft') for u in yt), 'all of them are remembered as down for a few minutes only, because all failed together')
+        ck.ok(all((h.get(u) or {}).get('fails') == 1 for u in yt), 'each is remembered as down once, with its own short back-off, and none as down for longer because the others failed too')
         mock.clear()
         tab.goto(YT2)
         tab.pause(1.0)
@@ -309,10 +309,15 @@ def run(drv, mock, ck):
         ck.ok(wait_url(other, 'https://redlib.'), 'while Reddit in another tab is still redirected')
         other.close()
         tab.close()
+        # the outage was short: the next link tries the instances again, even though each is in its back-off, and ends on the one that is back
         mock.clear()
+        mock.behave(host_of(yt[0]), good('A'))
         again = drv.tab(YT)
-        ck.ok(wait_url(again, 'https://www.youtube.com/', 15), 'a new tab soon after goes to the original without asking anybody again: ' + again.url)
-        ck.eq(sum(len(page_hits(mock, drv, host_of(u))) for u in yt), 0, 'none was asked')
+        ck.ok(wait_url(again, yt[0], 25), 'a short outage does not punish the site: the next link finds the instance that is back and goes there: ' + again.url)
+        ck.ok(len(page_hits(mock, drv, host_of(yt[0]))) > 0, 'because it was asked, in spite of its back-off')
+        h = stored_health(opts)
+        ck.eq((h.get(yt[0]) or {}).get('state'), 'content', 'and it is remembered as serving content again')
+        ck.ok('fails' not in (h.get(yt[0]) or {}), 'with the count of failures cleared')
         again.close()
 
         # -- the pick of the user --
@@ -341,7 +346,7 @@ def run(drv, mock, ck):
             tab.close()
         mock.clear()
         tab = drv.tab(YT)
-        ck.ok(wait_url(tab, a), 'for the next half hour it is not asked again')
+        ck.ok(wait_url(tab, a), 'for the next moments it is not asked first again')
         tab.pause(0.4)
         ck.eq(len(hits(mock, drv, b)), 0, 'the dead pick saw no request')
         tab.close()

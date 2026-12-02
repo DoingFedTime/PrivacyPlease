@@ -99,7 +99,7 @@ async function main() {
     leaving = true;
     const text = why ? 'No private front end worked: ' + why + '. Opened ' + originalLabel + '.' : 'You chose to open ' + originalLabel + '.';
     show('original', why ? 'No private front end worked' : 'Opening ' + originalLabel, why ? 'Opening ' + originalLabel + '.' : '');
-    await report({ results: PPFailover.tally(tried, false) });
+    await report({ results: PPFailover.tally(tried) });
     try {
       await send('openOriginalAfterFailure', { url: plan.original, note: text });
     } catch (err) { return problem('Could not open ' + originalLabel + ' from here: ' + err.message); }
@@ -113,11 +113,9 @@ async function main() {
 
   // "Try another" comes back here on purpose, as often as the person presses it; only a tab that comes back by itself is a loop.
   if (!parsed.skip.length && recordHop(plan.original)) return openOriginal('the front end sends this tab back to ' + originalLabel);
-  if (!plan.candidates.length) {
-    const skippedHosts = plan.left.map((l) => hostOf(l.instance));
-    return openOriginal(skippedHosts.length ? skippedHosts.slice(0, 3).join(', ') + ' did not work recently' : 'there is none to try');
-  }
-  if (plan.left.length) notes.push(plan.left.slice(0, 2).map((l) => hostOf(l.instance) + ' was not answering ' + (l.ago <= 0 ? 'a moment' : l.ago + ' minutes') + ' ago').join(' and ') + ', so ' + (plan.left.length > 2 ? 'they are' : plan.left.length > 1 ? 'they are' : 'it is') + ' skipped.');
+  if (!plan.candidates.length) return openOriginal('there is none to try');
+  const late = plan.candidates.filter((c) => c.late).map((c) => hostOf(c.instance));
+  if (late.length && late.length < plan.candidates.length) notes.push(late.slice(0, 2).join(' and ') + (late.length > 2 ? ' and more' : '') + ' did not work a moment ago, so ' + (late.length === 1 ? 'it is' : 'they are') + ' tried last.');
 
   const started = Date.now();
   for (let i = 0; i < plan.candidates.length; i++) {
@@ -144,7 +142,7 @@ async function main() {
       const earlier = tried.slice(0, -1).filter((t) => t.verdict.kind !== 'skipped');
       const note = earlier.length ? hostOf(earlier[0].instance) + ' ' + earlier[0].verdict.text + ', so this tab went to ' + host + '.' : '';
       document.body.dataset.state = 'done';
-      await report({ results: PPFailover.tally(tried, true), ok: [c.instance], on: c.instance, note });
+      await report({ results: PPFailover.tally(tried), ok: [c.instance], on: c.instance, note });
       location.replace(c.to + fragment);
       return undefined;
     }

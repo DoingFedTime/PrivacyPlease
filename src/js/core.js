@@ -21,11 +21,15 @@
   const HEALTH_STATES = ['content', 'challenge', 'redirects', 'down'];
   const HEALTH_MAX_AGE_MS = 14 * 24 * 3600 * 1000;
   const CHECK_GAP_MS = 1000;   // at most one request a second while checking
-  // What real use found (a page opened through an instance, see failover.js) counts for less than a check, because one failure may
-  // be a blip: a failure of that kind is believed for FAIL_SKIP_MS, and for SOFT_SKIP_MS when every instance tried failed at once
-  // (which looks like the connection of this computer, not the instances). After that the instance is simply unknown again.
-  const FAIL_SKIP_MS = 30 * 60 * 1000;
-  const SOFT_SKIP_MS = 5 * 60 * 1000;
+  // What real use found (a page opened through an instance, see failover.js) counts for less than a check, because one failure may be a
+  // blip. Each instance has its own back-off: after a failure it is left for BACKOFF_BASE_MS, after the next one for four times as long,
+  // and so on up to BACKOFF_MAX_MS. An instance in back-off is only tried after the others, never left out, so a short outage of every
+  // instance costs a moment and not the site. A failure that comes more than FAIL_FORGET_MS after the last one starts the count again.
+  const BACKOFF_BASE_MS = 30 * 1000;
+  const BACKOFF_MAX_MS = 30 * 60 * 1000;
+  const FAIL_FORGET_MS = 6 * 3600 * 1000;
+  const MAX_FAILS = 10;
+  const NOTE_MS = 30 * 60 * 1000; // how long Auto believes a page opened through an instance that only redirected or showed a bot check that solves itself
   const MAX_HEALTH = 300;      // instances kept in the health memory, oldest dropped first
   const MAX_REASON_LEN = 90;
   // Query parameters that only exist to follow you around. Removed on redirect when "remove tracking" is on.
@@ -754,10 +758,19 @@
 
   const isInstanceAddress = (url) => typeof url === 'string' && url.length <= MAX_INSTANCE_LEN && normalizeInstance(url) === url;
 
+  /** True for a result that says the instance does not serve a page: it is down, or it shows a bot check that needs a person. */
+  const isFailure = (h) => !!h && (h.state === 'down' || (h.state === 'challenge' && h.auto !== true));
+
+  /** How long an instance that has failed `fails` times in a row is tried after the others: 30 seconds, then 2 minutes, 8 minutes, 30 minutes. */
+  function backoffMs(fails) {
+    const n = Math.min(Math.max(Math.floor(fails) || 1, 1), MAX_FAILS);
+    return Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * Math.pow(4, n - 1));
+  }
+
   /**
    * What storage may hold: one entry per instance (built in or the user's own), with a known state, a short plain reason and the
    * time it was seen. `src` is 'check' (a check in Options or the daily one) or 'use' (a page opened through the instance);
-   * `soft` marks a failure seen while every instance that was tried failed; `auto` marks a bot check that a browser passes by itself.
+   * `fails` is how many times in a row the instance failed (see backoffMs); `auto` marks a bot check that a browser passes by itself.
    * At most MAX_HEALTH entries stay, the oldest dropped. `known` (a Set from knownInstances) limits the entries to the addresses the settings use.
    */
   function normalizeHealth(stored, now, known) {
@@ -770,8 +783,8 @@
       if (typeof h.at !== 'number' || !isFinite(h.at) || h.at <= 0 || h.at > clock + 24 * 3600 * 1000) continue;
       const entry = { state: h.state, reason: cleanText(h.reason, MAX_REASON_LEN), ms: finiteMs(h.ms), at: Math.round(h.at) };
       if (h.src === 'use') entry.src = 'use';
-      if (h.src === 'use' && h.soft === true) entry.soft = true;
       if (h.state === 'challenge' && h.auto === true) entry.auto = true;
+      if (isFailure(entry)) entry.fails = Number.isInteger(h.fails) && h.fails >= 1 ? Math.min(h.fails, MAX_FAILS) : 1;
       out[url] = entry;
     }
     const urls = Object.keys(out);
@@ -780,8 +793,9 @@
   }
 
   /**
-   * Adds results, [{ url, state, reason, ms, auto?, soft? }], to what is known. `src` is 'check' or 'use'. Refuses anything that is not a
-   * result for an address that could be an instance, and (with `known`) for one the settings do not use.
+   * Adds results, [{ url, state, reason, ms, auto? }], to what is known. `src` is 'check' or 'use'. Refuses anything that is not a
+   * result for an address that could be an instance, and (with `known`) for one the settings do not use. A failure seen in real use adds one to
+   * the instance's count of failures in a row (a success clears it, and so does a gap of FAIL_FORGET_MS); a check keeps the count as it was.
    */
   function mergeHealth(previous, results, now, src, known) {
     if (!Array.isArray(results) || results.length > 200) throw new Error('Not a list of check results');
@@ -791,8 +805,13 @@
         throw new Error('Not a usable check result: ' + clip(isObjectValue(r) ? r.url : r));
       }
       const entry = { state: r.state, reason: cleanText(r.reason, MAX_REASON_LEN), ms: finiteMs(r.ms), at: now };
-      if (src === 'use') { entry.src = 'use'; if (r.soft === true) entry.soft = true; }
+      if (src === 'use') entry.src = 'use';
       if (r.state === 'challenge' && r.auto === true) entry.auto = true;
+      if (isFailure(entry)) {
+        const was = out[r.url];
+        const before = was && isFailure(was) && now - was.at <= FAIL_FORGET_MS ? was.fails : 0;
+        entry.fails = Math.min(src === 'use' ? before + 1 : Math.max(before, 1), MAX_FAILS);
+      }
       out[r.url] = entry;
     }
     return normalizeHealth(out, now, known);
@@ -812,11 +831,14 @@
 
   /**
    * 0 serves content, 1 needs a browser check, 2 answers with a redirect, 3 down; null when nothing is known or the result is too old
-   * to rely on. A failure that real use saw is believed only for a short while, and not at all when it was seen while every instance failed.
+   * to rely on. What real use saw is believed for less than a check: a failure only once it happened twice in a row and while its
+   * back-off lasts (one failure may be a blip, and the order of tries already handles it), anything else for NOTE_MS.
    */
   function rankOf(h, now) {
     if (!h || !HEALTH_STATES.includes(h.state) || now - h.at > HEALTH_MAX_AGE_MS) return null;
-    if (h.src === 'use' && h.state !== 'content' && (h.soft || now - h.at > FAIL_SKIP_MS)) return null;
+    if (h.src === 'use' && h.state !== 'content') {
+      if (isFailure(h)) { if ((h.fails || 1) < 2 || now - h.at > backoffMs(h.fails)) return null; } else if (now - h.at > NOTE_MS) return null;
+    }
     return HEALTH_STATES.indexOf(h.state);
   }
 
@@ -1231,7 +1253,7 @@
   }
 
   const PP = {
-    SITES, MAX_CUSTOM, MAX_RULES, parseSource, patternsOfRule, ruleProblem, instanceHostsOf, ruleForHost, TRACKING_PARAMS, TRACK_CHUNK, MODES, HEALTH_STATES, HEALTH_MAX_AGE_MS, FAIL_SKIP_MS, SOFT_SKIP_MS, MAX_HEALTH, CHECK_GAP_MS, matchPatterns, instancePatterns,
+    SITES, MAX_CUSTOM, MAX_RULES, parseSource, patternsOfRule, ruleProblem, instanceHostsOf, ruleForHost, TRACKING_PARAMS, TRACK_CHUNK, MODES, HEALTH_STATES, HEALTH_MAX_AGE_MS, BACKOFF_BASE_MS, BACKOFF_MAX_MS, FAIL_FORGET_MS, backoffMs, isFailure, MAX_HEALTH, CHECK_GAP_MS, matchPatterns, instancePatterns,
     classifyProbe, probeVerdict, healthOf, isInstanceAddress, knownInstances, choices, cleanText, normalizeHealth, mergeHealth, rankOf, autoTarget, applyAuto, updatePicks, withPicks, siteForHost, explain, firstLive, normalizeInstance, patternsFor: (site) => patternsOf([site]), requiredPatterns, optionalPatterns, loopOwner, loopMessage, defaultSettings, normalize, computeRedirect,
     redirectForSite, resolve, buildDnrRules, activeRules, stripParams, describe, applyChange, originalFor, exportSettings, importSettings
   };
