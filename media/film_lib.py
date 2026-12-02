@@ -83,14 +83,13 @@ class Xvfb:
 # ---------------------------------------------------------------- the made-up web
 READING_HOST = "news.example"
 # What the extension acts on. Each one is a stand-in page here: the browser never reaches the real site.
-ORIGINALS = ["www.youtube.com", "x.com", "www.reddit.com", "www.google.com"]
-FRONT_ENDS = {"yewtu.be": "Invidious", "nitter.tiekoetter.is": "Nitter", "nitter.space": "Nitter", "lightbrd.com": "Nitter",
-              "redlib.thepixora.com": "Redlib", "searx.be": "SearXNG", "yt.chocolatemoo53.com": "Invidious",
-              "invidious.tiekoetter.com": "Invidious", "invidious.nerdvpn.de": "Invidious"}
+ORIGINALS = ["www.youtube.com", "x.com", "www.reddit.com", "www.google.com", "fandom.example"]
+FRONT_ENDS = {"breezewiki.example": "BreezeWiki"}   # host -> software; Session.start adds every instance of the built package's table (see front_ends_of)
+KINDS = {"youtube.com": "Invidious", "twitter.com": "Nitter", "x.com": "Nitter", "reddit.com": "Redlib", "google.com": "SearXNG"}
 
-PAGE_CSS = """*{box-sizing:border-box;margin:0}body{background:#0a0a0a;color:#e0e0e0;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding:56px 72px}
-small{font:12px Menlo,Consolas,monospace;letter-spacing:2px;color:#8b949e;text-transform:uppercase}h1{font-size:30px;margin:10px 0 28px;color:#fff}
-a.item{display:block;border:1px solid #2a2a2a;background:#0f0f0f;border-radius:8px;padding:16px 22px;margin-bottom:12px;color:#fff;text-decoration:none;max-width:680px}
+PAGE_CSS = """*{box-sizing:border-box;margin:0}body{background:#0a0a0a;color:#e0e0e0;font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding:34px 72px}
+small{font:12px Menlo,Consolas,monospace;letter-spacing:2px;color:#8b949e;text-transform:uppercase}h1{font-size:30px;margin:6px 0 18px;color:#fff}
+a.item{display:block;border:1px solid #2a2a2a;background:#0f0f0f;border-radius:8px;padding:11px 22px;margin-bottom:10px;color:#fff;text-decoration:none;max-width:680px}
 a.item:hover{border-color:#a21e2c}a.item span{display:block;color:#8b949e;font-size:13px;margin-top:2px}
 code{display:block;max-width:760px;margin:6px 0 22px;padding:14px 18px;background:#0f0f0f;border:1px solid #2a2a2a;border-radius:8px;font:15px/1.6 Menlo,Consolas,monospace;color:#cfd3d8;overflow-wrap:anywhere}
 code b{color:#cc2a36;font-weight:400}p.note{max-width:680px;color:#9aa1a9;margin-bottom:22px}"""
@@ -101,7 +100,8 @@ READING_LIST = ("<!doctype html><meta charset=utf-8><title>Reading list</title><
     '<a class=item id=x href="https://x.com/northwind/status/1234567890?s=20&t=track">Thread from the product team<span>x.com</span></a>'
     '<a class=item id=reddit href="https://www.reddit.com/r/privacy/comments/1abc23/best_tools/">Discussion: privacy tools<span>reddit.com</span></a>'
     '<a class=item id=search href="https://www.google.com/search?q=privacy+tools">Search: privacy tools<span>google.com</span></a>'
-    '<a class=item id=maps href="https://www.google.com/maps/place/Berlin">Map: the Berlin office<span>google.com</span></a>')
+    '<a class=item id=maps href="https://www.google.com/maps/place/Berlin">Map: the Berlin office<span>google.com</span></a>'
+    '<a class=item id=wiki href="https://fandom.example/wiki/Game_guide">Wiki: the game guide<span>fandom.example</span></a>')
 
 TRACKED = "https://www.reddit.com/r/privacy/comments/1abc23/best_tools/?utm_source=newsletter&utm_medium=email&utm_campaign=autumn&fbclid=IwAR3x9kQ2m&utm_term=tools"
 NEWSLETTER = ("<!doctype html><meta charset=utf-8><title>Weekly digest</title><style>" + PAGE_CSS + "</style>"
@@ -130,7 +130,7 @@ class WebSite:
     server (--host-resolver-rules) and trusts its one key (--ignore-certificate-errors-spki-list), so the address bar shows a normal secure
     page. Every request is kept in `requests` as [time, host, path]."""
 
-    def __init__(self, hosts):
+    def __init__(self, hosts, dead=(), slow=None):
         import base64
         import hashlib
         d = tempfile.mkdtemp(prefix="cert-", dir=SCRATCH)
@@ -142,6 +142,9 @@ class WebSite:
         spki = subprocess.run(["openssl", "pkey", "-pubin", "-outform", "der"], input=der, check=True, capture_output=True).stdout
         self.spki = base64.b64encode(hashlib.sha256(spki).digest()).decode()
         self.requests = []
+        self.dead = sorted(set(dead))                 # front ends that do not answer: their name goes to a port nobody listens on, so the connection is refused
+        self.slow = dict(slow or {})                  # host -> seconds a front end takes to answer a request that is not a page load (the extension's check before it opens the page)
+        self.dead_port = free_port() if self.dead else None
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -151,6 +154,8 @@ class WebSite:
             def do_GET(self):
                 host = self.headers.get("Host", "").split(":")[0]
                 outer.requests.append([round(time.time(), 3), host, self.path])
+                if host in outer.slow and self.headers.get("Sec-Fetch-Dest", "") != "document":
+                    time.sleep(outer.slow[host])
                 if host == READING_HOST and self.path.startswith("/reading"):
                     body = READING_LIST
                 elif host == READING_HOST and self.path.startswith("/digest"):
@@ -188,7 +193,7 @@ class WebSite:
 
     @property
     def rule(self):
-        return ", ".join(f"MAP {h} 127.0.0.1:{self.port}" for h in self.hosts)
+        return ", ".join(f"MAP {h} 127.0.0.1:{self.dead_port if h in self.dead else self.port}" for h in self.hosts)
 
     def log(self):
         return list(self.requests)
