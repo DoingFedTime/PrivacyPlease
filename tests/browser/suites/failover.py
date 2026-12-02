@@ -197,10 +197,7 @@ def run(drv, mock, ck):
             other.close()
             tab.close()
         st = view(opts)['sites']['youtube.com']
-        if read:
-            ck.eq(st['preferredInstance'], b, 'Auto stays on the one that worked')
-        else:
-            ck.eq(st['preferredInstance'], a, 'Auto cannot tell that B serves content without reading it, and one failure is not enough to move it, so it keeps its choice and tries the others first for a moment')
+        ck.eq(st['preferredInstance'], a, 'one failure may be a blip, so Auto does not move its setting; the next links try the other instance first until the back-off is over')
 
         # -- no answer in time --
         reset(opts, mock)

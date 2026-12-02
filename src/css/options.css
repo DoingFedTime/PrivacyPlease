@@ -477,7 +477,7 @@ input[type="file"]::file-selector-button {
 }
 
 .health-badge.up {
-  color: #1e8449;
+  color: #196f3d;
 }
 
 .health-badge.warn {

@@ -143,7 +143,7 @@ def run(drv, mock, ck):
     ck.section('Results stay on this device and are shown again without asking anyone')
     stored = opts.eval('return await (globalThis.browser || chrome).storage.local.get("instanceHealth")')['instanceHealth']
     ck.eq(sorted(stored), sorted(yt), 'storage holds one result per instance checked')
-    ck.ok(all(sorted(v) == ['at', 'ms', 'reason', 'state'] for v in stored.values()), 'each is a state, a reason, a time and a duration, nothing else')
+    ck.ok(all(sorted(v) == (['at', 'fails', 'ms', 'reason', 'state'] if v['state'] in ('down', 'challenge') else ['at', 'ms', 'reason', 'state']) for v in stored.values()), 'each is a state, a reason, a time and a duration, and for a failure how many times in a row, nothing else')
     mock.clear()
     opts.goto(opts.url)
     c.wait_for(opts, 'return document.querySelectorAll(".site-card").length >= 12')

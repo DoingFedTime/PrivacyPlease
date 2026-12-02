@@ -75,7 +75,7 @@ def steps(drv, mock, ck):
     ck.section('Step 1: reading the answers of the front ends')
     watch_requests(tab, refuse=not drv.can_answer_prompt)
     ck.ok(not tab.eval('return document.getElementById("read-btn").hidden'), 'the button is there')
-    ck.eq(tab.eval('return document.getElementById("read-state").textContent'), 'Not allowed yet.', 'and says nothing is allowed yet')
+    ck.ok(c.wait_for(tab, 'return document.getElementById("read-state").textContent === "Not allowed yet."'), 'and says nothing is allowed yet: ' + tab.eval('return document.getElementById("read-state").textContent'))
     tab.press('#read-btn')
     if drv.can_answer_prompt:
         ck.ok(drv.answer_prompt(False), 'the browser showed its permission prompt')
@@ -96,7 +96,7 @@ def steps(drv, mock, ck):
 
     # -- the ten sites --
     ck.section('Step 2: the ten sites that need a permission')
-    ck.eq(tab.eval('return document.getElementById("sites-state").textContent'), 'Not allowed yet: those sites open normally.', 'the page says those sites open normally for now')
+    ck.ok(c.wait_for(tab, 'return document.getElementById("sites-state").textContent === "Not allowed yet: those sites open normally."'), 'the page says those sites open normally for now: ' + tab.eval('return document.getElementById("sites-state").textContent'))
     tab.press('#sites-btn')
     if drv.can_answer_prompt:
         ck.ok(drv.answer_prompt(False), 'the prompt for the sites')

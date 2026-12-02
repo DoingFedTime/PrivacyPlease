@@ -65,8 +65,8 @@ def run_access_note(drv, tab, state, mock, ck):
     ck.eq(state.get('accessNote'), True, 'the background keeps the note after the update')
     patterns = state.get('readPatterns') or []
     ck.ok(len(patterns) > 40 and all(p.startswith('https://') and p.endswith('/*') for p in patterns), 'with the list of front end servers, each one host')
-    tabs = drv.tab_count()
     popup = drv.ext_tab('html/popup.html')
+    tabs = drv.tab_count()
     ck.ok(wait_for(popup, 'return !document.getElementById("access-note").hidden'), 'the popup shows the note')
     text = popup.eval('return document.getElementById("access-text").textContent')
     ck.ok('front end' in text and 'answers' in text and 'nothing leaves your device' in text, 'in plain words, saying what it reads: ' + text)
