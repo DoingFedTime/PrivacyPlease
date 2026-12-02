@@ -2,7 +2,10 @@
 # Builds both extensions from src/ and manifests/ into build/<browser> and packs
 # dist/privacy-please-<version>-<browser>.zip. The zips are reproducible: the same
 # tree gives the same bytes (sorted entries, fixed timestamps and modes, no extra fields), and an edit always reaches the zip.
-# Usage: ./build.sh [chrome|firefox ...]   (default: both)
+# Usage: ./build.sh [--release] [chrome|firefox ...]   (default: both)
+# --release first runs tools/release-gate.js, which refuses when the default instance of any site that ships switched on does not show its
+# page in the latest browser reading (tools/results/browser-<date>.json). Nothing is built when it refuses. dist/release-gate.txt says
+# whether the zips next to it passed the gate: a build without --release is a development build, not a package for a store.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -14,6 +17,8 @@ abs() { case "$1" in /*) printf '%s' "$1" ;; *) printf '%s/%s' "$PWD" "$1" ;; es
 OUT_BUILD="$(abs "${BUILD_DIR:-build}")"
 OUT_DIST="$(abs "${DIST_DIR:-dist}")"
 
+release=0
+if [ "${1:-}" = "--release" ]; then release=1; shift; fi
 targets=("$@")
 [ ${#targets[@]} -gt 0 ] || targets=(chrome firefox)
 
@@ -21,6 +26,12 @@ version_of() { node -e 'process.stdout.write(JSON.parse(require("fs").readFileSy
 
 version="$(version_of manifests/chrome.json)"
 [ "$version" = "$(version_of manifests/firefox.json)" ] || { echo "build: the two manifests carry different versions" >&2; exit 1; }
+
+gate="release gate: not checked, a development build and not for a store"
+if [ "$release" = 1 ]; then
+  gate="$(node tools/release-gate.js)" || exit 1
+  echo "$gate"
+fi
 
 mkdir -p "$OUT_BUILD" "$OUT_DIST"
 for target in "${targets[@]}"; do
@@ -40,4 +51,5 @@ for target in "${targets[@]}"; do
   mv -f "$part" "$zip_path"
   echo "built $zip_path"
 done
+printf '%s\n' "$gate" > "$OUT_DIST/release-gate.txt"
 (cd "$OUT_DIST" && sha256sum privacy-please-"$version"-*.zip > SHA256SUMS)

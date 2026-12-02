@@ -41,7 +41,9 @@ function judge(reading, settings, now, maxAgeDays) {
     const cfg = settings.siteSettings[site.key];
     if (!cfg.enabled) continue;
     checked++;
-    const entry = results.find((r) => r && r.site === site.key && r.instance === cfg.preferredInstance);
+    // Twitter and X share one list of instances, and the reading names each instance once, under the first site that has it.
+    const asked = results.filter((r) => r && r.instance === cfg.preferredInstance);
+    const entry = asked.find((r) => r.site === site.key) || asked[0];
     if (!entry) problems.push(site.label + ': the default ' + cfg.preferredInstance + ' has no reading');
     else if (!PASS.includes(entry.reading)) problems.push(site.label + ': the default ' + cfg.preferredInstance + ' reads "' + entry.reading + '"');
   }
