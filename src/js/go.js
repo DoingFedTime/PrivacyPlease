@@ -109,7 +109,8 @@ async function main() {
   $('original').addEventListener('click', () => { if (current) { current.choice = 'original'; current.controller.abort(); } else openOriginal(null); });
   $('another').addEventListener('click', () => { if (current) { current.choice = 'another'; current.controller.abort(); } });
 
-  if (recordHop(plan.original)) return openOriginal('the front end sends this tab back to ' + originalLabel);
+  // "Try another" comes back here on purpose, as often as the person presses it; only a tab that comes back by itself is a loop.
+  if (!parsed.skip.length && recordHop(plan.original)) return openOriginal('the front end sends this tab back to ' + originalLabel);
   if (!plan.candidates.length) {
     const skippedHosts = plan.left.map((l) => hostOf(l.instance));
     return openOriginal(skippedHosts.length ? skippedHosts.slice(0, 3).join(', ') + ' did not work in the last half hour' : 'there is none to try');
@@ -123,7 +124,6 @@ async function main() {
     const before = tried.length ? hostOf(tried[tried.length - 1].instance) + ' ' + tried[tried.length - 1].verdict.text + '. Trying ' + host + '.' : notes.join(' ');
     show(tried.length ? 'failover' : 'probing', headline, before || 'Checking that it answers.');
     if (c.fresh && !tried.length) { document.body.dataset.state = 'done'; location.replace(c.to + fragment); return undefined; }
-    if (navigator.onLine === false) { location.replace(c.to + fragment); return undefined; }
     const out = await attempt(c, { headline, original: originalLabel });
     if (out.skipped) {
       if (out.choice === 'original') return openOriginal(null);

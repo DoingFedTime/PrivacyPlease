@@ -72,6 +72,16 @@ def chromium(args, ck):
         new_warn = warnings(new)
         print(f'new {new["version"]}: {new_warn}')
         ck.ok('Block content on any page' not in new_warn, 'the "Block content on any page" warning is gone')
+        # The page that checks a front end before a tab is sent there is a web accessible resource. That is not a permission and shows no warning;
+        # the permissions that would let the extension watch a tab instead do (the control lines show that the helper can see them).
+        if new.get('web_accessible_resources'):
+            bare = {k: v for k, v in new.items() if k != 'web_accessible_resources'}
+            ck.eq(warnings(bare), new_warn, 'taking the web accessible page out changes no warning: it carries none')
+        for watcher in ('tabs', 'webNavigation', 'declarativeNetRequestFeedback', 'notifications'):
+            seen = warnings(dict(new, permissions=new['permissions'] + [watcher]))
+            print(f'  control, {watcher} added: {[w for w in seen if w not in new_warn]}')
+            ck.ok(len([w for w in seen if w not in new_warn]) > 0, f'{watcher} would add a warning (the check can see it), and the manifest does not have it')
+            ck.ok(watcher not in new['permissions'], f'{watcher} is not among the permissions')
         if ANY_SITE in new.get('optional_host_permissions', []):
             # Custom redirects list every site as an optional host permission. It must carry no warning, and the control shows that the
             # same pattern as a required host would: the helper really does see a broad host.
@@ -98,7 +108,7 @@ def chromium(args, ck):
                 ck.eq(added, [], f'every required host is already covered by {version}')
             if version == '1.1.1':
                 ck.eq(sorted(new.get('host_permissions', [])), sorted(old.get('host_permissions', [])), 'the required hosts are the same as in 1.1.1')
-                ck.eq(sorted(new.get('permissions', [])), sorted(old.get('permissions', [])), 'and so are the API permissions')
+                ck.eq(sorted(set(new.get('permissions', [])) - set(old.get('permissions', []))), ['alarms'], 'the only new API permission is alarms (the daily check), which has no warning')
         ctx.close()
     print('\nNote: the published Chrome version is not readable without the developer dashboard. If it is 1.0.2, the hosts listed above for 1.0.2 are new to those users.')
 
@@ -122,16 +132,28 @@ def firefox(args, ck):
         };
         const oldD = await load(arguments[0]);
         const newD = await load(arguments[1]);
-        // a Manifest V2 package lists its hosts among the required permissions, a Manifest V3 one under host_permissions
-        const oldP = oldD.manifestVersion === 2 ? oldD.getRequiredPermissions() : oldD.getRequestedPermissions();
-        const newP = newD.manifestVersion === 2 ? newD.getRequiredPermissions() : newD.getRequestedPermissions();
+        // A Manifest V2 package lists its hosts among the required permissions. A Manifest V3 one lists them under host_permissions, which
+        // getRequestedPermissions() returns, but its API permissions only through getRequiredPermissions(): reading one call for both
+        // leaves the API permissions empty, and a new one such as tabs would go unseen.
+        const both = (x) => {
+          if (x.manifestVersion === 2) return x.getRequiredPermissions();
+          const hosts = x.getRequestedPermissions();
+          const api = x.getRequiredPermissions();
+          return { permissions: api.permissions, origins: hosts.origins, data_collection: api.data_collection || hosts.data_collection || [] };
+        };
+        const oldP = both(oldD);
+        const newP = both(newD);
         const diff = ExtensionData.comparePermissions(oldP, newP);
         const fmt = await ExtensionData.formatPermissionStrings({ permissions: diff, optionalPermissions: { permissions: [], origins: [] } }, { collapseOrigins: true });
         // control: the broad pattern as a required host, to show that the comparison would list it
         const wide = Object.assign({}, newP, { origins: newP.origins.concat(['*://*/*']) });
         const wideDiff = ExtensionData.comparePermissions(oldP, wide);
         const wideFmt = await ExtensionData.formatPermissionStrings({ permissions: wideDiff, optionalPermissions: { permissions: [], origins: [] } }, { collapseOrigins: true });
-        return { diff, text: fmt.msgs, wideText: wideFmt.msgs, optional: newD.manifest.optional_host_permissions || [], requiredOrigins: newP.origins, oldVersion: oldD.manifest.version, newVersion: newD.manifest.version };
+        // control: a permission that does carry a prompt, to show that the API permissions are compared at all
+        const tabsP = Object.assign({}, newP, { permissions: newP.permissions.concat(['tabs']) });
+        const tabsDiff = ExtensionData.comparePermissions(oldP, tabsP);
+        const tabsFmt = await ExtensionData.formatPermissionStrings({ permissions: tabsDiff, optionalPermissions: { permissions: [], origins: [] } }, { collapseOrigins: true });
+        return { diff, text: fmt.msgs, wideText: wideFmt.msgs, tabsText: tabsFmt.msgs, apiPermissions: newP.permissions, optional: newD.manifest.optional_host_permissions || [], requiredOrigins: newP.origins, oldVersion: oldD.manifest.version, newVersion: newD.manifest.version };
       })().then(done, (e) => done({ error: String(e) }));
     """
     live = Path(args.live_xpi).resolve()
@@ -143,7 +165,8 @@ def firefox(args, ck):
     print('  the update prompt would list:')
     for line in out['text']:
         print('    ' + line)
-    ck.eq(out['diff']['permissions'], [], 'no new API permission')
+    ck.ok(any('tabs' in t for t in out['tabsText']), 'control: the tabs permission would be listed (the comparison sees API permissions): ' + str(out['tabsText']))
+    ck.eq([p for p in out['diff']['permissions'] if p != 'alarms'], [], 'no new API permission except alarms')
     ck.eq(out['diff']['data_collection'], [], 'no data collection to agree to')
     added = sorted({o.replace('*://', '').replace('www.', '').replace('*.', '').split('/')[0] for o in out['diff']['origins']})
     print('  new domains in the prompt:', added)

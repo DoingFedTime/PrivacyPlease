@@ -43,10 +43,18 @@ def wait_url(tab, prefix, seconds=25):
     return tab.url.startswith(prefix)
 
 
+def drop(tab):
+    """Closes a tab that may have closed itself already (the popup does when it has done what was asked)."""
+    try:
+        tab.close()
+    except Exception:
+        pass
+
+
 def state_of(tab):
     try:
         return tab.eval('return { state: document.body.dataset.state, headline: document.getElementById("headline").textContent, detail: document.getElementById("detail").textContent, actions: !document.getElementById("actions").hidden }')
-    except RuntimeError:
+    except Exception:  # the tab moved on while the page was asked
         return None
 
 
@@ -75,8 +83,13 @@ def reset(opts, mock):
     mock.clear()
 
 
+def page_hits(mock, drv, host):
+    """The requests a host got for pages (the browser also asks for its icon)."""
+    return [r for r in mock.requests(host=host, ignore=drv.vendor_domains) if r['kind'] == 'https' and r['path'] != '/favicon.ico']
+
+
 def hits(mock, drv, url):
-    return [r for r in mock.requests(host=host_of(url), ignore=drv.vendor_domains) if r['kind'] == 'https']
+    return [r for r in mock.requests(host=host_of(url), ignore=drv.vendor_domains) if r['kind'] == 'https' and r['path'] != '/favicon.ico']
 
 
 def stored_health(opts):
@@ -88,7 +101,7 @@ def run(drv, mock, ck):
     c.auto_grant(drv)
     opts = c.options(drv)
     yt = opts.eval('return PP.SITES.find((s) => s.key === "youtube.com").instances')
-    a, b, cc, d = yt
+    a, b, cc, d = yt[:4]
     patterns = view(opts)['sites']['youtube.com']['checkPatterns']
 
     def readable():
@@ -275,18 +288,15 @@ def run(drv, mock, ck):
 
         # -- nothing works --
         reset(opts, mock)
-        for u in (a, b, cc, d):
+        for u in yt:
             mock.behave(host_of(u), dead)
         tab = drv.tab(YT)
         ck.ok(wait_url(tab, 'https://www.youtube.com/', 30), 'every instance dead: the original opens: ' + tab.url)
         tab.pause(2.5)
         ck.eq(tab.url, YT, 'and stays there, with no loop')
-        yt_hits = [r for r in mock.requests(host='www.youtube.com', ignore=drv.vendor_domains) if r['kind'] == 'https']
-        ck.eq(len(yt_hits), 1, 'YouTube was asked once')
-        ck.eq(sum(len(hits(mock, drv, u)) for u in (a, b, cc, d)), 0, 'the instances were asked by the extension only, and the tab never went to one')
-        asked = sum(1 for u in (a, b, cc) if mock.requests(host=host_of(u), ignore=drv.vendor_domains))
-        ck.eq(asked, 3, 'at most three were tried')
-        ck.eq(sum(1 for u in (d,) if mock.requests(host=host_of(u), ignore=drv.vendor_domains)), 0, 'not all four')
+        ck.eq(len(page_hits(mock, drv, 'www.youtube.com')), 1, 'YouTube was asked once')
+        # Firefox asks a connection that was dropped again, so a count is not exact there: the first three were asked, the others were not
+        ck.eq([len(page_hits(mock, drv, host_of(u))) > 0 for u in yt], [True, True, True, False, False], 'the first three were asked, and the other two were not tried')
         h = stored_health(opts)
         ck.ok(all((h.get(u) or {}).get('soft') for u in (a, b, cc)), 'all three are remembered as down for a few minutes only, because all failed together')
         mock.clear()
@@ -299,9 +309,14 @@ def run(drv, mock, ck):
         tab.close()
         mock.clear()
         again = drv.tab(YT)
-        ck.ok(wait_url(again, 'https://www.youtube.com/', 8), 'a new tab soon after goes to the original at once, no instance is asked again: ' + again.url)
-        ck.eq(sum(len(mock.requests(host=host_of(u), ignore=drv.vendor_domains)) for u in (a, b, cc, d)), 0, 'none was asked')
+        ck.ok(wait_url(again, 'https://www.youtube.com/', 15), 'a new tab soon after tries the two that were not tried and then opens the original: ' + again.url)
+        ck.eq([len(page_hits(mock, drv, host_of(u))) > 0 for u in yt], [False, False, False, True, True], 'the three that failed were not asked again, the other two were')
         again.close()
+        mock.clear()
+        third = drv.tab(YT)
+        ck.ok(wait_url(third, 'https://www.youtube.com/', 15), 'the next one has nobody left to ask: ' + third.url)
+        ck.eq(sum(len(page_hits(mock, drv, host_of(u))) for u in yt), 0, 'and asks nobody')
+        third.close()
 
         # -- the pick of the user --
         reset(opts, mock)
@@ -312,6 +327,7 @@ def run(drv, mock, ck):
         tab = drv.tab(YT)
         ck.ok(wait_url(tab, b), 'a Fixed pick that answers is used even though another is listed first: ' + tab.url)
         tab.close()
+        opts.eval("return await (globalThis.browser || chrome).runtime.sendMessage({ action: 'clearHealth' })")  # forget that it answered a moment ago
         mock.behave(host_of(b), dead)
         mock.clear()
         tab_id = open_tab(drv, opts, YT2)
@@ -358,15 +374,21 @@ def run(drv, mock, ck):
             pop = drv.ext_tab(f'html/popup.html?tab={tab_id}&url={quote(tab.url, safe="")}')
             ck.ok(c.wait_for(pop, 'return !document.getElementById("tab-box").hidden', 10), 'the popup offers Try another front end')
             ck.eq(pop.text('#try-another'), 'Try another front end', 'by that name')
-            pop.click('#try-another')
+            try:
+                pop.click('#try-another')
+            except Exception:
+                pass  # the popup closes itself once it has done what was asked
             ck.ok(wait_url(tab, b, 20), 'it moves the tab to the next instance, not back to the same: ' + tab.url)
-            pop.close()
+            drop(pop)
             tab.pause(0.3)
             pop = drv.ext_tab(f'html/popup.html?tab={tab_id}&url={quote(tab.url, safe="")}')
             c.wait_for(pop, 'return !document.getElementById("tab-box").hidden', 10)
-            pop.click('#try-another')
+            try:
+                pop.click('#try-another')
+            except Exception:
+                pass  # the popup closes itself once it has done what was asked
             ck.ok(wait_url(tab, cc, 20), 'and again to the one after, not back to the first: ' + tab.url)
-            pop.close()
+            drop(pop)
             tab.close()
 
     ck.section('Options: the switches')
@@ -412,13 +434,13 @@ def run(drv, mock, ck):
       api.permissions.request = async (query) => { window.__asked.push(query.origins); return window.__answer; };""")
     try:
         opts.eval('window.__answer = false')
-        opts.press('#daily-toggle')
+        opts.press('label.switch:has(#daily-toggle)')
         ck.ok(c.wait_for(opts, 'return /stays off/.test(document.getElementById("message").textContent)', 5), 'a refusal says the check stays off')
         ck.ok(opts.eval('return document.getElementById("daily-toggle").checked === false'), 'and the switch goes back')
         asked = opts.eval('return window.__asked')
         ck.ok(len(asked) == 1 and set(asked[0]) == {p for p in patterns} | set(opts.eval('return PP.instancePatterns()')), 'it asked for the servers of the front ends and nothing else')
         opts.eval('window.__answer = true')
-        opts.press('#daily-toggle')
+        opts.press('label.switch:has(#daily-toggle)')
         ck.ok(c.wait_for(opts, 'return document.getElementById("daily-toggle").checked === true', 5), 'an answer of yes leaves the switch on')
         ck.eq(view(opts)['dailyCheck'], False, 'but nothing is kept before Save')
         ck.ok(c.save_and_wait(opts), 'saved')

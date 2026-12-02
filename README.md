@@ -1,6 +1,6 @@
 # Privacy Please
 
-A browser extension for Firefox and Chrome that sends links to YouTube, Twitter and X, Reddit, Google Search and a few other sites to open-source front ends instead of the original sites. It makes no requests of its own while you browse, has no telemetry and fetches no remote lists.
+A browser extension for Firefox and Chrome that sends links to YouTube, Twitter and X, Reddit, Google Search and a few other sites to open-source front ends instead of the original sites. Before it opens a front end it asks that front end for the same page, once, and it uses the next instance when one does not work. Apart from that it makes no requests of its own while you browse, has no telemetry and fetches no remote lists.
 
 ![Before and after using Privacy Please](docs/demo.gif)
 
@@ -53,13 +53,37 @@ Each front end has a built-in list of public instances. Pick another one per sit
 - "Check this page" in the popup opens a page that says what happens to the address of the current tab (or one you type) and why: which rule matches, whether a switch or a missing browser permission stops it, which instance is used and what the last check found about it. It also lists what it cannot know, such as which other extensions are installed. It contacts no server.
 - Custom redirects: your own site to address rules, up to 50, described above.
 - Export and import settings as a file, including your custom redirects, and import the instance lists from a LibRedirect settings file. An import lists every address it adds and every instance in use that it changes, so a file from someone else cannot quietly send a site's links to a server you do not know.
-- Per site, the instance can be Fixed (the one you pick), Auto (stays on the one you pick until a check finds that it does not serve content and another does, then moves to that one and stays there) or Random (one of the instances that served content in your last check, drawn once per browser session). Fixed is the default and nothing changes until you choose otherwise.
+- Per site, the instance can be Auto (the one in use, until a check or a page opened through it finds that it does not work and another does, then it moves to that one and stays there), Fixed (the one you pick; if it does not work when a link is opened, the next one is used for that link and your pick stays) or Random (one of the instances that served content in your last check, drawn once per browser session). New installs start on Auto. Settings from earlier versions keep what they had.
+- A front end that does not work is never where a link ends up. See "Opening a front end" below.
 - An instance can be marked dead in Options. It is then never used, never picked by Auto or Random and not asked in a check, until you clear the mark; at least one instance of a site always stays in use.
 - Wikipedia, Stack Overflow, Tumblr and Twitch each need one extra browser permission, which you grant from a button on the site's card in Options. Until then their links open normally. They were added after 1.0.x, and a permission that the update itself asked for would make Firefox ask you again and Chrome switch the extension off until you agreed.
 
 When Privacy Please updates from an earlier version, a site you never picked an instance for moves to the current default, an instance you picked stays unless it was removed from the list, and YouTube Music, Google Translate and Stack Overflow are switched off unless you had set them up yourself (an instance of your own, another instance than the old default, Auto or Random, or a dead mark). Options lists what was replaced and switched off.
 
 Earlier versions also redirected Instagram, TikTok, Facebook, IMDb and Quora. They were removed because no working front end could be found for them.
+
+## Opening a front end
+
+A link to a listed site first goes to a short page of the extension. The page asks the front end for the same page, once, with no cookies and no referrer, and sends the tab on only when the front end answers with a page. The result is checked the way a person would meet it:
+
+| What the front end does | What happens |
+|---|---|
+| Answers with a page | The tab opens it. A front end that answered in the last five minutes is opened at once, without asking again. |
+| Does not answer (no connection, a certificate problem, nothing within five seconds) | The next instance of that site is asked. The page says which one did not answer and which it tries next. |
+| Answers with an error (403, 404, 429, 5xx, an empty page) | The same. Only 403, 429, 502, 503, 504 and the 52x errors are remembered against the instance; a 404 or a 500 says something about that page, not about the instance. |
+| Answers with a bot check that needs a person (Cloudflare, Gandalf, a captcha) | The same. |
+| Answers with a bot check that the browser passes by itself (Anubis) | The tab opens it. |
+| Answers with a redirect | The tab opens it, and a tab that is sent straight back to the original three times in ten seconds opens the original. |
+| Slow | After three seconds the page says so and offers "Try another" and "Open the original". After five seconds it moves on by itself. |
+| Nothing works (three tried, the others failed recently) | The original address opens, and "No private front end worked" is on the screen for a moment. That site is then left alone in that tab until it is closed, so the original does not redirect again; other listed sites in the tab are still redirected. |
+
+At most three instances are asked for one link, so the wait before the original opens is at most fifteen seconds, and usually much less because a connection that is refused fails at once. What each instance did is remembered on this device: one that failed is left out for half an hour (five minutes when every instance failed together, which looks like your own connection), one that served content is tried first. Auto sites move to an instance that is known to work. "Forget check results" in Options clears all of it. In the popup, a tab that was sent to a front end shows what happened ("x did not answer, so this tab went to y") and has "Try another front end" and "Open the original".
+
+What the extension can tell depends on what the browser lets it read. Without access to a front end's server, which is the state after installing, it can tell whether the server answers; a page that is an error or a bot check looks like a page to it. The button "Allow reading the answers of the front ends" in Options asks the browser for access to the servers of the built-in instances (an optional permission, so installing or updating shows no extra warning), after which errors and bot checks are told from pages. Instances you add yourself are read only if you give access to them too.
+
+Costs: a link takes one extra round trip to the front end before it opens, unless the front end answered in the last five minutes. The page that does this stays blank for a third of a second, so a quick answer shows nothing. Switch "Check a front end before opening it" off in Options and links go straight to the front end as before. The front end sees the request twice, the first without cookies. A bot check that a person has already passed in this browser is still seen by the check, which carries no cookies; one that needs a person is therefore skipped even if you would pass it.
+
+Optionally, "Check the front ends once a day" in Options asks the instances of the sites that are switched on for their home page and one sample page, at most once a day, one request a second, with no cookies and nothing about what you browse. It is off by default, asks only servers you have given access to, and cannot be switched on by importing a file. It uses the `alarms` permission, which shows no warning.
 
 ## Custom redirects
 
@@ -80,8 +104,8 @@ The server a redirect goes to sees the address you open, the same as an instance
 
 | Browser | Permissions |
 |---|---|
-| Firefox | `storage`, `webRequest`, `webRequestBlocking`, and the hosts of the sites in the table that are not marked as needing a permission; optional: Wikipedia, Stack Overflow, Tumblr, Twitch, the servers of the built-in instances (asked for when you press a check button) and any site, which is only the way to ask for the one site of a custom redirect when you add it |
-| Chrome | `storage`, `declarativeNetRequestWithHostAccess`, `activeTab`, and the hosts of the sites in the table that are not marked as needing a permission; optional: Wikipedia, Stack Overflow, Tumblr, Twitch, the servers of the built-in instances (asked for when you press a check button) and any site, which is only the way to ask for the one site of a custom redirect when you add it |
+| Firefox | `storage`, `webRequest`, `webRequestBlocking`, `alarms`, and the hosts of the sites in the table that are not marked as needing a permission; optional: Wikipedia, Stack Overflow, Tumblr, Twitch, the servers of the built-in instances (asked for when you press a check button) and any site, which is only the way to ask for the one site of a custom redirect when you add it |
+| Chrome | `storage`, `declarativeNetRequestWithHostAccess`, `activeTab`, `alarms`, and the hosts of the sites in the table that are not marked as needing a permission; optional: Wikipedia, Stack Overflow, Tumblr, Twitch, the servers of the built-in instances (asked for when you press a check button) and any site, which is only the way to ask for the one site of a custom redirect when you add it |
 
 ### What Privacy Please can do with a web page
 
@@ -89,7 +113,7 @@ The extension has access to the sites in its list (YouTube, YouTube Music, Twitt
 
 An optional permission shows no warning at install or at update. The extension never asks for access to every site: the entry for any site is only what lets the browser be asked for the single site you type into a custom redirect, and the request names exactly that site. The Firefox listener is registered for every address, but the browser hands it only the page loads of sites the extension has access to.
 
-Opening the popup or Options contacts nobody. The only requests the extension makes are the ones you start with a check button in Options. The browser first asks your permission to reach the servers of the instances to be checked (they are optional permissions, so installing or updating shows no extra warning). A check then asks each of those servers for its home page and one sample page, one request a second, with no cookies and nothing about what you browse. The result for each instance (serves content, needs a browser check, answers with a redirect, or down) is kept on this device and sent nowhere; "Forget check results" removes it. No list is downloaded. Addresses you add yourself are not checked.
+Opening the popup or Options contacts nobody. The requests the extension makes are these: the one it makes to a front end just before it opens it for you (the same address the tab then asks for, with no cookies, only to the front end that is about to be opened or, when it fails, the next one); the check you start with a check button in Options; and the daily check if you switch it on. The page that makes the first one is a web accessible page of the extension, listed in the manifest only so that a link on any site can lead to it; it adds no permission and no install or update warning (`tests/browser/permissions.py` measures that). In Chrome, any web page can find out that the extension is installed by asking for that page. The browser first asks your permission to reach the servers of the instances to be checked (they are optional permissions, so installing or updating shows no extra warning). A check then asks each of those servers for its home page and one sample page, one request a second, with no cookies and nothing about what you browse. The result for each instance (serves content, needs a browser check, answers with a redirect, or down) is kept on this device and sent nowhere; "Forget check results" removes it. No list is downloaded. Addresses you add yourself are not checked.
 
 ## Install
 
@@ -112,7 +136,7 @@ This writes the two unpacked extensions to `build/chrome` and `build/firefox` an
 
 **Does it run on Firefox for Android?** The manifest allows Firefox for Android 142 or newer. What is tested without a phone: the manifest and the API namespaces the code uses, that the extension keeps working when a browser lacks one of the APIs it asks for, and that the popup, Options and the page that checks an address fit a 360 pixel wide screen. It has not been run on a phone or an emulator, so touch, the look of the popup panel and Android's permission dialog are untested.
 
-**A redirect lands on a page that asks me to prove I am human.** That instance has a bot check. Choose another instance for that site in Options, or add your own.
+**A redirect lands on a page that asks me to prove I am human.** The extension skips instances that show a bot check which needs a person, once it has seen one. Without access to the front end servers it cannot see it (see "Opening a front end"); press "Allow reading the answers of the front ends" in Options. You can also choose another instance for the site in Options, or add your own.
 
 **Does it leave bookmarks and typed addresses alone?** No. Every address you open in a tab on a listed site is redirected, however you got there.
 
@@ -120,7 +144,7 @@ This writes the two unpacked extensions to `build/chrome` and `build/firefox` an
 
 The code for both browsers is in `src/`; only the manifests differ and they are in `manifests/`. `core.js` holds the site table, the custom redirects and every redirect decision. Chrome turns it into declarativeNetRequest rules, Firefox answers each request from it.
 
-- `./build.sh` builds both extensions and reproducible zips.
+- `./build.sh` builds both extensions and reproducible zips. `./build.sh --release` first runs the release gate and builds nothing when the default instance of a site that ships switched on does not show its page in the latest browser reading (`tools/results/browser-<date>.json`, at most 14 days old). `dist/release-gate.txt` says whether the zips passed it. Only a package built with `--release` is for a store.
 - `node --test "tests/unit/*.test.js"` runs the unit tests.
 - `tests/browser/run.py` runs the browser suites in headless Chromium or Firefox (see the top of that file for the requirements).
 - `node tools/check-instances.js` probes the instance lists. Results are kept in `tools/results/`.

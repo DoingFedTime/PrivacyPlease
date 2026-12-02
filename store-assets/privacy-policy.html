@@ -14,7 +14,7 @@
 </head>
 <body>
   <h1>Privacy Please Privacy Policy</h1>
-  <p><strong>Effective date:</strong> November 30, 2026</p>
+  <p><strong>Effective date:</strong> December 2, 2026</p>
 
   <h2>Data Collection</h2>
   <p>Privacy Please does <strong>not</strong> collect, transmit, or sell any personal data. It has no analytics, no telemetry and no account. Its settings, and the results of the instance checks you start, are kept in the browser's local extension storage on your device and are sent nowhere.</p>
@@ -26,8 +26,11 @@
   <p>The extension has access to the sites in its list (YouTube, YouTube Music, Twitter, X, Reddit, Google Translate, Google Search, Medium and Imgur), and to any site you add yourself as a custom redirect (the browser asks for that one site when you add it, and it is given back when you remove the redirect). For the sites in the list your browser says so when you install it: Chrome's install prompt reads "Read and change your data on a number of websites". That access exists so the redirect can apply to a page load on those sites. The extension compares the address of the page being opened with its table and redirects it. It does not read the content of any page, and it does nothing on any other site. In Chrome, the <strong>activeTab</strong> permission also lets the popup read the address of the one tab you opened it on, after you click. Brave's extension page describes the activeTab permission as "This extension can read and change your data on sites", and Chrome's shows an "Automatically allow access on the following sites" switch for it. That is the browsers' own wording for every extension that has it. For Privacy Please, activeTab means that one tab, after you click.</p>
 
   <h2>Network Requests</h2>
-  <p>While you browse, the extension makes <strong>no</strong> requests of its own. Opening the popup, Options or the check page contacts nobody, and so does saving settings.</p>
-  <p>The one exception is the check you start yourself with a check button in Options. The browser first asks your permission to reach the servers of the front end instances. Then the extension asks each of them for its home page and for one sample page, one request a second, with no cookies and nothing about what you browse. Each of those servers sees your IP address, as it does when a redirect sends you there. The result for each instance is stored on your device only, and "Forget check results" removes it. No list is downloaded from anywhere.</p>
+  <p>Opening the popup, Options or the check page contacts nobody, and so does saving settings. The extension makes requests of its own in three cases, all to front end servers and to nobody else.</p>
+  <p><strong>Before a front end opens.</strong> When a link is sent to a front end, the extension first asks that front end for the same page, once, with no cookies and no referrer, and sends the tab on only when it answers with a page. If it does not, it asks the next instance of that site, at most three, and if none works the original address opens. The server sees your IP address and the address you are about to open, as it does a moment later when the tab asks for it. Whether the server answered, and what it answered with when the browser lets the extension read that, is kept on your device for a short time, so that an instance that failed is left out for half an hour. You can switch this off in Options; links then go straight to the front end.</p>
+  <p><strong>A check you start.</strong> The browser first asks your permission to reach the servers of the front end instances. Then the extension asks each of them for its home page and for one sample page, one request a second, with no cookies and nothing about what you browse. Each of those servers sees your IP address, as it does when a redirect sends you there. The result for each instance is stored on your device only, and "Forget check results" removes it.</p>
+  <p><strong>A daily check, if you switch it on.</strong> It is off until you switch it on in Options and the browser asks your permission. It then asks the instances of the sites that are switched on for the same two pages, at most once a day, with no cookies and nothing about what you browse, only servers you have given access to. A settings file cannot switch it on.</p>
+  <p>No list is downloaded from anywhere, and nothing is sent to the developer or anyone else.</p>
 
   <h2>The front ends</h2>
   <p>After a redirect, the page you asked for comes from the front end instance, which is run by someone else. That operator sees the address you open and your IP address and has its own privacy practices. Privacy Please does not run these servers and does not control them. You can choose another instance for each site or add your own.</p>
@@ -38,10 +41,11 @@
   <h2>Permissions</h2>
   <ul>
     <li><strong>storage</strong>: to keep your settings and the check results on this device</li>
+    <li><strong>alarms</strong>: to run the daily check, if you switch it on, at most once a day. It shows no warning in either browser.</li>
     <li><strong>declarativeNetRequestWithHostAccess</strong> (Chrome) and <strong>webRequest</strong> with <strong>webRequestBlocking</strong> (Firefox): to send an address on a listed site to its front end</li>
     <li><strong>activeTab</strong> (Chrome): so the popup can read the address of the tab you opened it on, to offer "Open the original" and "Check this page"</li>
     <li><strong>Site access</strong> to YouTube, Twitter, X, Reddit, Google Search, Google Translate, Medium and Imgur: so the redirect can apply to them</li>
-    <li><strong>Optional site access</strong> to Wikipedia, Stack Overflow, Tumblr and Twitch, which you grant from a button in Options, to the one site of each custom redirect you add, which the browser asks for when you add it, and to the servers of the front end instances, which the browser asks for when you press a check button</li>
+    <li><strong>Optional site access</strong> to Wikipedia, Stack Overflow, Tumblr and Twitch, which you grant from a button in Options, to the one site of each custom redirect you add, which the browser asks for when you add it, and to the servers of the front end instances, which the browser asks for when you press a check button, when you press the button that lets the extension read their answers, or when you switch the daily check on</li>
   </ul>
 
   <h2>Source</h2>
