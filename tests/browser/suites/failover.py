@@ -140,6 +140,8 @@ def run(drv, mock, ck):
         tab.pause(0.5)
         ck.eq(len(hits(mock, drv, a)), 2, 'it was asked twice: once by the extension, once by the tab')
         ck.eq([r['path'] for r in hits(mock, drv, a)], ['/watch?v=abc123'] * 2, 'for the same page')
+        probe = hits(mock, drv, a)[0]['headers']
+        ck.ok(not any(k in probe for k in ('cookie', 'referer', 'origin', 'authorization')), 'the extension\'s request carries no cookie, referrer or Origin header (so no identifier of this install): ' + ', '.join(sorted(probe)))
         health = stored_health(opts)
         if read:
             ck.eq(health.get(a, {}).get('state'), 'content', 'what it answered is kept as serving content')
@@ -295,10 +297,10 @@ def run(drv, mock, ck):
         tab.pause(2.5)
         ck.eq(tab.url, YT, 'and stays there, with no loop')
         ck.eq(len(page_hits(mock, drv, 'www.youtube.com')), 1, 'YouTube was asked once')
-        # Firefox asks a connection that was dropped again, so a count is not exact there: the first three were asked, the others were not
-        ck.eq([len(page_hits(mock, drv, host_of(u))) > 0 for u in yt], [True, True, True, False, False], 'the first three were asked, and the other two were not tried')
+        # Firefox asks a connection that was dropped again, so a count is not exact there
+        ck.eq([len(page_hits(mock, drv, host_of(u))) > 0 for u in yt], [True] * 5, 'all five were asked (each failure is quick, so the twelve seconds were not used up), by the extension only')
         h = stored_health(opts)
-        ck.ok(all((h.get(u) or {}).get('soft') for u in (a, b, cc)), 'all three are remembered as down for a few minutes only, because all failed together')
+        ck.ok(all((h.get(u) or {}).get('soft') for u in yt), 'all of them are remembered as down for a few minutes only, because all failed together')
         mock.clear()
         tab.goto(YT2)
         tab.pause(1.0)
@@ -309,14 +311,9 @@ def run(drv, mock, ck):
         tab.close()
         mock.clear()
         again = drv.tab(YT)
-        ck.ok(wait_url(again, 'https://www.youtube.com/', 15), 'a new tab soon after tries the two that were not tried and then opens the original: ' + again.url)
-        ck.eq([len(page_hits(mock, drv, host_of(u))) > 0 for u in yt], [False, False, False, True, True], 'the three that failed were not asked again, the other two were')
+        ck.ok(wait_url(again, 'https://www.youtube.com/', 15), 'a new tab soon after goes to the original without asking anybody again: ' + again.url)
+        ck.eq(sum(len(page_hits(mock, drv, host_of(u))) for u in yt), 0, 'none was asked')
         again.close()
-        mock.clear()
-        third = drv.tab(YT)
-        ck.ok(wait_url(third, 'https://www.youtube.com/', 15), 'the next one has nobody left to ask: ' + third.url)
-        ck.eq(sum(len(page_hits(mock, drv, host_of(u))) for u in yt), 0, 'and asks nobody')
-        third.close()
 
         # -- the pick of the user --
         reset(opts, mock)

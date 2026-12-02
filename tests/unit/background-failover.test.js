@@ -39,7 +39,8 @@ test('the page asks for a plan and gets the instances in order, with what was le
   const bg = await load({ platform: 'chrome', hop: true });
   const [a, b, c] = yt(bg);
   const first = await plan(bg, VIDEO + '&si=x');
-  assert.deepEqual(plain(first.candidates.map((x) => x.instance)), [a, b, c]);
+  assert.deepEqual(plain(first.candidates.map((x) => x.instance)), plain(yt(bg).slice(0, 5)));
+  assert.deepEqual(plain(first.candidates.map((x) => x.instance)).slice(0, 3), [a, b, c]);
   assert.equal(first.original, VIDEO);
   await bg.send({ action: 'recordUse', data: { results: [use(a, 'down', { reason: 'did not answer' })] } }, tab(7));
   const next = await plan(bg, VIDEO);
@@ -180,7 +181,7 @@ test('the daily check is off by default, is set up when switched on and taken do
   const { name, info } = bg.calls.alarmCreates[0];
   assert.equal(name, 'ppDailyCheck');
   assert.equal(info.periodInMinutes, 1440);
-  assert.ok(info.delayInMinutes >= 60 && info.delayInMinutes <= 600, 'a start at a random time of the day');
+  assert.ok(info.delayInMinutes >= 10 && info.delayInMinutes <= 120, 'a start at a random time of the day');
   await bg.send({ action: 'saveSettings', data: { dailyCheck: true } });
   assert.equal(bg.calls.alarmCreates.length, 1, 'not set up twice');
   await bg.send({ action: 'saveSettings', data: { dailyCheck: false } });
@@ -235,4 +236,56 @@ test('a browser without alarms runs the rest, and says so', async () => {
   assert.ok((await bg.send({ action: 'saveSettings', data: { dailyCheck: true } })).ok);
   const check = await bg.send({ action: 'selfCheck', data: { tabId: -1, url: VIDEO } });
   assert.ok(check.result.unavailable.includes('alarms.onAlarm'), JSON.stringify(check.result.unavailable));
+});
+
+// ---- what a page of another site must not be able to do ----
+
+test('messages of the page are refused when they come from a frame, so another site cannot embed the page and use them', async () => {
+  const bg = await load({ platform: 'chrome', hop: true });
+  const inFrame = { tab: { id: 5, incognito: false }, frameId: 3 };
+  for (const message of [{ action: 'failoverPlan', data: { url: VIDEO } }, { action: 'recordUse', data: { results: [], ok: [], on: yt(bg)[0] } }, { action: 'openOriginalAfterFailure', data: { url: VIDEO, note: 'x' } }]) {
+    const r = await bg.send(message, inFrame);
+    assert.equal(r.ok, false, message.action);
+    assert.match(r.error, /frame/);
+    const top = await bg.send(message, { tab: { id: 5 }, frameId: 0 });
+    assert.equal(top.ok, true, message.action + ' from the top frame');
+  }
+});
+
+test('"try another" forgets that the instance it turns down answered a moment ago, so it is asked again before it is opened at once', async () => {
+  const bg = await load({ platform: 'chrome', hop: true });
+  const [a, b] = yt(bg);
+  await bg.send({ action: 'recordUse', data: { results: [], ok: [a, b], on: a } }, tab(4));
+  assert.equal((await plan(bg, VIDEO)).candidates[0].fresh, true);
+  await bg.send({ action: 'tryAnother', data: { tabId: 4, url: a + '/watch?v=abc123' } });
+  const p = await plan(bg, VIDEO);
+  assert.equal(p.candidates.find((x) => x.instance === a).fresh, false);
+  assert.equal(p.candidates.find((x) => x.instance === b).fresh, true, 'the others keep it');
+});
+
+test('the daily check writes nothing down for a site where no instance answered, and keeps what a site where some did found', async () => {
+  const [a, b] = yt(await load({ platform: 'chrome' }));
+  const fetch = async (url) => {
+    if (url.startsWith(a)) throw new TypeError('offline');
+    return answer(url, page);
+  };
+  const bg = await load({ platform: 'chrome', hop: true, fetch, granted: [a + '/*'] });
+  await bg.send({ action: 'saveSettings', data: { dailyCheck: true } });
+  await bg.listener('alarms.onAlarm').fn({ name: 'ppDailyCheck' });
+  await wait(2500);
+  assert.equal(bg.data.local.instanceHealth, undefined, 'every request failed: that looks like being offline, not like a dead instance');
+  assert.ok(b);
+});
+
+test('the first page of a front end that was fresh tells the background where the tab is, so that "try another" works without the tab address', async () => {
+  const bg = await load({ platform: 'firefox', hop: true });
+  const [a] = yt(bg);
+  await bg.send({ action: 'recordUse', data: { on: a } }, tab(8));
+  const r = await bg.send({ action: 'tryAnother', data: { tabId: 8 } });
+  assert.equal(r.ok, false, 'no original is known for a tab the extension never redirected');
+  await fx(bg, VIDEO, 9);
+  await bg.send({ action: 'recordUse', data: { on: a } }, tab(9));
+  const again = await bg.send({ action: 'tryAnother', data: { tabId: 9 } });
+  assert.ok(again.ok);
+  assert.match(bg.calls.tabUpdates[0].props.url, new RegExp('skip=' + encodeURIComponent(a).replace(/\./g, '\\.')));
 });

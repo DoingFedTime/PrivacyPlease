@@ -370,6 +370,8 @@ async function tryAnother(tabId, url) {
   const tried = (tabState.tried[tabId] || []).concat([tabState.on[tabId], here].filter((x) => typeof x === 'string' && PP.isInstanceAddress(x)));
   tabState.tried[tabId] = Array.from(new Set(tried)).slice(-12);
   await saveTabs();
+  for (const u of tabState.tried[tabId]) delete freshOk[u];   // an instance the person turned down is asked again before it is opened at once
+  await sessionSet(FRESH_KEY, freshOk);
   await api.tabs.update(tabId, { url: PPFailover.hopUrl(api.runtime.getURL('html/go.html'), original, tabState.tried[tabId]) });
   return original;
 }
@@ -380,8 +382,9 @@ async function syncAlarm() {
   if (!api.alarms || typeof api.alarms.create !== 'function') return;
   try {
     if (settings.dailyCheck && settings.extensionEnabled) {
-      // A random first start, so that every copy of the extension does not ask a server at the same minute of the day.
-      if (!(await api.alarms.get(DAILY_ALARM))) api.alarms.create(DAILY_ALARM, { delayInMinutes: 60 + Math.floor(Math.random() * 540), periodInMinutes: 24 * 60 });
+      // A random first start, so that every copy of the extension does not ask a server at the same minute of the day. A browser may drop
+      // alarms when it restarts, so this runs at every start and the first run comes within a couple of hours.
+      if (!(await api.alarms.get(DAILY_ALARM))) api.alarms.create(DAILY_ALARM, { delayInMinutes: 10 + Math.floor(Math.random() * 110), periodInMinutes: 24 * 60 });
     } else {
       await api.alarms.clear(DAILY_ALARM);
     }
@@ -400,7 +403,9 @@ async function dailyCheck() {
   if (typeof last === 'number' && Date.now() - last < 23 * 3600 * 1000) return;
   await api.storage.local.set({ [LAST_DAILY_KEY]: Date.now() });
   const granted = await grantedSites();
-  for (const site of PP.SITES) {
+  // Start at a different site each day: a run that the browser cuts short does not always lose the same sites.
+  const first = Math.floor(Date.now() / 86400000) % PP.SITES.length;
+  for (const site of PP.SITES.slice(first).concat(PP.SITES.slice(0, first))) {
     const cfg = settings.siteSettings[site.key];
     if (!cfg.enabled || (site.optional && !granted.includes(site.key)) || !settings.dailyCheck) continue;
     const results = [];
@@ -409,7 +414,9 @@ async function dailyCheck() {
       try { allowed = await api.permissions.contains({ origins: [url + '/*'] }); } catch { allowed = false; }
       if (allowed) results.push(await PPProbe.probeInstance(site, url));
     }
-    if (results.length) await mergeResults(results, 'check');
+    // Nothing of a site answering looks like this computer being offline as much as like the instances being gone: it is not written down.
+    // Real use records a dead instance the first time a link needs it.
+    if (results.length && results.some((r) => r.state !== 'down')) await mergeResults(results, 'check');
   }
 }
 listen('alarms.onAlarm', api.alarms && api.alarms.onAlarm, (alarm) => { if (alarm.name === DAILY_ALARM) dailyCheck().catch((e) => console.error('Privacy Please: daily check failed', e)); });
@@ -429,6 +436,7 @@ listen('runtime.onMessage', api.runtime.onMessage, (message, sender, sendRespons
       return { url: await originalOf(tabId, address), note: tabState.notes[tabId] || null };
     }
     // The page that checks a front end before a tab is sent there (html/go.html): what to try, what it found, and the way out.
+    if (['failoverPlan', 'recordUse', 'openOriginalAfterFailure'].includes(message.action) && sender.frameId > 0) throw new Error('Not from a frame');
     if (message.action === 'failoverPlan') {
       const { url, skip } = message.data || {};
       if (typeof url !== 'string' || url.length > 1048576) throw new Error('Not an address');

@@ -51,5 +51,5 @@ for target in "${targets[@]}"; do
   mv -f "$part" "$zip_path"
   echo "built $zip_path"
 done
-printf '%s\n' "$gate" > "$OUT_DIST/release-gate.txt"
+printf '%s (built here: %s)\n' "$gate" "${targets[*]}" > "$OUT_DIST/release-gate.txt"
 (cd "$OUT_DIST" && sha256sum privacy-please-"$version"-*.zip > SHA256SUMS)

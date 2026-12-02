@@ -18,7 +18,8 @@ def wait_for(tab, body, seconds=15):
 def settle_hop(drv, tab, seconds=15):
     """A redirect first goes to the extension's own page, which asks the front end and then moves the tab on. Waits until the tab has left it."""
     end = time.time() + seconds
-    while time.time() < end and tab.url.startswith(drv.origin + '/html/go.html'):
+    # Firefox shows about:blank for a moment between the page and the address it moves the tab to
+    while time.time() < end and (tab.url.startswith(drv.origin + '/html/go.html') or tab.url == 'about:blank'):
         tab.pause(0.2)
     return tab.url
 

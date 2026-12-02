@@ -155,7 +155,7 @@ test('the plan names what was left out and how long ago it failed', () => {
 test('an instance that answered in the last five minutes is marked fresh, so the page opens it at once', () => {
   const s = defaults();
   const plan = F.plan(VIDEO, s, activeOf(s), {}, NOW, { fresh: { [YT[0]]: NOW - 4 * MIN, [YT[1]]: NOW - 6 * MIN } });
-  assert.deepEqual(plan.candidates.map((c) => c.fresh), [true, false, false]);
+  assert.deepEqual(plan.candidates.map((c) => c.fresh), [true, false, false, false, false]);
 });
 
 test('a Random site is tried from the instance it drew', () => {
@@ -218,13 +218,13 @@ test('no answer and a timeout are not delivered, with their own words, and are r
 });
 
 test('an error that says something about the instance is remembered; one that says something about the page is not, but neither is delivered', () => {
-  for (const status of [403, 429, 502, 503, 504, 520, 530]) {
+  for (const status of [403, 502, 503, 504, 520, 530]) {
     const v = F.judge(page(status, 'Bad Gateway' + filler), 'inv.example');
     assert.equal(v.deliver, false, String(status));
     assert.equal(v.record && v.record.state, 'down', String(status));
     assert.equal(v.text, 'answered with an error (HTTP ' + status + ')');
   }
-  for (const status of [400, 404, 410, 500, 501]) {
+  for (const status of [400, 404, 410, 429, 500, 501]) {
     const v = F.judge(page(status, 'Not here' + filler), 'inv.example');
     assert.equal(v.deliver, false, String(status));
     assert.equal(v.record, null, status + ' is held against the page, not the instance');

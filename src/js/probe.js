@@ -102,7 +102,7 @@
     return out;
   }
 
-  const api = { CHECK_TIMEOUT_MS, CHECK_MAX_BYTES, pace, fetchPage, reach, probeInstance };
+  const api = { CHECK_TIMEOUT_MS, CHECK_MAX_BYTES, fetchPage, reach, probeInstance };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PPProbe = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

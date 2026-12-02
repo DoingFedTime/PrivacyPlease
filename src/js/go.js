@@ -81,6 +81,8 @@ async function attempt(candidate, pending) {
 }
 
 async function main() {
+  // A page of another site can frame this one. Nothing here is meant to run in a frame, and the background refuses a frame's messages anyway.
+  if (window !== window.top) return problem('This page opens a front end for Privacy Please and does not run inside another page.');
   if (!parsed) return problem('This page opens a front end for Privacy Please. It was opened without an address to go to.');
   let plan;
   try { plan = await send('failoverPlan', { url: parsed.original, skip: parsed.skip }); } catch (err) { return problem('Privacy Please could not look up where this address goes: ' + err.message); }
@@ -113,17 +115,24 @@ async function main() {
   if (!parsed.skip.length && recordHop(plan.original)) return openOriginal('the front end sends this tab back to ' + originalLabel);
   if (!plan.candidates.length) {
     const skippedHosts = plan.left.map((l) => hostOf(l.instance));
-    return openOriginal(skippedHosts.length ? skippedHosts.slice(0, 3).join(', ') + ' did not work in the last half hour' : 'there is none to try');
+    return openOriginal(skippedHosts.length ? skippedHosts.slice(0, 3).join(', ') + ' did not work recently' : 'there is none to try');
   }
   if (plan.left.length) notes.push(plan.left.slice(0, 2).map((l) => hostOf(l.instance) + ' was not answering ' + (l.ago <= 0 ? 'a moment' : l.ago + ' minutes') + ' ago').join(' and ') + ', so ' + (plan.left.length > 2 ? 'they are' : plan.left.length > 1 ? 'they are' : 'it is') + ' skipped.');
 
+  const started = Date.now();
   for (let i = 0; i < plan.candidates.length; i++) {
+    if (i > 0 && Date.now() - started > L.budgetMs) break;   // enough waiting: the original opens
     const c = plan.candidates[i];
     const host = hostOf(c.instance);
     const headline = 'Opening ' + plan.site.label + ' on ' + host;
     const before = tried.length ? hostOf(tried[tried.length - 1].instance) + ' ' + tried[tried.length - 1].verdict.text + '. Trying ' + host + '.' : notes.join(' ');
     show(tried.length ? 'failover' : 'probing', headline, before || 'Checking that it answers.');
-    if (c.fresh && !tried.length) { document.body.dataset.state = 'done'; location.replace(c.to + fragment); return undefined; }
+    if (c.fresh && !tried.length) {
+      document.body.dataset.state = 'done';
+      await Promise.race([send('recordUse', { on: c.instance }).catch(() => {}), sleep(150)]);   // so that "Try another" knows where this tab is
+      location.replace(c.to + fragment);
+      return undefined;
+    }
     const out = await attempt(c, { headline, original: originalLabel });
     if (out.skipped) {
       if (out.choice === 'original') return openOriginal(null);

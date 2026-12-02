@@ -72,7 +72,7 @@ class _Handler(socketserver.BaseRequestHandler):
                         break
                     iline, iheaders = inner
                     imethod, ipath, _ = iline.split(' ', 2)
-                    srv._log('https', host, ipath, port, imethod)
+                    srv._log('https', host, ipath, port, imethod, iheaders)
                     self._respond(tls, host, ipath)
                     break
             else:
@@ -80,7 +80,7 @@ class _Handler(socketserver.BaseRequestHandler):
                 u = urlsplit(target)
                 host = u.hostname or headers.get('host', '')
                 path = (u.path or '/') + ('?' + u.query if u.query else '')
-                srv._log('http', host, path, str(u.port or 80), method)
+                srv._log('http', host, path, str(u.port or 80), method, headers)
                 self._respond(conn, host, path)
         except (OSError, ValueError):
             pass
@@ -140,9 +140,9 @@ class MockWeb:
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
-    def _log(self, kind, host, path, port, method=''):
+    def _log(self, kind, host, path, port, method='', headers=None):
         with self._lock:
-            self.entries.append({'t': time.time(), 'kind': kind, 'host': host, 'path': path, 'port': port, 'method': method})
+            self.entries.append({'t': time.time(), 'kind': kind, 'host': host, 'path': path, 'port': port, 'method': method, 'headers': dict(headers or {})})
 
     def clear(self):
         with self._lock:

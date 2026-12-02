@@ -8,7 +8,8 @@
   const LIMITS = {
     slowMs: 3000,              // a front end that has not answered by now gets "Try another" and "Open the original"
     probeMs: 5000,             // no answer by now: the instance counts as not answering and the next one is tried
-    maxTries: 3,               // instances tried for one page, so that the wait before the original opens is at most maxTries * probeMs
+    maxTries: 5,               // instances tried for one page ...
+    budgetMs: 12000,           // ... but no new one is started once this long has gone by, so the wait before the original opens is bounded
     freshOkMs: 5 * 60 * 1000,  // an instance that answered this recently is opened at once, without asking again
     noteMs: 1800,              // how long the page stays on the screen to say what happened before it opens the original
     loopHops: 3,               // this many hand-offs of one tab within loopMs mean the instance sends the tab back to the original
@@ -16,8 +17,8 @@
   };
 
   // Failures that say something about the instance and not about the one page that was asked for: the page not being there (404, 410)
-  // or this one page failing on the server (500) is not held against it.
-  const instanceLevel = (status) => status === 403 || status === 429 || status === 502 || status === 503 || status === 504 || (status >= 520 && status <= 530);
+  // or this one page failing on the server (500), or one request being turned away for now (429), is not held against it.
+  const instanceLevel = (status) => status === 403 || status === 502 || status === 503 || status === 504 || (status >= 520 && status <= 530);
 
   /**
    * How an instance stands, from what is known about it: 0 served content, 0.5 a bot check that a browser passes by itself, 1 unknown (or
@@ -159,7 +160,7 @@
     return times.filter((t) => now - t < LIMITS.loopMs).length >= LIMITS.loopHops;
   }
 
-  const api = { LIMITS, standing, order, plan, judge, tally, exemptDomains, hopUrl, parseHop, looping, instanceLevel };
+  const api = { LIMITS, standing, order, plan, judge, tally, exemptDomains, hopUrl, parseHop, looping };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PPFailover = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
