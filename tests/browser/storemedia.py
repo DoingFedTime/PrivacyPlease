@@ -11,14 +11,22 @@ browser lands on are stand-ins made here (a reading list, and a plain page for e
 stills writes OUTDIR/<name>.png at twice the page size:
   check      the check page for a YouTube address (2560x1400; the others are 2560x1258)
   options    Options, at the YouTube card
-  access     Options, at the Stack Overflow card that asks for permission
+  access     Options, at the Genius card that asks for permission
   update     Options with the note a Chrome user sees after updating from 1.0.x
   popup      the popup
+  setup      the page a new install opens
+  failover   the page that waits for a slow front end, with "Try another" and "Open the original"
+  custom     Options, at the custom redirects
 takes writes OUTDIR/<name>.mp4 with a real mouse pointer (xdotool) and ffmpeg recording the display:
   redirect   two links on a reading list open on front ends, with the tracking parameters gone
   check      an address typed on the check page, and what it says
   options    another way of choosing an instance, saved in Options
+  failover   a link whose front end is slow, "Try another", and the next front end opening
+
+The front ends in the pictures are the first instance of each site in the built extension's own table (js/core.js), read when the
+script starts, so the pictures follow the defaults of the version they are taken from.
 """
+import json
 import os
 import subprocess
 import sys
@@ -51,10 +59,37 @@ em{{display:block;margin-top:48px;font-style:normal;color:#8b949e;font-size:14px
 <small>Front end</small><h1>{host}</h1><p>{path}</p><em>A stand-in page for this demo.</em>"""
 
 
-def serve(mock):
+def instance_hosts(ext):
+    """The instances of every site in the built extension's table, in the order a new install uses them: { site key: [host, ...] }."""
+    code = "const PP=require(process.argv[1]);process.stdout.write(JSON.stringify(Object.fromEntries(PP.SITES.map(s=>[s.key,s.instances]))))"
+    out = subprocess.run(["node", "-e", code, os.path.join(ext, "js", "core.js")], check=True, capture_output=True, text=True)
+    return {key: [u.replace("https://", "") for u in urls] for key, urls in json.loads(out.stdout).items()}
+
+
+def wait_url(page, prefix, seconds=10):
+    """Waits until the tab is at an address that starts with `prefix`. Playwright's own wait misses a tab that went through a page of the extension."""
+    end = time.time() + seconds
+    while time.time() < end:
+        if page.url.startswith(prefix):
+            return
+        page.wait_for_timeout(100)   # not time.sleep: only this lets Playwright see the tab move
+    raise TimeoutError("the tab did not reach %s, it is at %s" % (prefix, page.url))
+
+
+def serve(mock, hosts):
+    """The reading list, and a stand-in page for the first front end of each site on it."""
+    mock.reset_behaviours()
     mock.behave("news.example", lambda path: (200, READING_LIST))
-    for host in ("yewtu.be", "redlib.thepixora.com", "searx.be"):
-        mock.behave(host, lambda path, host=host: (200, front_end(host, path)))
+    for key in ("youtube.com", "reddit.com", "google.com"):
+        mock.behave(hosts[key][0], lambda path, host=hosts[key][0]: (200, front_end(host, path)))
+
+
+def slow(host, seconds=9):
+    """A front end that takes `seconds` to answer."""
+    def answer(path):
+        time.sleep(seconds)
+        return 200, front_end(host, path)
+    return answer
 
 
 def xdo(*args):
@@ -82,7 +117,15 @@ class Browser:
                                                            ignore_https_errors=True, ignore_default_args=["--disable-extensions"], **kw)
         sw = self.ctx.service_workers[0] if self.ctx.service_workers else self.ctx.wait_for_event("serviceworker", timeout=15000)
         self.origin = "chrome-extension://%s/" % sw.url.split("/")[2]
+        # A new install opens the setup page in a tab of its own, in front: close it, so the recordings start on the tab they use.
+        for _ in range(100):
+            setup = [p for p in self.ctx.pages if "/html/welcome.html" in p.url]
+            if setup:
+                setup[0].close()
+                break
+            self.ctx.pages[0].wait_for_timeout(100)   # not time.sleep: only this lets Playwright see the new tab
         time.sleep(1)
+        self.ctx.pages[0].bring_to_front()
 
     def close(self):
         self.ctx.close()
@@ -92,6 +135,7 @@ def stills(ext, out):
     from playwright.sync_api import sync_playwright
     out.mkdir(parents=True, exist_ok=True)
     mock = MockWeb()
+    hosts = instance_hosts(ext)
     try:
         with sync_playwright() as play:
             b = Browser(play, mock, ext, (1280, 629), 2)
@@ -106,7 +150,7 @@ def stills(ext, out):
                 page.evaluate("document.querySelector('.site-card[data-site=\"youtube.com\"]').scrollIntoView({block: 'start'})")
                 page.evaluate("window.scrollBy(0, -24)")
                 page.screenshot(path=str(out / "options.png"))
-                page.evaluate("document.querySelector('.site-card[data-site=\"stackoverflow.com\"]').scrollIntoView({block: 'start'})")
+                page.evaluate("document.querySelector('.site-card[data-site=\"genius.com\"]').scrollIntoView({block: 'start'})")
                 page.evaluate("window.scrollBy(0, -24)")
                 page.screenshot(path=str(out / "access.png"))
                 page.evaluate("window.scrollTo(0, 0)")
@@ -119,6 +163,32 @@ def stills(ext, out):
                 pop.goto(b.origin + "html/popup.html")
                 pop.wait_for_selector("#sites-list li")
                 pop.screenshot(path=str(out / "popup.png"))
+                setup = b.ctx.new_page()
+                setup.set_viewport_size({"width": 1280, "height": 760})
+                setup.goto(b.origin + "html/welcome.html")
+                setup.wait_for_selector("#read-btn")
+                setup.wait_for_selector("#read-state:not(:empty)")
+                setup.screenshot(path=str(out / "setup.png"))
+                # Two custom redirects, added through the background as Options does: adding one from the page asks the browser for access,
+                # which a picture cannot answer. The list then shows them as a person who declined the prompt sees them.
+                page.goto(b.origin + "html/options.html")
+                for source in ("*.fandom.com", "tvtropes.org"):
+                    page.evaluate("s => chrome.runtime.sendMessage({action: 'saveSettings', data: {rules: {add: [{source: s, target: 'https://wiki.example.net'}]}}})", source)
+                page.reload()
+                page.wait_for_selector(".site-card")
+                page.evaluate("document.getElementById('rules-title').scrollIntoView({block: 'start'})")
+                page.evaluate("window.scrollBy(0, -24)")
+                page.screenshot(path=str(out / "custom.png"))
+                # The page that waits for a front end: the first YouTube instance is slow, so after three seconds it offers the two buttons.
+                mock.behave(hosts["youtube.com"][0], slow(hosts["youtube.com"][0]))
+                wait = b.ctx.new_page()
+                wait.set_viewport_size({"width": 1280, "height": 700})
+                try:
+                    wait.goto("https://www.youtube.com/watch?v=abc123&si=track", wait_until="commit")
+                except Exception:
+                    pass
+                wait.wait_for_selector("body[data-state='slow']", timeout=20000)
+                wait.screenshot(path=str(out / "failover.png"))
             finally:
                 b.close()
     finally:
@@ -156,7 +226,7 @@ class Take:
         self.pointer = (W - 120, H - 90)
 
 
-def take_redirect(play, mock, ext, out):
+def take_redirect(play, mock, ext, out, hosts):
     b = Browser(play, mock, ext, (W, H), 1, kiosk=True)
     try:
         t = Take(b, out / "redirect.mp4")
@@ -164,9 +234,9 @@ def take_redirect(play, mock, ext, out):
         time.sleep(0.8)
         t.start()
         time.sleep(0.8)
-        for link, host in (("#yt", "yewtu.be"), ("#reddit", "redlib.thepixora.com")):
+        for link, host in (("#yt", hosts["youtube.com"][0]), ("#reddit", hosts["reddit.com"][0])):
             t.click(link)
-            t.page.wait_for_url("https://%s/**" % host, timeout=8000)
+            wait_url(t.page, "https://%s/" % host)
             time.sleep(2.2)
             t.page.go_back()
             time.sleep(0.5)
@@ -177,7 +247,7 @@ def take_redirect(play, mock, ext, out):
         b.close()
 
 
-def take_check(play, mock, ext, out):
+def take_check(play, mock, ext, out, hosts):
     b = Browser(play, mock, ext, (W, H), 1, kiosk=True)
     try:
         t = Take(b, out / "check.mp4")
@@ -199,7 +269,7 @@ def take_check(play, mock, ext, out):
         b.close()
 
 
-def take_options(play, mock, ext, out):
+def take_options(play, mock, ext, out, hosts):
     b = Browser(play, mock, ext, (W, H), 1, kiosk=True)
     try:
         t = Take(b, out / "options.mp4")
@@ -220,9 +290,33 @@ def take_options(play, mock, ext, out):
         t.page.evaluate("window.scrollTo(0, 0)")
         time.sleep(0.6)
         t.click("#save-btn")
-        t.page.wait_for_function("document.getElementById('message').textContent === 'Settings saved'")
+        t.page.wait_for_selector("#message:text-is('Settings saved')")
         time.sleep(2.4)
         t.home()
+        t.stop()
+    finally:
+        b.close()
+
+
+def take_failover(play, mock, ext, out, hosts):
+    first, second = hosts["youtube.com"][:2]
+    mock.behave(first, slow(first))
+    mock.behave(second, lambda path: (200, front_end(second, path)))
+    b = Browser(play, mock, ext, (W, H), 1, kiosk=True)
+    try:
+        t = Take(b, out / "failover.mp4")
+        t.page.goto("https://news.example/links")
+        time.sleep(0.8)
+        t.start()
+        time.sleep(0.8)
+        t.click("#yt")
+        t.page.wait_for_selector("body[data-state='slow']", timeout=20000)
+        time.sleep(1.4)
+        t.click("#another")
+        wait_url(t.page, "https://%s/" % second)
+        time.sleep(2.2)
+        t.home()
+        time.sleep(0.6)
         t.stop()
     finally:
         b.close()
@@ -232,11 +326,13 @@ def takes(ext, out):
     from playwright.sync_api import sync_playwright
     out.mkdir(parents=True, exist_ok=True)
     mock = MockWeb()
-    serve(mock)
+    hosts = instance_hosts(ext)
+    serve(mock, hosts)
     try:
         with sync_playwright() as play:
-            for take in (take_redirect, take_check, take_options):
-                take(play, mock, ext, out)
+            for take in (take_redirect, take_check, take_options, take_failover):
+                serve(mock, hosts)
+                take(play, mock, ext, out, hosts)
     finally:
         mock.stop()
 

@@ -8,15 +8,19 @@ A browser extension for Firefox and Chrome that sends links to YouTube, Twitter 
 
 These clips use the built extension on a made-up reading list, not real sites. Two links on the list open on front ends, with the tracking parameters gone:
 
-![Two links on a reading list open on front ends instead of the original sites](docs/img/demo-redirect-v1.gif)
+![Two links on a reading list open on front ends instead of the original sites](docs/img/demo-redirect-v2.gif)
+
+When the front end is slow, the page that waits for it offers "Try another", and the next instance opens:
+
+![A slow front end, Try another, and the next instance opening](docs/img/demo-failover-v2.gif)
 
 The check page says what happens to any address and why:
 
-![The check page explains why a Reddit address goes to a front end](docs/img/demo-check-a-page-v1.gif)
+![The check page explains why a Reddit address goes to a front end](docs/img/demo-check-a-page-v2.gif)
 
 Choosing another YouTube instance in Options and saving it:
 
-![Choosing another YouTube instance in Options and saving it](docs/img/demo-pick-an-instance-v1.gif)
+![Choosing another YouTube instance in Options and saving it](docs/img/demo-pick-an-instance-v2.gif)
 
 `tests/browser/storemedia.py` records them.
 

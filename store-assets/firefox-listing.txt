@@ -25,8 +25,9 @@ store-assets/icon-128.png
 SCREENSHOTS (1280x800, in this order):
 store-assets/shot-1-check.png
 store-assets/shot-2-instances.png
-store-assets/shot-3-ask-first.png
-store-assets/shot-4-update-note.png
+store-assets/shot-3-failover.png
+store-assets/shot-4-setup.png
+store-assets/shot-5-custom-redirects.png
 
 PRIVACY POLICY (pasted as text):
 store-assets/amo-privacy.txt

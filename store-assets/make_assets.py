@@ -53,13 +53,16 @@ SHOTS = [
      "The check page shows the rule, the instance and the tracking it removes."),
     ("shot-2-instances", "options", (440, 40, 2100, 856),
      [("Pick the front end for ", WHITE), ("each site", RED_BOLD)],
-     "Fixed, Auto or Random, or add an address of your own."),
-    ("shot-3-ask-first", "access", (440, 40, 2100, 856),
-     [("Four sites ", WHITE), ("ask", RED_BOLD), (" before they redirect", WHITE)],
-     "Wikipedia, Stack Overflow, Tumblr and Twitch need one permission, given from a button."),
-    ("shot-4-update-note", "update", (440, 40, 2100, 856),
-     [("An update says ", WHITE), ("what changed", RED_BOLD)],
-     "Options lists removed sites, replaced instances and the new tracking cleanup."),
+     "Auto, Fixed or Random, or add an address of your own."),
+    ("shot-3-failover", "failover", (640, 200, 1800, 770),
+     [("A dead front end is ", WHITE), ("skipped", RED_BOLD)],
+     "It asks the front end first, and offers Try another or the original."),
+    ("shot-4-setup", "setup", (320, 260, 2240, 1203),
+     [("Two steps, both ", WHITE), ("optional", RED_BOLD)],
+     "Reading the front ends' answers and the extra sites each ask first, from a button."),
+    ("shot-5-custom-redirects", "custom", (300, 100, 2300, 1083),
+     [("Add ", WHITE), ("any site", RED_BOLD), (" you name", WHITE)],
+     "Custom redirects: up to 50, each with its own switch and its own permission."),
 ]
 
 
