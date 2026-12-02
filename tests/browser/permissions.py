@@ -128,7 +128,7 @@ def firefox(args, ck):
         const diff = ExtensionData.comparePermissions(oldP, newP);
         const fmt = await ExtensionData.formatPermissionStrings({ permissions: diff, optionalPermissions: { permissions: [], origins: [] } }, { collapseOrigins: true });
         // control: the broad pattern as a required host, to show that the comparison would list it
-        const wide = { permissions: newP.permissions.slice(), origins: newP.origins.concat(['*://*/*']) };
+        const wide = Object.assign({}, newP, { origins: newP.origins.concat(['*://*/*']) });
         const wideDiff = ExtensionData.comparePermissions(oldP, wide);
         const wideFmt = await ExtensionData.formatPermissionStrings({ permissions: wideDiff, optionalPermissions: { permissions: [], origins: [] } }, { collapseOrigins: true });
         return { diff, text: fmt.msgs, wideText: wideFmt.msgs, optional: newD.manifest.optional_host_permissions || [], requiredOrigins: newP.origins, oldVersion: oldD.manifest.version, newVersion: newD.manifest.version };

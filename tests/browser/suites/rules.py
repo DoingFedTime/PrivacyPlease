@@ -89,11 +89,17 @@ def run(drv, mock, ck):
 
 def steps(drv, mock, ck):
     c.wait_ready(drv)
-    real = drv.can_answer_prompt
+    ask = drv.can_answer_prompt
     opts = c.options(drv)
     work = Path(tempfile.mkdtemp(prefix='pp-rules-', dir=Path(tempfile.gettempdir())))
-    watch_requests(opts, refuse=not real)
-    if not real:
+    # Headless Chromium on a copy that already holds every site (run.py --grant-optional): a request is answered "yes" at once, so nothing
+    # is declined or allowed and no permission can be taken back, but every redirect can be seen working.
+    held = not ask and has_access(opts, '*://fandom.com/*')
+    live = ask or held  # a redirect can be seen working
+    watch_requests(opts, refuse=not live)
+    if held:
+        print('  note: this copy already holds every site, so the browser does not ask; declining, allowing and taking access back are skipped')
+    elif not ask:
         print('  note: this browser cannot show its permission prompt here, so the page\'s request is made to answer "no" and the steps that need a grant are skipped')
 
     ck.section('The Options page')
@@ -124,28 +130,36 @@ def steps(drv, mock, ck):
     ck.eq(state(opts)['rules'], [], 'the background has none')
     opts.eval('document.getElementById("rule-source").value = ""; document.getElementById("rule-target").value = ""')
 
-    ck.section('Declining the permission')
-    add_rule(drv, ck, opts, SRC, TARGET, False)
-    ck.eq(asked(opts)[-1], {'origins': ['*://fandom.com/*']}, 'the browser was asked for exactly that one site')
-    ck.ok(c.wait_for(opts, 'return document.querySelectorAll(".rule-row .allow-btn").length === 1', 5), 'the redirect is saved and offers "Allow access"')
-    ck.ok('not granted' in message(opts), 'the page says access was not granted: ' + message(opts))
-    ck.ok('open normally' in opts.text('.rule-row .permission-text'), 'the card says its links open normally until then: ' + opts.text('.rule-row .permission-text'))
-    st = state(opts)
-    ck.eq([(r['source'], r['target'], r['enabled'], r['needsPermission']) for r in st['rules']], [(SRC, TARGET, True, True)], 'the background has it, marked as needing permission')
-    ck.eq(has_access(opts, '*://fandom.com/*'), False, 'the browser has not granted that site')
-    ck.eq(opts.eval('return document.getElementById("rule-source").value + document.getElementById("rule-target").value'), '', 'the fields are cleared')
-    time.sleep(0.7)
-    ck.eq(c.visit(drv, LUKE), LUKE, 'without access a link to the site opens normally')
-    pop = c.popup(drv)
-    ck.ok(c.wait_for(pop, 'return !document.getElementById("rules-box").hidden', 5), 'the popup lists the redirect')
-    line = pop.eval('return document.querySelector("#rules-list li").textContent')
-    ck.ok(SRC in line and 'needs permission' in line, 'and says it needs permission: ' + line)
-    pop.close()
-    verdict, detail = selfcheck(drv, LUKE)
-    ck.ok('does not give this extension access' in verdict, 'the check page says what stops it: ' + verdict)
-    ck.ok('Custom redirect ' + SRC in detail and 'Press Allow access' in detail, 'it names the redirect and says where to allow it: ' + detail[:200])
+    if held:
+        ck.section('Adding a redirect (the browser does not ask: this copy already holds the site)')
+        add_rule(drv, ck, opts, SRC, TARGET, True)
+        ck.eq(asked(opts)[-1], {'origins': ['*://fandom.com/*']}, 'the browser was asked for exactly that one site')
+        ck.eq(opts.count('.rule-row .allow-btn'), 0, 'the redirect needs nothing more')
+        ck.eq(state(opts)['rules'][0]['needsPermission'], False, 'the background says it has access')
+        time.sleep(0.7)
+    else:
+        ck.section('Declining the permission')
+        add_rule(drv, ck, opts, SRC, TARGET, False)
+        ck.eq(asked(opts)[-1], {'origins': ['*://fandom.com/*']}, 'the browser was asked for exactly that one site')
+        ck.ok(c.wait_for(opts, 'return document.querySelectorAll(".rule-row .allow-btn").length === 1', 5), 'the redirect is saved and offers "Allow access"')
+        ck.ok('not granted' in message(opts), 'the page says access was not granted: ' + message(opts))
+        ck.ok('open normally' in opts.text('.rule-row .permission-text'), 'the card says its links open normally until then: ' + opts.text('.rule-row .permission-text'))
+        st = state(opts)
+        ck.eq([(r['source'], r['target'], r['enabled'], r['needsPermission']) for r in st['rules']], [(SRC, TARGET, True, True)], 'the background has it, marked as needing permission')
+        ck.eq(has_access(opts, '*://fandom.com/*'), False, 'the browser has not granted that site')
+        ck.eq(opts.eval('return document.getElementById("rule-source").value + document.getElementById("rule-target").value'), '', 'the fields are cleared')
+        time.sleep(0.7)
+        ck.eq(c.visit(drv, LUKE), LUKE, 'without access a link to the site opens normally')
+        pop = c.popup(drv)
+        ck.ok(c.wait_for(pop, 'return !document.getElementById("rules-box").hidden', 5), 'the popup lists the redirect')
+        line = pop.eval('return document.querySelector("#rules-list li").textContent')
+        ck.ok(SRC in line and 'needs permission' in line, 'and says it needs permission: ' + line)
+        pop.close()
+        verdict, detail = selfcheck(drv, LUKE)
+        ck.ok('does not give this extension access' in verdict, 'the check page says what stops it: ' + verdict)
+        ck.ok('Custom redirect ' + SRC in detail and 'Press Allow access' in detail, 'it names the redirect and says where to allow it: ' + detail[:200])
 
-    if real:
+    if ask:
         ck.section('Allowing it from the button')
         opts.press('.rule-row .allow-btn')
         ck.ok(drv.answer_prompt(True), 'the browser showed its permission prompt')
@@ -154,10 +168,10 @@ def steps(drv, mock, ck):
         ck.eq(has_access(opts, '*://fandom.com/*'), True, 'the browser now holds that site')
         ck.eq(state(opts)['rules'][0]['needsPermission'], False, 'the background says it has access')
         time.sleep(0.7)
-    else:
+    elif not live:
         ck.section('Allowing it: not possible in this browser, run with --headed')
 
-    if real:
+    if live:
         ck.section('The redirect')
         mock.clear()
         ck.eq(c.visit(drv, LUKE), TARGET + '/wiki/Luke?x=1', 'a link goes to the target, the path and query are kept, the tracking parameter is gone')
@@ -269,7 +283,7 @@ def steps(drv, mock, ck):
         opts.eval('document.getElementById("rule-source").value = ""; document.getElementById("rule-target").value = ""')
 
     ck.section('Export')
-    if not real:
+    if not live:
         add_rule(drv, ck, opts, WILD, WILD_TARGET, False)
     exported = json.loads(opts.download_text('#export-btn'))
     ck.eq([(r['source'], r['target'], r['enabled']) for r in exported['customRules']], [(SRC, TARGET, True), (WILD, WILD_TARGET, True)], 'the file carries both redirects')
@@ -283,11 +297,12 @@ def steps(drv, mock, ck):
     c.wait_for(opts, 'return document.querySelectorAll(".site-card").length >= 12')
     ck.eq(rows(opts), 0, 'no redirect is left')
     ck.eq(state(opts)['rules'], [], 'the background has none')
-    if real:
+    if ask:
         ck.eq([has_access(opts, '*://fandom.com/*'), has_access(opts, '*://*.wikia.example/*')], [False, False], 'the browser no longer holds either site')
+    if live:
         time.sleep(0.7)
         ck.eq(c.visit(drv, LUKE), LUKE, 'a link stays')
-    watch_requests(opts, refuse=not real)
+    watch_requests(opts, refuse=not live)
 
     ck.section('Import lists every redirect first and applies nothing until Apply')
     opts.set_file('#import-file', file_)
@@ -307,9 +322,9 @@ def steps(drv, mock, ck):
     opts.press('#import-report .import-apply')
     ck.ok(c.wait_for(opts, 'return document.querySelectorAll(".rule-row").length === 2', 10), 'Apply brings both in')
     ck.ok(c.wait_for(opts, 'return /Imported/.test(document.getElementById("message").textContent)', 10), 'and the page says it imported')
-    ck.eq(opts.count('.rule-row .allow-btn'), 2, 'they wait for permission: a file grants nothing')
-    ck.eq([r['needsPermission'] for r in state(opts)['rules']], [True, True], 'the background says so')
-    if real:
+    ck.eq(opts.count('.rule-row .allow-btn'), 0 if held else 2, 'this copy already holds both sites' if held else 'they wait for permission: a file grants nothing')
+    ck.eq([r['needsPermission'] for r in state(opts)['rules']], [False, False] if held else [True, True], 'the background says so')
+    if ask:
         ck.eq([has_access(opts, '*://fandom.com/*'), has_access(opts, '*://*.wikia.example/*')], [False, False], 'and the browser holds neither site')
         time.sleep(0.7)
         ck.eq(c.visit(drv, LUKE), LUKE, 'so a link stays')
@@ -338,7 +353,7 @@ def steps(drv, mock, ck):
     ck.eq(rows(opts), 2, 'none of them was added')
 
     ck.section('Removing a redirect takes back its permission')
-    if real:
+    if ask:
         for source, pattern in [(SRC, '*://fandom.com/*'), (WILD, '*://*.wikia.example/*')]:
             opts.press(f'.rule-row[data-rule="{source}"] .allow-btn')
             # Chrome grants a site it was allowed before without asking again; Firefox asks every time
@@ -346,21 +361,23 @@ def steps(drv, mock, ck):
             ck.ok(shown or drv.name != 'firefox', f'{source}: the browser showed its permission prompt')
             ck.ok(c.wait_for(opts, f'return !document.querySelector(\'.rule-row[data-rule="{source}"] .allow-btn\')', 10), f'{source}: allowed again from its button')
             ck.eq(has_access(opts, pattern), True, f'{source}: the browser holds {pattern}')
+    if live:
         time.sleep(0.7)
-        ck.eq(c.visit(drv, 'https://wikia.example/x'), WILD_TARGET + '/x', 'both redirect again')
+        ck.eq(c.visit(drv, 'https://wikia.example/x'), WILD_TARGET + '/x', 'both redirect')
     opts.press(f'.rule-row[data-rule="{SRC}"] .remove-rule-btn')
     ck.ok(c.wait_for(opts, 'return document.querySelectorAll(".rule-row").length === 1', 10), 'the redirect leaves the list')
     ck.ok('Removed' in message(opts), 'the page says so: ' + message(opts))
     ck.eq([r['source'] for r in state(opts)['rules']], [WILD], 'and the background')
-    if real:
+    if ask:
         ck.eq(has_access(opts, '*://fandom.com/*'), False, 'the browser no longer holds the removed site')
         ck.eq(has_access(opts, '*://*.wikia.example/*'), True, 'and keeps the other one')
+    if live:
         time.sleep(0.7)
         ck.eq(c.visit(drv, LUKE), LUKE, 'a link to the removed site stays')
         ck.eq(c.visit(drv, 'https://wikia.example/x'), WILD_TARGET + '/x', 'the other redirect still works')
     opts.press(f'.rule-row[data-rule="{WILD}"] .remove-rule-btn')
     ck.ok(c.wait_for(opts, 'return document.querySelectorAll(".rule-row").length === 0', 10), 'the last one goes too')
-    if real:
+    if ask:
         ck.eq(has_access(opts, '*://*.wikia.example/*'), False, 'and its permission with it')
     ck.ok('No custom redirects' in opts.text('#rules-empty'), 'the page says there are none')
     ck.eq(state(opts)['rules'], [], 'the background has none')
