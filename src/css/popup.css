@@ -69,7 +69,7 @@ h2 {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
-#sites-list {
+#sites-list, #rules-list {
   list-style-type: none;
   padding: 0;
   margin: 0;
@@ -77,29 +77,29 @@ h2 {
   overflow-y: auto;
 }
 
-#sites-list li {
+#sites-list li, #rules-list li {
   display: flex;
   align-items: center;
   padding: 8px 0;
   border-bottom: 1px solid #eee;
 }
 
-#sites-list li:last-child {
+#sites-list li:last-child, #rules-list li:last-child {
   border-bottom: none;
 }
 
-#sites-list li .site-name {
+#sites-list li .site-name, #rules-list li .site-name {
   margin-left: 10px;
   flex: 1;
 }
 
-#sites-list li .site-via {
+#sites-list li .site-via, #rules-list li .site-via {
   margin-left: 10px;
   font-size: 12px;
   color: #3e4a4b;
 }
 
-#sites-list.off {
+#sites-list.off, #rules-list.off {
   opacity: 0.8;
 }
 

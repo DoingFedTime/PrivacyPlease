@@ -149,7 +149,12 @@ test('the browser is asked for permissions in exactly one place, and that place 
   const fn = options.slice(options.indexOf('async function askPermission'), options.indexOf('const healthOf'));
   assert.match(fn, /navigator\.userActivation\.isActive/);
   assert.ok(fn.indexOf('userActivation') < fn.indexOf('permissions.request'), 'the activation is checked before the request is made');
-  assert.equal((options.match(/askPermission\(/g) || []).length, 3, 'one definition and the two calls, each from a click handler');
+  assert.equal((options.match(/askPermission\(/g) || []).length, 5, 'one definition and four calls (a check, an optional site, a new custom redirect, a redirect that waits), each started by a click or the Enter key');
+  // a new custom redirect asks for exactly the source it names: the patterns come from the rule, never from the broad manifest entry
+  assert.match(options, /const origins = PP\.patternsOfRule\(rule\);\s*let granted = false;\s*let reason = '';\s*try \{ granted = await askPermission\(origins\)/);
+  assert.ok(!/askPermission\(\[?\s*['"]\*:\/\/\*\/\*/.test(options), 'nothing asks for every site');
+  assert.match(options, /addEventListener\('click', addRule\)/);
+  assert.match(options, /allow\.addEventListener\('click', \(\) => allowRule\(rule\)\)/);
 });
 
 // ---- messages and storage ----

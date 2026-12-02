@@ -57,8 +57,22 @@
           <label for="import-file">Import settings from a file (Privacy Please or LibRedirect)</label>
           <input type="file" id="import-file" accept=".json,application/json">
         </div>
-        <p class="hint">Importing changes only what the file contains. From a LibRedirect file only the instance lists are used; your on and off choices stay as they are. Unusable addresses are skipped and listed below.</p>
+        <p class="hint">Importing changes only what the file contains. From a LibRedirect file only the instance lists are used; your on and off choices stay as they are. A file that adds or changes custom redirects is listed first, and nothing is applied until you press Apply. Unusable addresses are skipped and listed below.</p>
         <div id="import-report" class="import-report" role="status" aria-live="polite" hidden></div>
+      </div>
+
+      <div class="custom-rules">
+        <h2 id="rules-title">Custom redirects</h2>
+        <p class="hint">Send a site that is not in the list below to an address you choose. Type the site (<code>fandom.com</code>, or <code>*.fandom.com</code> for the site and all its subdomains) and the HTTPS address it goes to, with no password. The rest of the address (path and query) is kept, and tracking parameters are removed while that switch is on. When you add a redirect the browser asks your permission to read addresses of that one site. If you decline, the redirect is saved and waits until you press Allow access. Removing a redirect gives that permission back. Up to 50 redirects. The server a redirect goes to sees the address you open, the same as an instance does. Adding or removing a redirect takes effect at once; its switch is saved with Save Settings.</p>
+        <div class="rule-form" role="group" aria-labelledby="rules-title">
+          <label for="rule-source">Site</label>
+          <input id="rule-source" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="fandom.com or *.fandom.com">
+          <label for="rule-target">Goes to</label>
+          <input id="rule-target" type="url" autocomplete="off" spellcheck="false" placeholder="https://your-front-end.example">
+          <button id="rule-add" class="primary-btn" type="button">Add redirect</button>
+        </div>
+        <ul id="rules-list" class="rules-list"></ul>
+        <p id="rules-empty" class="hint">No custom redirects yet.</p>
       </div>
 
       <div class="site-settings">

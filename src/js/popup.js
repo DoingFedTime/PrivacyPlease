@@ -13,6 +13,8 @@ const statusIndicator = document.querySelector('.status-indicator');
 const statusText = document.getElementById('status-text');
 const stripToggle = document.getElementById('strip-toggle');
 const sitesList = document.getElementById('sites-list');
+const rulesList = document.getElementById('rules-list');
+const rulesBox = document.getElementById('rules-box');
 const errorBox = document.getElementById('error');
 const noticeBox = document.getElementById('notice');
 
@@ -20,6 +22,7 @@ function showStatus(enabled) {
   statusIndicator.classList.toggle('disabled', !enabled);
   statusText.textContent = enabled ? 'Enabled' : 'Disabled';
   sitesList.classList.toggle('off', !enabled);
+  rulesList.classList.toggle('off', !enabled);
 }
 
 function showError(err, prefix) {
@@ -40,6 +43,29 @@ function showNotice(notice) {
   document.getElementById('notice-text').textContent = parts.join(' ');
 }
 
+/** One row of a list: a switch, a name and where it goes. `data` is the attribute that says which switch it is. */
+function row(data, value, label, ariaLabel, enabled, via) {
+  const li = document.createElement('li');
+  const switchLabel = document.createElement('label');
+  switchLabel.className = 'switch';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.checked = enabled;
+  input.dataset[data] = value;
+  input.setAttribute('aria-label', ariaLabel);
+  const slider = document.createElement('span');
+  slider.className = 'slider round';
+  switchLabel.append(input, slider);
+  const name = document.createElement('span');
+  name.className = 'site-name';
+  name.textContent = label;
+  const where = document.createElement('span');
+  where.className = 'site-via';
+  where.textContent = via;
+  li.append(switchLabel, name, where);
+  return li;
+}
+
 function render(state) {
   showNotice(state.notice);
   masterToggle.checked = state.extensionEnabled;
@@ -47,26 +73,15 @@ function render(state) {
   showStatus(state.extensionEnabled);
   sitesList.textContent = '';
   for (const [key, site] of Object.entries(state.sites)) {
-    const li = document.createElement('li');
-    const label = document.createElement('label');
-    label.className = 'switch';
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.checked = site.enabled;
-    input.dataset.site = key;
-    input.setAttribute('aria-label', site.label + ' to ' + site.frontend);
-    const slider = document.createElement('span');
-    slider.className = 'slider round';
-    label.append(input, slider);
-    const name = document.createElement('span');
-    name.className = 'site-name';
-    name.textContent = site.label;
-    const via = document.createElement('span');
-    via.className = 'site-via';
-    via.textContent = site.needsPermission ? site.frontend + ' (needs permission, see Options)' : site.frontend;
-    li.append(label, name, via);
-    sitesList.appendChild(li);
+    sitesList.appendChild(row('site', key, site.label, site.label + ' to ' + site.frontend, site.enabled,
+      site.needsPermission ? site.frontend + ' (needs permission, see Options)' : site.frontend));
   }
+  rulesList.textContent = '';
+  for (const rule of state.rules || []) {
+    const host = new URL(rule.target).hostname;
+    rulesList.appendChild(row('rule', rule.source, rule.source, rule.source + ' to ' + host, rule.enabled, rule.needsPermission ? host + ' (needs permission, see Options)' : host));
+  }
+  rulesBox.hidden = !(state.rules || []).length;
 }
 
 async function change(data) {
@@ -111,6 +126,9 @@ masterToggle.addEventListener('change', () => change({ extensionEnabled: masterT
 stripToggle.addEventListener('change', () => change({ stripTracking: stripToggle.checked }));
 sitesList.addEventListener('change', (e) => {
   if (e.target.matches('input[type="checkbox"]')) change({ sites: { [e.target.dataset.site]: { enabled: e.target.checked } } });
+});
+rulesList.addEventListener('change', (e) => {
+  if (e.target.matches('input[type="checkbox"]')) change({ rules: { enabled: { [e.target.dataset.rule]: e.target.checked } } });
 });
 /** Opens Options; a browser without runtime.openOptionsPage gets the page in a tab instead. */
 async function openOptions() {

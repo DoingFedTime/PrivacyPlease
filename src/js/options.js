@@ -15,9 +15,13 @@ const stopBtn = document.getElementById('check-stop');
 const forgetBtn = document.getElementById('forget-btn');
 const fixBtn = document.getElementById('fix-btn');
 const sitesContainer = document.getElementById('sites-container');
+const rulesList = document.getElementById('rules-list');
+const rulesEmpty = document.getElementById('rules-empty');
+const ruleSource = document.getElementById('rule-source');
+const ruleTarget = document.getElementById('rule-target');
 const messageBox = document.getElementById('message');
 const updateNote = document.getElementById('update-note');
-let state = { extensionEnabled: true, stripTracking: true, sites: {}, health: {} };
+let state = { extensionEnabled: true, stripTracking: true, sites: {}, rules: [], health: {} };
 // What the background held when this page last heard from it. Save sends the difference between `state` and this and nothing
 // else, so a switch someone else changed since (the popup, another Options tab) is not put back to what this page showed.
 let saved = snapshot(state);
@@ -38,12 +42,20 @@ function snapshot(view) {
   for (const [key, s] of Object.entries(view.sites)) {
     sites[key] = { enabled: s.enabled, mode: s.mode, preferredInstance: s.preferredInstance, customInstances: s.customInstances.slice(), deadInstances: s.deadInstances.slice() };
   }
-  return { extensionEnabled: view.extensionEnabled, stripTracking: view.stripTracking, sites };
+  return { extensionEnabled: view.extensionEnabled, stripTracking: view.stripTracking, sites, rules: ruleSwitches(view.rules) };
+}
+
+/** { source: on or off } for a list of custom redirects. */
+function ruleSwitches(rules) {
+  const out = {};
+  for (const r of rules || []) out[r.source] = r.enabled;
+  return out;
 }
 
 /** Takes what the background says as both what this page shows and what it last knew. */
 function adopt(view) {
   state = view;
+  if (!state.rules) state.rules = [];
   saved = snapshot(view);
 }
 
@@ -59,6 +71,10 @@ function pendingChange() {
     for (const field of SITE_LISTS) if (JSON.stringify(site[field]) !== JSON.stringify(was[field])) part[field] = site[field];
     if (Object.keys(part).length) change.sites[key] = part;
   }
+  // The switch of a custom redirect is saved like the switch of a site. Adding and removing a redirect do not wait for Save.
+  const flipped = {};
+  for (const r of state.rules) if (saved.rules[r.source] !== undefined && saved.rules[r.source] !== r.enabled) flipped[r.source] = r.enabled;
+  if (Object.keys(flipped).length) change.rules = { enabled: flipped };
   return change;
 }
 
@@ -255,6 +271,111 @@ async function requestAccess(site) {
     render();
     say('Access to ' + domainsOf(site.permissionPatterns) + ' granted');
   } catch (err) { say('Could not ask for access: ' + err.message, true); }
+}
+
+// ---- custom redirects ----
+
+/** Takes the redirects the background reports, and keeps a switch this page changed and has not saved. */
+function takeRules(view) {
+  const staged = new Map(state.rules.filter((r) => saved.rules[r.source] !== undefined && saved.rules[r.source] !== r.enabled).map((r) => [r.source, r.enabled]));
+  state.rules = view.rules.map((r) => (staged.has(r.source) ? Object.assign({}, r, { enabled: staged.get(r.source) }) : r));
+  saved.rules = ruleSwitches(view.rules);
+}
+
+/** The part of a redirect's address the person typed, for the text on a card: "*://*.fandom.com/*" -> "fandom.com". */
+const sourceName = (rule) => domainsOf(rule.permissionPatterns);
+
+/**
+ * Adds a redirect. Everything is checked here first, so the browser is never asked about a redirect that will be refused. The browser is then
+ * asked for access to exactly that site, straight from the click as browsers require, and the redirect is saved whatever the answer:
+ * without access it waits, marked as needing permission, with a button to ask again.
+ */
+async function addRule() {
+  const parsed = PP.parseSource(ruleSource.value);
+  if (parsed.error) return say(parsed.error, true);
+  const target = PP.normalizeInstance(ruleTarget.value);
+  if (!target) return say('Enter a full HTTPS address for the target, for example https://your-front-end.example', true);
+  if (state.rules.length >= PP.MAX_RULES) return say('At most ' + PP.MAX_RULES + ' custom redirects', true);
+  const rule = { source: parsed.source, target, enabled: true };
+  const why = PP.ruleProblem(rule, state.rules, PP.instanceHostsOf({ siteSettings: state.sites }));
+  if (why) return say(why, true);
+  const origins = PP.patternsOfRule(rule);
+  let granted = false;
+  let reason = '';
+  try { granted = await askPermission(origins); } catch (err) { reason = ' (' + err.message + ')'; }
+  try {
+    takeRules(await send('saveSettings', { rules: { add: [{ source: rule.source, target: rule.target }] } }));
+    ruleSource.value = '';
+    ruleTarget.value = '';
+    renderRules();
+    say(granted
+      ? 'Added ' + rule.source + '. Its links now go to ' + rule.target + '.'
+      : 'Added ' + rule.source + ', but access was not granted' + reason + ', so its links open normally until you press Allow access.', !granted && !!reason);
+  } catch (err) {
+    if (granted) { try { await api.permissions.remove({ origins }); } catch { /* nothing to give back */ } }
+    say('Could not add: ' + err.message, true);
+  }
+}
+
+async function removeRule(rule) {
+  try {
+    takeRules(await send('saveSettings', { rules: { remove: [rule.source] } }));
+    renderRules();
+    say('Removed the redirect for ' + rule.source + ' and gave back its access');
+  } catch (err) { say('Could not remove: ' + err.message, true); }
+}
+
+/** Asks again for the access of a redirect that does not have it. */
+async function allowRule(rule) {
+  try {
+    const granted = await askPermission(rule.permissionPatterns);
+    if (!granted) return say('Access was not granted, so links to ' + rule.source + ' open normally.', true);
+    const fresh = await send('getSettings');
+    for (const r of state.rules) { const f = fresh.rules.find((x) => x.source === r.source); if (f) r.needsPermission = f.needsPermission; }
+    renderRules();
+    say('Access to ' + sourceName(rule) + ' granted');
+  } catch (err) { say('Could not ask for access: ' + err.message, true); }
+}
+
+function ruleRow(rule) {
+  const item = el('li', 'rule-row');
+  item.dataset.rule = rule.source;
+  const main = el('div', 'rule-main');
+  const toggle = el('label', 'switch');
+  const input = el('input', 'rule-toggle');
+  input.type = 'checkbox';
+  input.checked = rule.enabled;
+  input.setAttribute('aria-label', 'Redirect ' + rule.source);
+  input.addEventListener('change', () => { rule.enabled = input.checked; });
+  toggle.append(input, el('span', 'slider round'));
+  const text = el('div', 'rule-text');
+  text.append(el('span', 'rule-source', rule.source), el('span', 'rule-arrow', ' goes to '), el('span', 'rule-target', rule.target));
+  const remove = el('button', 'remove-rule-btn', '×');
+  remove.type = 'button';
+  remove.title = 'Remove this redirect';
+  remove.setAttribute('aria-label', 'Remove the redirect for ' + rule.source);
+  remove.addEventListener('click', () => removeRule(rule));
+  main.append(toggle, text, remove);
+  item.appendChild(main);
+  if (rule.needsPermission) {
+    const row = el('div', 'permission-row');
+    row.appendChild(el('span', 'permission-text', 'Needs your permission to read ' + sourceName(rule) + ' addresses. Until you allow it, links to ' + rule.source + ' open normally.'));
+    const allow = el('button', 'allow-btn', 'Allow access');
+    allow.type = 'button';
+    allow.setAttribute('aria-label', 'Allow access to ' + sourceName(rule) + ' for the redirect of ' + rule.source);
+    allow.addEventListener('click', () => allowRule(rule));
+    row.appendChild(allow);
+    item.appendChild(row);
+  }
+  return item;
+}
+
+function renderRules() {
+  rulesList.textContent = '';
+  for (const rule of state.rules) rulesList.appendChild(ruleRow(rule));
+  rulesList.hidden = !state.rules.length;
+  rulesEmpty.hidden = !!state.rules.length;
+  document.getElementById('rule-add').disabled = state.rules.length >= PP.MAX_RULES;
 }
 
 /** The instances of a site that the user can mark dead. A dead instance is never used or chosen, and not asked in a check, until the mark is cleared. */
@@ -477,6 +598,7 @@ function render() {
   fixBtn.hidden = !Object.values(state.sites).some((s) => PP.rankOf(healthOf(s.preferredInstance), Date.now()) > 0 && firstWorking(s));
   sitesContainer.textContent = '';
   for (const [key, site] of Object.entries(state.sites)) sitesContainer.appendChild(siteCard(key, site));
+  renderRules();
 }
 
 async function load() {
@@ -524,17 +646,47 @@ function reportList(box, className, title, lines) {
   box.appendChild(list);
 }
 
-function showImportReport(report) {
+/** The import report. `pending` is a file that waits for the person to apply it: the box then says nothing was applied yet and offers the choice. */
+function showImportReport(report, pending) {
   const box = document.getElementById('import-report');
   box.textContent = '';
   const added = report ? report.added : [];
   const selected = report ? report.selected : [];
   const skipped = report ? report.skipped : [];
-  box.hidden = !added.length && !selected.length && !skipped.length;
+  const rulesAdded = report ? report.rulesAdded || [] : [];
+  const rulesChanged = report ? report.rulesChanged || [] : [];
+  box.hidden = !added.length && !selected.length && !skipped.length && !rulesAdded.length && !rulesChanged.length;
   if (box.hidden) return;
+  if (pending) box.appendChild(el('div', 'import-title', 'Nothing has been applied yet. This file would change where links go:'));
+  reportList(box, 'import-rules-added', pending
+    ? 'Custom redirects this file adds. Links to these sites would go to the address shown, so keep only the ones you know:'
+    : 'Custom redirects added. Links to these sites go to the address shown, so keep only the ones you know:', rulesAdded);
+  reportList(box, 'import-rules-changed', pending ? 'Custom redirects this file changes:' : 'Custom redirects changed:', rulesChanged);
   reportList(box, 'import-added', (added.length === 1 ? '1 address was' : added.length + ' addresses were') + ' added. Links of that site can now go there, so keep only the ones you know:', added);
   reportList(box, 'import-selected', 'The instance in use changed for:', selected);
   reportList(box, 'import-skipped', skipped.length + ' entr' + (skipped.length === 1 ? 'y was' : 'ies were') + ' skipped:', skipped);
+  if (pending) {
+    const actions = el('div', 'import-actions');
+    const apply = el('button', 'import-apply', 'Apply this import');
+    apply.type = 'button';
+    apply.addEventListener('click', () => applyImport(pending));
+    const cancel = el('button', 'import-cancel', 'Cancel');
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => { showImportReport(null); say('Import cancelled. Nothing was changed.'); });
+    actions.append(apply, cancel);
+    box.appendChild(actions);
+  }
+}
+
+async function applyImport(data) {
+  try {
+    const result = await send('importSettings', data);
+    adopt(result);
+    render();
+    showImportReport(result.report);
+    say('Imported ' + (result.report.applied.length ? result.report.applied.join(', ') : 'nothing') + (result.report.skipped.length ? ', ' + result.report.skipped.length + ' skipped' : '') +
+      (result.rules.some((r) => r.needsPermission) ? '. Redirects that need permission wait for Allow access.' : ''), false, true);
+  } catch (err) { say('Could not import: ' + err.message, true); }
 }
 
 async function importFile(file) {
@@ -543,17 +695,18 @@ async function importFile(file) {
   if (file.size > MAX_IMPORT_BYTES) return say('That file is too large to be a settings file', true);
   let data;
   try { data = JSON.parse(await file.text()); } catch { return say('That file is not valid JSON', true); }
-  try {
-    const result = await send('importSettings', data);
-    adopt(result);
-    render();
-    showImportReport(result.report);
-    say('Imported ' + (result.report.applied.length ? result.report.applied.join(', ') : 'nothing') + (result.report.skipped.length ? ', ' + result.report.skipped.length + ' skipped' : ''), false, true);
-  } catch (err) { say('Could not import: ' + err.message, true); }
+  let preview;
+  try { preview = (await send('previewImport', data)).report; } catch (err) { return say('Could not import: ' + err.message, true); }
+  // A file that adds or changes a custom redirect can send every link of a site anywhere, so it is listed and waits for a yes.
+  if (preview.rulesAdded.length || preview.rulesChanged.length) {
+    showImportReport(preview, data);
+    return say('Nothing is imported yet. Read the list below, then press Apply or Cancel.', false, true);
+  }
+  await applyImport(data);
 }
 
 async function reset() {
-  if (!confirm('Reset every site and instance to the defaults?')) return;
+  if (!confirm('Reset every site, instance and custom redirect to the defaults?')) return;
   try { adopt(await send('reset')); render(); say('Defaults restored'); } catch (err) { say('Could not reset: ' + err.message, true); }
 }
 
@@ -579,6 +732,8 @@ document.getElementById('update-note-dismiss').addEventListener('click', async (
 document.getElementById('export-btn').addEventListener('click', exportFile);
 document.getElementById('import-file').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; importFile(f); });
 document.getElementById('save-btn').addEventListener('click', save);
+document.getElementById('rule-add').addEventListener('click', addRule);
+for (const field of [ruleSource, ruleTarget]) field.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addRule(); } });
 document.getElementById('reset-btn').addEventListener('click', reset);
 document.getElementById('version').textContent = 'v' + api.runtime.getManifest().version;
 load();
