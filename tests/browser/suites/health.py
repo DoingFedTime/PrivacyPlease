@@ -1,6 +1,6 @@
 """Checking instances: only from a button, only the servers of the site, a second apart, and the result says what a person would meet.
 
-A mock web plays the instances: one serves a page, one answers 502, one puts a bot check in front, one is a Cloudflare 530.
+A mock web plays the instances: one serves a page, two answer 502, one puts a bot check in front, one is a Cloudflare 530.
 Chromium cannot answer the permission prompt headless, so run.py has to be started with --grant-optional for the checks themselves
 (without it this suite only proves that a refused permission contacts nobody). Firefox grants from the button.
 """
@@ -65,7 +65,7 @@ def run(drv, mock, ck):
     c.auto_grant(drv)
     opts = c.options(drv)
     yt = opts.eval('return PP.SITES.find((s) => s.key === "youtube.com").instances')
-    a, b, cc, d = yt
+    a, b, cc, d, e = yt
     patterns = view(opts)['sites']['youtube.com']['checkPatterns']
     ck.eq(sorted(patterns), sorted(u + '/*' for u in yt), 'the card knows which servers a check needs')
     granted = opts.eval(f'return await (globalThis.browser || chrome).permissions.contains({{ origins: {json.dumps(patterns)} }})')
@@ -89,7 +89,7 @@ def run(drv, mock, ck):
         press_check(opts, site_button('youtube.com'))
         shown = c.wait_for(opts, 'return /not granted/.test(document.getElementById("message").textContent)', 15)
         ck.ok(shown, 'a click asks, and a refusal is reported: ' + opts.eval('return document.getElementById("message").textContent'))
-        ck.eq([sorted(o) for o in opts.eval('return window.__asked')], [sorted(patterns)], 'it asked for the four servers of the site and no others')
+        ck.eq([sorted(o) for o in opts.eval('return window.__asked')], [sorted(patterns)], 'it asked for the five servers of the site and no others')
         time.sleep(2)
         ck.eq(mock.hosts(drv.vendor_domains), [], 'no server was contacted')
         ck.eq(opts.count('.health-badge.up, .health-badge.down, .health-badge.warn'), 0, 'and no result is shown')
@@ -109,6 +109,7 @@ def run(drv, mock, ck):
     mock.behave(host_of(b), status(502, '502 Bad Gateway'))
     mock.behave(host_of(cc), challenge())
     mock.behave(host_of(d), status(530, 'Error 1016 Origin DNS error | Cloudflare'))
+    mock.behave(host_of(e), status(502, '502 Bad Gateway'))
 
     ck.section('One site: home page and one sample page, a second apart, nothing else')
     mock.clear()
@@ -117,15 +118,15 @@ def run(drv, mock, ck):
     ck.ok(wait_done(opts), 'the page reports the result')
     took = time.time() - t0
     reqs = instance_requests(mock, drv)
-    ck.eq(sorted({r['host'] for r in reqs}), sorted(host_of(u) for u in yt), 'only the four YouTube instances were contacted')
+    ck.eq(sorted({r['host'] for r in reqs}), sorted(host_of(u) for u in yt), 'only the five YouTube instances were contacted')
     ck.eq(sorted((r['host'], r['path']) for r in reqs),
-          sorted([(host_of(a), '/'), (host_of(a), SAMPLE), (host_of(b), '/'), (host_of(cc), '/'), (host_of(d), '/')]),
+          sorted([(host_of(a), '/'), (host_of(a), SAMPLE), (host_of(b), '/'), (host_of(cc), '/'), (host_of(d), '/'), (host_of(e), '/')]),
           'the home page of each, and the sample page only of the one that served content')
     ck.ok(all(r['method'] == 'GET' for r in reqs), 'plain GET requests')
     times = sorted(r['t'] for r in reqs)
     gaps = [round(y - x, 2) for x, y in zip(times, times[1:])]
     ck.ok(all(g >= 0.85 for g in gaps), f'one request a second (gaps seen by the server: {gaps})')
-    ck.ok(took >= 4 * 0.85, f'the check took {took:.1f} s for five requests')
+    ck.ok(took >= 5 * 0.85, f'the check took {took:.1f} s for six requests')
 
     ck.section('The result says what each instance is')
     h = view(opts)['health']
@@ -175,7 +176,7 @@ def run(drv, mock, ck):
     ck.ok('redirect' in h[cc]['reason'] and 'not follow' in h[cc]['reason'], 'and says it answered with a redirect that the check does not follow: ' + h[cc]['reason'])
     ck.ok('answers with a redirect' in label_of(opts, 'youtube.com', cc), 'the list says so: ' + label_of(opts, 'youtube.com', cc))
     summary = opts.eval('return document.getElementById("message").textContent')
-    ck.ok('1 answer with a redirect, 2 down' in summary, 'and the summary counts it apart from the two that are down: ' + summary)
+    ck.ok('1 answer with a redirect, 3 down' in summary, 'and the summary counts it apart from the three that are down: ' + summary)
     ck.eq(mock.requests(host='elsewhere.example'), [], 'the other server was never asked: the check does not follow a redirect')
     ck.eq(h[d]['state'], 'down', 'a dropped connection is down')
     ck.ok('no readable answer' in h[d]['reason'], 'and says so: ' + h[d]['reason'])

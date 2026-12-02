@@ -13,6 +13,7 @@ def run(drv, mock, ck):
       const out = { total: 0, unsupported: [] };
       for (const tracking of [true, false]) {
         const s = PP.defaultSettings();
+        for (const cfg of Object.values(s.siteSettings)) cfg.enabled = true;  // three sites ship switched off; the engine has to take their rules too
         s.stripTracking = tracking;
         for (const r of PP.buildDnrRules(s)) {
           out.total++;

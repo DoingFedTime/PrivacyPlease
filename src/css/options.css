@@ -334,7 +334,7 @@ input:checked + .slider:before {
   color: #596668;
 }
 
-.message, .update-note li, .import-report, .health-detail, .mode-hint, .permission-text {
+.message, .update-note li, .import-report, .health-detail, .mode-hint, .permission-text, .site-note {
   overflow-wrap: anywhere;
 }
 
@@ -386,6 +386,15 @@ input:checked + .slider:before {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  margin: 0 0 12px 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background-color: #fef5e7;
+  color: #6e4a00;
+  font-size: 13px;
+}
+
+.site-note {
   margin: 0 0 12px 0;
   padding: 8px 10px;
   border-radius: 4px;

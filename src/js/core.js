@@ -51,6 +51,10 @@
 
   const NITTER = ['https://nitter.tiekoetter.is', 'https://nitter.space', 'https://lightbrd.com'];
 
+  // Shown on the card of a site that has `noPublicInstance`: it ships switched off, because no public instance of its front end
+  // served the sample page when the list was last checked. The user turns it on, with an instance of their own.
+  const NO_INSTANCE_NOTE = 'No public instance worked when this version was released; add your own to use it.';
+
   // Order matters: earlier rules win (the DNR priority is derived from the position).
   // A rule is { allow: true, regex } (leave the URL alone) or { regex, to } where {I} is the chosen
   // instance and \1 \2 are capture groups. Regexes must stay inside the RE2 subset (no lookahead).
@@ -64,7 +68,7 @@
       hosts: ['youtube.com', 'www.youtube.com', 'm.youtube.com'],
       track: '^https?://(?:www\\.|m\\.)?youtube\\.com/',
       trackParams: ['si', 'feature', 'pp'],
-      instances: ['https://yewtu.be', 'https://yt.chocolatemoo53.com', 'https://invidious.tiekoetter.com', 'https://invidious.nerdvpn.de'],
+      instances: ['https://invidious.tiekoetter.com', 'https://inv.nadeko.net', 'https://yewtu.be', 'https://yt.chocolatemoo53.com', 'https://invidious.nerdvpn.de'],
       rules: [
         // YouTube's own "you are leaving YouTube" link wrapper has no Invidious equivalent.
         { allow: true, regex: '^https?://(?:www\\.|m\\.)?youtube\\.com/redirect(?:[/?#].*)?$' },
@@ -78,6 +82,7 @@
       track: '^https?://music\\.youtube\\.com/',
       trackParams: ['si', 'feature', 'pp'],
       instances: ['https://beatbump.io'],
+      noPublicInstance: true,
       rules: [{ regex: '^https?://music\\.youtube\\.com(/.*)$', to: '{I}\\1' }]
     },
     {
@@ -104,8 +109,9 @@
       hosts: ['reddit.com', 'www.reddit.com', 'old.reddit.com', 'new.reddit.com', 'np.reddit.com'],
       track: '^https?://(?:www\\.|old\\.|new\\.|np\\.)?reddit\\.com/',
       trackParams: ['share_id', 'ref', 'ref_source', 'rdt', 'correlation_id'],
-      instances: ['https://redlib.thepixora.com', 'https://redlib.zanity.net', 'https://safereddit.com', 'https://red.artemislena.eu',
-        'https://redlib.privadency.com', 'https://redlib.catsarch.com'],
+      instances: ['https://redlib.zanity.net', 'https://redlib.reallyaweso.me', 'https://redlib.hbubli.cc', 'https://redlib.utilibre.org',
+        'https://safereddit.com', 'https://red.artemislena.eu', 'https://redlib.catsarch.com', 'https://redlib.privadency.com',
+        'https://redlib.thepixora.com'],
       rules: [{ regex: '^https?://(?:www\\.|old\\.|new\\.|np\\.)?reddit\\.com(/.*)$', to: '{I}\\1' }]
     },
     {
@@ -113,6 +119,7 @@
       sample: '/en/de/hello',
       hosts: ['translate.google.com'],
       instances: ['https://lingva.ml', 'https://lingva.garudalinux.org'],
+      noPublicInstance: true,
       track: '^https?://translate\\.google\\.com/',
       trackParams: [],
       rules: translateRules()
@@ -124,8 +131,8 @@
       track: '^https?://(?:www\\.)?google\\.com/search',
       trackTail: '\\?',
       trackParams: [],
-      instances: ['https://searx.be', 'https://paulgo.io', 'https://sear.lurx.net', 'https://anonsearch.win', 'https://search.rhscz.eu',
-        'https://search.disroot.org'],
+      instances: ['https://paulgo.io', 'https://sear.lurx.net', 'https://search.unredacted.org', 'https://search.inetol.net',
+        'https://searx.tsmdt.de', 'https://search.einfachzocken.eu', 'https://search.rhscz.eu', 'https://search.disroot.org', 'https://searx.be'],
       // Searches only. Maps, Drive, Mail, the home page and everything else stay on Google.
       rules: [{ regex: '^https?://(?:www\\.)?google\\.com/search\\?(?:[^#]*&)?q=([^&#]*)[^#]*', to: '{I}/search?q=\\1' }]
     },
@@ -135,7 +142,7 @@
       hosts: ['medium.com', 'www.medium.com'],
       track: '^https?://(?:www\\.)?medium\\.com/',
       trackParams: ['source', 'sk'],
-      instances: ['https://scribe.nixnet.services', 'https://scribe.rawbit.ninja'],
+      instances: ['https://scribe.rawbit.ninja'],
       rules: [{ regex: '^https?://(?:www\\.)?medium\\.com(/.*)$', to: '{I}\\1' }]
     },
     {
@@ -144,7 +151,7 @@
       hosts: ['imgur.com', 'www.imgur.com'],
       track: '^https?://(?:www\\.)?imgur\\.com/',
       trackParams: [],
-      instances: ['https://rimgo.reallyaweso.me', 'https://rimgo.hostux.net', 'https://rimgo.ducks.party', 'https://imgur.artemislena.eu'],
+      instances: ['https://rimgo.reallyaweso.me', 'https://rimgo.catsarch.com', 'https://rimgo.canine.tools', 'https://r.opnxng.com', 'https://imgur.artemislena.eu'],
       rules: [{ regex: '^https?://(?:www\\.)?imgur\\.com(/.*)$', to: '{I}\\1' }]
     },
     {
@@ -157,6 +164,7 @@
       track: '^https?://(?:www\\.)?stackoverflow\\.com/questions/[0-9]',
       trackParams: [],
       instances: ['https://overflow.hostux.net'],
+      noPublicInstance: true,
       // AnonymousOverflow only serves question pages.
       rules: [{ regex: '^https?://(?:www\\.)?stackoverflow\\.com(/questions/[0-9].*)$', to: '{I}\\1' }]
     },
@@ -331,7 +339,7 @@
 
   function defaultSettings() {
     const siteSettings = {};
-    for (const s of SITES) siteSettings[s.key] = { enabled: true, mode: 'fixed', preferredInstance: s.instances[0], customInstances: [], deadInstances: [] };
+    for (const s of SITES) siteSettings[s.key] = { enabled: !s.noPublicInstance, mode: 'fixed', preferredInstance: s.instances[0], customInstances: [], deadInstances: [] };
     return { extensionEnabled: true, stripTracking: true, siteSettings };
   }
 
@@ -417,6 +425,7 @@
       sites[s.key] = {
         label: s.label, frontend: s.frontend, instances: s.instances.slice(),
         enabled: cur.enabled, mode: cur.mode, preferredInstance: cur.preferredInstance, customInstances: cur.customInstances.slice(), deadInstances: cur.deadInstances.slice(),
+        note: s.noPublicInstance ? NO_INSTANCE_NOTE : '',
         inUse: inUse.siteSettings[s.key].preferredInstance, checkPatterns: instancePatternsOf([s]),
         needsPermission: !!s.optional && !given.includes(s.key), permissionPatterns: s.optional ? patternsOf([s]) : []
       };

@@ -6,9 +6,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const PP = require(process.env.CORE_JS || '../../src/js/core.js');
 const { simulate } = require('./lib/dnr.js');
+const { everySiteOn } = require('./lib/settings.js');
 
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'hostile.json'), 'utf8'));
-const settings = PP.defaultSettings();
+const settings = everySiteOn(PP.defaultSettings());
 const defaultOf = (key) => PP.SITES.find((s) => s.key === key).instances[0];
 const expected = (e) => (e.to === null ? null : e.to.replace('{I}', defaultOf(e.site)));
 

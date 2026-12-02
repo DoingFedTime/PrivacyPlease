@@ -14,6 +14,7 @@ def run(drv, mock, ck):
     c.wait_ready(drv)
     c.auto_grant(drv)
     opts = c.options(drv)
+    c.enable_all(opts)
     keys = [k for k in opts.eval('return PP.SITES.filter((s) => s.optional).map((s) => s.key)') if k != 'wikipedia.org']
     ck.eq(sorted(keys), ['stackoverflow.com', 'tumblr.com', 'twitch.tv'], 'the optional sites besides Wikipedia')
     defaults = opts.eval('return Object.fromEntries(PP.SITES.map((s) => [s.key, s.instances[0]]))')

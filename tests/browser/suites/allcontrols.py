@@ -12,6 +12,8 @@ import time
 from . import common as c
 
 YT = 'https://www.youtube.com/watch?v=abc123'
+# the sites that ship switched off: no public instance of their front end worked when this version was released
+OFF_BY_DEFAULT = ['music.youtube.com', 'translate.google.com', 'stackoverflow.com']
 MODE_HINT = {'fixed': 'Always uses the instance below', 'auto': 'Stays on the instance below', 'random': 'Uses one of the instances that served content'}
 
 
@@ -77,7 +79,7 @@ def run(drv, mock, ck):
     opts.press('#reset-btn')
     ck.ok(c.wait_for(opts, 'return document.getElementById("message").textContent === "Defaults restored"', 15), 'answering yes says the defaults are back')
     after = state_of(opts)
-    ck.ok(after['extensionEnabled'] is True and all(s['enabled'] for k, s in after['sites'].items() if k in keys), 'master switch and every site are on again')
+    ck.ok(after['extensionEnabled'] is True and all(s['enabled'] == (k not in OFF_BY_DEFAULT) for k, s in after['sites'].items() if k in keys), 'master switch is on and every site is back to its default')
     ck.ok(all(s['mode'] == 'fixed' for s in after['sites'].values()) and not after['sites']['youtube.com']['customInstances'], 'every site is on Fixed and the custom address is gone')
     ck.ok(c.wait_for(opts, 'return document.querySelector("#master-toggle").checked && document.querySelector(\'[id="mode-youtube.com"]\').value === "fixed"'), 'the page shows the defaults')
     end = time.time() + 15

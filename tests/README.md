@@ -21,6 +21,8 @@ The unit tests read `CORE_JS` if set, to run them against another copy of `core.
 
 The `allcontrols` suite uses every control of the three pages with real clicks and key presses and checks what each does: the instance choice of every site, Reset to Defaults (asked twice, once answered no), the address row of every site, the button that moves sites off a dead instance, the popup's tracking switch and Options button, and the check page's address field and Check button.
 
+The `frontends` suite checks the three sites that have no public instance (YouTube Music, Google Translate, Stack Overflow): they ship switched off in Options and in the popup, the card says why, their links stay where they are, and a site turned on with an instance of the person's own redirects there. The suites that walk every case of `tests/cases.json` switch those three on first (`enable_all` in `suites/common.py`).
+
 The `narrow` suite loads the popup, Options and the check page in a frame 360 pixels wide, which is what can be checked for Firefox for Android without a phone.
 
 `tests/browser/helpers/` holds two small extensions that only the tests load: one asks Chromium for its permission warnings, one stands in for add-ons that run on YouTube pages.

@@ -25,6 +25,7 @@ def follow(page, link, seconds=10):
 def run(drv, mock, ck):
     c.wait_ready(drv)
     probe = drv.ext_tab('html/options.html')
+    c.enable_all(probe)
     defaults = probe.eval('return Object.fromEntries(PP.SITES.map((s) => [s.key, s.instances[0]]))')
     waiting = probe.eval('return Object.entries((await (globalThis.browser || chrome).runtime.sendMessage({ action: "getSettings" })).result.sites).filter(([k, s]) => s.needsPermission).map(([k]) => k)')
     probe.close()

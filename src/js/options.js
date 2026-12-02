@@ -322,6 +322,7 @@ function siteCard(key, site) {
     row.appendChild(allow);
     body.appendChild(row);
   }
+  if (site.note) body.appendChild(el('p', 'site-note', site.note));
   const modeRow = el('div', 'mode-row');
   const modeLabel = el('label', '', 'Instance choice:');
   const modeSelect = el('select', 'mode-select');

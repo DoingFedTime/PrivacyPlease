@@ -28,21 +28,21 @@ The table is the extension's own site list. Only the page you navigate to is red
 | Original site | Front end | What is redirected |
 |---|---|---|
 | YouTube | Invidious | Videos, shorts and channels on youtube.com, www and m. YouTube's own `/redirect` link wrapper is left alone. |
-| YouTube Music | Beatbump | music.youtube.com |
+| YouTube Music | Beatbump | music.youtube.com. Switched off until you add an instance of your own. |
 | Twitter | Nitter | twitter.com, www and mobile |
 | X | Nitter | x.com and www.x.com |
 | Reddit | Redlib | reddit.com, www, old, new and np |
-| Google Translate | Lingva | translate.google.com |
+| Google Translate | Lingva | translate.google.com. Switched off until you add an instance of your own. |
 | Google Search | SearXNG | Searches only (`/search?q=`). Maps, Drive, Mail and the rest of Google stay on Google. |
 | Medium | Scribe | medium.com and www |
 | Imgur | rimgo | imgur.com and www |
-| Stack Overflow | AnonymousOverflow | Question pages only. Needs a permission you grant from a button in Options. |
+| Stack Overflow | AnonymousOverflow | Question pages only. Switched off until you add an instance of your own. Needs a permission you grant from a button in Options. |
 | Wikipedia | Wikiless | Articles in every language, including the mobile site. Needs a permission you grant from a button in Options. |
 | Tumblr | Priviblur | tumblr.com and blog addresses such as `name.tumblr.com`. Needs a permission you grant from a button in Options. |
 | Twitch | SafeTwitch | twitch.tv and www. Needs a permission you grant from a button in Options. |
 <!-- sites:end -->
 
-Each front end has a built-in list of public instances. Pick another one per site in Options, or add your own (HTTPS address, no password, up to ten per site). The lists were chosen with `tools/check-instances.js`, which asks each instance for its home page and one sample page and reads what comes back; the latest result is in `tools/results/`. Public instances come and go, so one may stop working between releases. Some instances put a bot check in front of their pages, which a person can usually pass.
+Each front end has a built-in list of public instances. Pick another one per site in Options, or add your own (HTTPS address, no password, up to ten per site). The lists were chosen with `tools/check-instances.js`, which asks each instance for its home page and one sample page and reads what comes back; the latest result is in `tools/results/`. YouTube Music, Google Translate and Stack Overflow ship switched off, because no public instance of their front ends worked when this version was released. Their cards in Options say so; add an instance of your own and switch the site on to use it. Public instances come and go, so one may stop working between releases. Some instances put a bot check in front of their pages, which a person can usually pass.
 
 ## What it does
 

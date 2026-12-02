@@ -1,0 +1,232 @@
+{
+  "generated": "2026-12-02",
+  "what": "What a person meets, read in a browser: each built-in instance opened on a page of the kind the extension sends people to (Chrome 157, headless, fresh profile, an ordinary user agent, up to 25 seconds, waiting for the text of the real page). The plain check in instances-2026-12-02.json reads a bot check page (Anubis, Cloudflare, and the like) as a bot check even where a browser passes it, and the other way round, so the order of the lists for YouTube, Reddit and Google Search follows this reading.",
+  "readings": {
+    "loads": "the sample page showed",
+    "passes after a bot check": "the sample page showed after an automatic check of a few seconds",
+    "needs a person": "a check that the browser could not pass (an image or button to answer) came first",
+    "broken": "the page loaded but the sample page did not show (an error or the home page)"
+  },
+  "results": [
+    {
+      "site": "youtube.com",
+      "instance": "https://invidious.tiekoetter.com",
+      "reading": "loads"
+    },
+    {
+      "site": "youtube.com",
+      "instance": "https://inv.nadeko.net",
+      "reading": "loads"
+    },
+    {
+      "site": "youtube.com",
+      "instance": "https://yewtu.be",
+      "reading": "needs a person"
+    },
+    {
+      "site": "youtube.com",
+      "instance": "https://yt.chocolatemoo53.com",
+      "reading": "needs a person"
+    },
+    {
+      "site": "youtube.com",
+      "instance": "https://invidious.nerdvpn.de",
+      "reading": "needs a person"
+    },
+    {
+      "site": "music.youtube.com",
+      "instance": "https://beatbump.io",
+      "reading": "needs a person"
+    },
+    {
+      "site": "twitter.com",
+      "instance": "https://nitter.tiekoetter.is",
+      "reading": "loads"
+    },
+    {
+      "site": "twitter.com",
+      "instance": "https://nitter.space",
+      "reading": "loads"
+    },
+    {
+      "site": "twitter.com",
+      "instance": "https://lightbrd.com",
+      "reading": "needs a person"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.zanity.net",
+      "reading": "loads"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.reallyaweso.me",
+      "reading": "loads"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.hbubli.cc",
+      "reading": "loads"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.utilibre.org",
+      "reading": "loads"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://safereddit.com",
+      "reading": "loads"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://red.artemislena.eu",
+      "reading": "loads"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.privadency.com",
+      "reading": "passes after a bot check"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.catsarch.com",
+      "reading": "loads"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.thepixora.com",
+      "reading": "needs a person"
+    },
+    {
+      "site": "translate.google.com",
+      "instance": "https://lingva.ml",
+      "reading": "broken"
+    },
+    {
+      "site": "translate.google.com",
+      "instance": "https://lingva.garudalinux.org",
+      "reading": "needs a person"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://paulgo.io",
+      "reading": "loads"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://sear.lurx.net",
+      "reading": "loads"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://search.unredacted.org",
+      "reading": "loads"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://search.inetol.net",
+      "reading": "loads"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://searx.tsmdt.de",
+      "reading": "loads"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://search.einfachzocken.eu",
+      "reading": "loads"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://search.rhscz.eu",
+      "reading": "loads"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://search.disroot.org",
+      "reading": "loads"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://searx.be",
+      "reading": "needs a person"
+    },
+    {
+      "site": "medium.com",
+      "instance": "https://scribe.rawbit.ninja",
+      "reading": "loads"
+    },
+    {
+      "site": "imgur.com",
+      "instance": "https://rimgo.reallyaweso.me",
+      "reading": "loads"
+    },
+    {
+      "site": "imgur.com",
+      "instance": "https://rimgo.catsarch.com",
+      "reading": "loads"
+    },
+    {
+      "site": "imgur.com",
+      "instance": "https://rimgo.canine.tools",
+      "reading": "loads"
+    },
+    {
+      "site": "imgur.com",
+      "instance": "https://r.opnxng.com",
+      "reading": "loads"
+    },
+    {
+      "site": "imgur.com",
+      "instance": "https://imgur.artemislena.eu",
+      "reading": "loads"
+    },
+    {
+      "site": "stackoverflow.com",
+      "instance": "https://overflow.hostux.net",
+      "reading": "broken"
+    },
+    {
+      "site": "wikipedia.org",
+      "instance": "https://wikiless.tiekoetter.com",
+      "reading": "loads"
+    },
+    {
+      "site": "wikipedia.org",
+      "instance": "https://wikiless.rawbit.ninja",
+      "reading": "needs a person"
+    },
+    {
+      "site": "tumblr.com",
+      "instance": "https://priviblur.canine.tools",
+      "reading": "loads"
+    },
+    {
+      "site": "tumblr.com",
+      "instance": "https://tumblr.nerdvpn.de",
+      "reading": "needs a person"
+    },
+    {
+      "site": "tumblr.com",
+      "instance": "https://priviblur.privadency.com",
+      "reading": "loads"
+    },
+    {
+      "site": "twitch.tv",
+      "instance": "https://safetwitch.darkness.services",
+      "reading": "loads"
+    },
+    {
+      "site": "twitch.tv",
+      "instance": "https://safetwitch.ducks.party",
+      "reading": "loads"
+    },
+    {
+      "site": "twitch.tv",
+      "instance": "https://twitch.sudovanilla.org",
+      "reading": "broken"
+    }
+  ]
+}

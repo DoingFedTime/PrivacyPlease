@@ -12,7 +12,7 @@ const read = (rel) => fs.readFileSync(path.join(SRC, rel), 'utf8');
 const sources = () => fs.readdirSync(path.join(SRC, 'js')).map((f) => ['js/' + f, read('js/' + f)]);
 const concrete = (host) => host.replace(/^\*\./, 'en.');
 const cases = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'cases.json'), 'utf8')).cases;
-const trying = (key, address) => { try { return PP.applyChange(PP.defaultSettings(), { sites: { [key]: { customInstances: [address], preferredInstance: address } } }); } catch (e) { return null; } };
+const trying = (key, address) => { try { return PP.applyChange(PP.defaultSettings(), { sites: { [key]: { enabled: true, customInstances: [address], preferredInstance: address } } }); } catch (e) { return null; } };
 
 // ---- an address that redirects to itself ----
 

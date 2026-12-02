@@ -28,13 +28,13 @@ def run(drv, mock, ck):
     c.wait_ready(drv)
     c.auto_grant(drv)
     opts = c.options(drv)
-    a, b, cc, d = opts.eval('return PP.SITES.find((s) => s.key === "youtube.com").instances')
+    a, b, cc, d, e = opts.eval('return PP.SITES.find((s) => s.key === "youtube.com").instances')
     patterns = view(opts)['sites']['youtube.com']['checkPatterns']
     granted = opts.eval(f'return await (globalThis.browser || chrome).permissions.contains({{ origins: {json.dumps(patterns)} }})')
 
     ck.section('Marking the chosen instance dead moves the choice and the links')
     open_list(opts)
-    ck.eq(opts.count(f'{CARD} .dead-toggle'), 4, 'the card lists every instance of the site with a button')
+    ck.eq(opts.count(f'{CARD} .dead-toggle'), 5, 'the card lists every instance of the site with a button')
     ck.eq(select_state(opts)['value'], a, 'the first instance is the one in use')
     toggle(opts, a, True)
     st = select_state(opts)
@@ -63,6 +63,7 @@ def run(drv, mock, ck):
         mock.behave(host_of(b), status(502, '502 Bad Gateway'))
         mock.behave(host_of(cc), good('Third'))
         mock.behave(host_of(d), status(530, 'Error 1016 Origin DNS error | Cloudflare'))
+        mock.behave(host_of(e), status(502, '502 Bad Gateway'))
         opts.eval('document.getElementById("mode-youtube.com").value = "auto"; document.getElementById("mode-youtube.com").dispatchEvent(new Event("change"))')
         ck.ok(c.save_and_wait(opts), 'saved as Auto')
         mock.clear()
@@ -70,7 +71,7 @@ def run(drv, mock, ck):
         ck.ok(wait_done(opts), 'checked')
         hosts = {r['host'] for r in instance_requests(mock, drv)}
         ck.ok(host_of(a) not in hosts, 'the dead instance was not asked')
-        ck.eq(hosts, {host_of(b), host_of(cc), host_of(d)}, 'the other three were')
+        ck.eq(hosts, {host_of(b), host_of(cc), host_of(d), host_of(e)}, 'the other four were')
         s = view(opts)['sites']['youtube.com']
         ck.eq(s['preferredInstance'], cc, 'Auto moved to the first live instance that serves content, not to the dead one that is first in the list')
         ck.eq(s['deadInstances'], [a], 'the mark is still there')
@@ -88,6 +89,7 @@ def run(drv, mock, ck):
     open_list(opts)
     toggle(opts, b, True)
     toggle(opts, cc, True)
+    toggle(opts, e, True)
     ck.eq(opts.eval(f'return document.querySelector({json.dumps(CARD + " .dead-toggle[aria-label=" + json.dumps("Mark as dead: " + d) + "]")}).disabled'), True, 'the last live instance cannot be marked')
     ck.eq(select_state(opts)['value'], d, 'the choice is the one that is left')
     toggle(opts, b, False)

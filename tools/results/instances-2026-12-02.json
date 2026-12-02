@@ -1,0 +1,882 @@
+{
+  "generated": "2026-12-02T11:12:22.267Z",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0",
+  "requestGapMs": 1000,
+  "timeoutMs": 10000,
+  "results": [
+    {
+      "site": "youtube.com",
+      "instance": "https://invidious.tiekoetter.com",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://invidious.tiekoetter.com/",
+        "status": 200,
+        "ms": 371,
+        "class": "content",
+        "reason": "HTTP 200, 1529 bytes"
+      },
+      "sample": {
+        "url": "https://invidious.tiekoetter.com/watch?v=dQw4w9WgXcQ",
+        "status": 200,
+        "ms": 241,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "youtube.com",
+      "instance": "https://inv.nadeko.net",
+      "verdict": "home page only",
+      "root": {
+        "url": "https://inv.nadeko.net/",
+        "status": 200,
+        "ms": 669,
+        "class": "content",
+        "reason": "HTTP 200, 111978 bytes, Invidious"
+      },
+      "sample": {
+        "url": "https://inv.nadeko.net/watch?v=dQw4w9WgXcQ",
+        "status": 418,
+        "ms": 166,
+        "class": "error",
+        "reason": "HTTP 418"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "youtube.com",
+      "instance": "https://yewtu.be",
+      "verdict": "content",
+      "root": {
+        "url": "https://yewtu.be/",
+        "status": 200,
+        "ms": 120,
+        "class": "content",
+        "reason": "HTTP 200, 5969 bytes, Invidious - search"
+      },
+      "sample": {
+        "url": "https://yewtu.be/watch?v=dQw4w9WgXcQ",
+        "status": 200,
+        "ms": 46,
+        "class": "content",
+        "reason": "HTTP 200, 11354 bytes, Verifying your browser…"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "youtube.com",
+      "instance": "https://yt.chocolatemoo53.com",
+      "verdict": "content",
+      "root": {
+        "url": "https://yt.chocolatemoo53.com/",
+        "status": 200,
+        "ms": 264,
+        "class": "content",
+        "reason": "HTTP 200, 18405 bytes, Invidious - search"
+      },
+      "sample": {
+        "url": "https://yt.chocolatemoo53.com/watch?v=dQw4w9WgXcQ",
+        "status": 200,
+        "ms": 68,
+        "class": "content",
+        "reason": "HTTP 200, 11261 bytes, Invidious"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "youtube.com",
+      "instance": "https://invidious.nerdvpn.de",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://invidious.nerdvpn.de/",
+        "status": 200,
+        "ms": 293,
+        "class": "challenge",
+        "reason": "sent to a check page: /.gandalf/check"
+      },
+      "sample": {
+        "url": "https://invidious.nerdvpn.de/watch?v=dQw4w9WgXcQ",
+        "status": 200,
+        "ms": 289,
+        "class": "challenge",
+        "reason": "sent to a check page: /.gandalf/check"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "music.youtube.com",
+      "instance": "https://beatbump.io",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://beatbump.io/",
+        "status": 403,
+        "ms": 179,
+        "class": "challenge",
+        "reason": "HTTP 403, bot check page: Just a moment..."
+      },
+      "sample": {
+        "url": "https://beatbump.io/explore",
+        "status": 403,
+        "ms": 114,
+        "class": "challenge",
+        "reason": "HTTP 403, bot check page: Just a moment..."
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "twitter.com",
+      "instance": "https://nitter.tiekoetter.is",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://nitter.tiekoetter.is/",
+        "status": 200,
+        "ms": 348,
+        "class": "content",
+        "reason": "HTTP 200, 4622 bytes, nitter.tiekoetter.is"
+      },
+      "sample": {
+        "url": "https://nitter.tiekoetter.is/jack",
+        "status": 200,
+        "ms": 120,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "twitter.com",
+      "instance": "https://nitter.space",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://nitter.space/",
+        "status": 403,
+        "ms": 170,
+        "class": "challenge",
+        "reason": "HTTP 403, bot check page: Just a moment..."
+      },
+      "sample": {
+        "url": "https://nitter.space/jack",
+        "status": 429,
+        "ms": 432,
+        "class": "challenge",
+        "reason": "HTTP 429, bot check page: Error | nitter.space"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "twitter.com",
+      "instance": "https://lightbrd.com",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://lightbrd.com/",
+        "status": 403,
+        "ms": 149,
+        "class": "challenge",
+        "reason": "HTTP 403, bot check page: Just a moment..."
+      },
+      "sample": {
+        "url": "https://lightbrd.com/jack",
+        "status": 403,
+        "ms": 101,
+        "class": "challenge",
+        "reason": "HTTP 403, bot check page: Just a moment..."
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.zanity.net",
+      "verdict": "content",
+      "root": {
+        "url": "https://redlib.zanity.net/",
+        "status": 200,
+        "ms": 397,
+        "class": "content",
+        "reason": "HTTP 200, 63311 bytes, popular"
+      },
+      "sample": {
+        "url": "https://redlib.zanity.net/r/privacy",
+        "status": 200,
+        "ms": 821,
+        "class": "content",
+        "reason": "HTTP 200, 81788 bytes, Privacy in the digital age"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.reallyaweso.me",
+      "verdict": "content",
+      "root": {
+        "url": "https://redlib.reallyaweso.me/",
+        "status": 200,
+        "ms": 412,
+        "class": "content",
+        "reason": "HTTP 200, 1612 bytes, Could refer to, even the outline."
+      },
+      "sample": {
+        "url": "https://redlib.reallyaweso.me/r/privacy",
+        "status": 200,
+        "ms": 130,
+        "class": "content",
+        "reason": "HTTP 200, 2197 bytes, Thereafter-further arrest being generall"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.hbubli.cc",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://redlib.hbubli.cc/",
+        "status": 200,
+        "ms": 352,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "sample": {
+        "url": "https://redlib.hbubli.cc/r/privacy",
+        "status": 200,
+        "ms": 117,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.utilibre.org",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://redlib.utilibre.org/",
+        "status": 200,
+        "ms": 307,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "sample": {
+        "url": "https://redlib.utilibre.org/r/privacy",
+        "status": 200,
+        "ms": 154,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://safereddit.com",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://safereddit.com/",
+        "status": 200,
+        "ms": 187,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Verifying your browser…"
+      },
+      "sample": {
+        "url": "https://safereddit.com/r/privacy",
+        "status": 200,
+        "ms": 55,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Verifying your browser…"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://red.artemislena.eu",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://red.artemislena.eu/",
+        "status": 200,
+        "ms": 543,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "sample": {
+        "url": "https://red.artemislena.eu/r/privacy",
+        "status": 200,
+        "ms": 133,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.privadency.com",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://redlib.privadency.com/",
+        "status": 200,
+        "ms": 536,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "sample": {
+        "url": "https://redlib.privadency.com/r/privacy",
+        "status": 200,
+        "ms": 193,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.catsarch.com",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://redlib.catsarch.com/",
+        "status": 429,
+        "ms": 84,
+        "class": "challenge",
+        "reason": "HTTP 429, bot check page: Oh noes!"
+      },
+      "sample": {
+        "url": "https://redlib.catsarch.com/r/privacy",
+        "status": 429,
+        "ms": 35,
+        "class": "challenge",
+        "reason": "HTTP 429, bot check page: Oh noes!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "reddit.com",
+      "instance": "https://redlib.thepixora.com",
+      "verdict": "content",
+      "root": {
+        "url": "https://redlib.thepixora.com/",
+        "status": 200,
+        "ms": 1665,
+        "class": "content",
+        "reason": "HTTP 200, 186255 bytes, Prove You&#39;re Human"
+      },
+      "sample": {
+        "url": "https://redlib.thepixora.com/r/privacy",
+        "status": 200,
+        "ms": 688,
+        "class": "content",
+        "reason": "HTTP 200, 183423 bytes, Prove You&#39;re Human"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "translate.google.com",
+      "instance": "https://lingva.ml",
+      "verdict": "content",
+      "root": {
+        "url": "https://lingva.ml/",
+        "status": 200,
+        "ms": 515,
+        "class": "content",
+        "reason": "HTTP 200, 48687 bytes, Free Auto Detect to Slovenian Translator"
+      },
+      "sample": {
+        "url": "https://lingva.ml/en/de/hello",
+        "status": 200,
+        "ms": 181,
+        "class": "content",
+        "reason": "HTTP 200, 48629 bytes, Free English to German Translator | Ling"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "translate.google.com",
+      "instance": "https://lingva.garudalinux.org",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://lingva.garudalinux.org/",
+        "status": 403,
+        "ms": 135,
+        "class": "challenge",
+        "reason": "HTTP 403, bot check page: Just a moment..."
+      },
+      "sample": {
+        "url": "https://lingva.garudalinux.org/en/de/hello",
+        "status": 403,
+        "ms": 110,
+        "class": "challenge",
+        "reason": "HTTP 403, bot check page: Just a moment..."
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://paulgo.io",
+      "verdict": "content",
+      "root": {
+        "url": "https://paulgo.io/",
+        "status": 200,
+        "ms": 515,
+        "class": "content",
+        "reason": "HTTP 200, 8110 bytes, PaulGO"
+      },
+      "sample": {
+        "url": "https://paulgo.io/search?q=privacy",
+        "status": 200,
+        "ms": 126,
+        "class": "content",
+        "reason": "HTTP 200, 8110 bytes, PaulGO"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://sear.lurx.net",
+      "verdict": "content",
+      "root": {
+        "url": "https://sear.lurx.net/",
+        "status": 200,
+        "ms": 409,
+        "class": "content",
+        "reason": "HTTP 200, 8008 bytes, SearXNG"
+      },
+      "sample": {
+        "url": "https://sear.lurx.net/search?q=privacy",
+        "status": 200,
+        "ms": 152,
+        "class": "content",
+        "reason": "HTTP 200, 8008 bytes, SearXNG"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://search.unredacted.org",
+      "verdict": "content",
+      "root": {
+        "url": "https://search.unredacted.org/",
+        "status": 200,
+        "ms": 224,
+        "class": "content",
+        "reason": "HTTP 200, 8026 bytes, SearXNG"
+      },
+      "sample": {
+        "url": "https://search.unredacted.org/search?q=privacy",
+        "status": 200,
+        "ms": 74,
+        "class": "content",
+        "reason": "HTTP 200, 8026 bytes, SearXNG"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://search.inetol.net",
+      "verdict": "content",
+      "root": {
+        "url": "https://search.inetol.net/",
+        "status": 200,
+        "ms": 384,
+        "class": "content",
+        "reason": "HTTP 200, 8397 bytes, INETOL SearXNG"
+      },
+      "sample": {
+        "url": "https://search.inetol.net/search?q=privacy",
+        "status": 200,
+        "ms": 149,
+        "class": "content",
+        "reason": "HTTP 200, 9130 bytes, Security check - Substation"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://searx.tsmdt.de",
+      "verdict": "content",
+      "root": {
+        "url": "https://searx.tsmdt.de/",
+        "status": 200,
+        "ms": 582,
+        "class": "content",
+        "reason": "HTTP 200, 8044 bytes, SearXNG"
+      },
+      "sample": {
+        "url": "https://searx.tsmdt.de/search?q=privacy",
+        "status": 200,
+        "ms": 134,
+        "class": "content",
+        "reason": "HTTP 200, 8044 bytes, SearXNG"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://search.einfachzocken.eu",
+      "verdict": "content",
+      "root": {
+        "url": "https://search.einfachzocken.eu/",
+        "status": 200,
+        "ms": 448,
+        "class": "content",
+        "reason": "HTTP 200, 8655 bytes, SearXNG hosted by EinfachZocken"
+      },
+      "sample": {
+        "url": "https://search.einfachzocken.eu/search?q=privacy",
+        "status": 200,
+        "ms": 175,
+        "class": "content",
+        "reason": "HTTP 200, 8655 bytes, SearXNG hosted by EinfachZocken"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://search.rhscz.eu",
+      "verdict": "home page only",
+      "root": {
+        "url": "https://search.rhscz.eu/",
+        "status": 200,
+        "ms": 489,
+        "class": "content",
+        "reason": "HTTP 200, 8024 bytes, rhsCZ SearXNG"
+      },
+      "sample": {
+        "url": "https://search.rhscz.eu/search?q=privacy",
+        "status": 429,
+        "ms": 117,
+        "class": "error",
+        "reason": "HTTP 429"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://search.disroot.org",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://search.disroot.org/",
+        "status": 200,
+        "ms": 485,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "sample": {
+        "url": "https://search.disroot.org/search?q=privacy",
+        "status": 200,
+        "ms": 120,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "google.com",
+      "instance": "https://searx.be",
+      "verdict": "content",
+      "root": {
+        "url": "https://searx.be/",
+        "status": 200,
+        "ms": 102,
+        "class": "content",
+        "reason": "HTTP 200, 6567 bytes, Searx Belgium"
+      },
+      "sample": {
+        "url": "https://searx.be/search?q=privacy",
+        "status": 200,
+        "ms": 32,
+        "class": "content",
+        "reason": "HTTP 200, 11354 bytes, Verifying your browser…"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "medium.com",
+      "instance": "https://scribe.rawbit.ninja",
+      "verdict": "content",
+      "root": {
+        "url": "https://scribe.rawbit.ninja/",
+        "status": 200,
+        "ms": 192,
+        "class": "content",
+        "reason": "HTTP 200, 1837 bytes, Scribe"
+      },
+      "sample": null,
+      "source": "built-in"
+    },
+    {
+      "site": "imgur.com",
+      "instance": "https://rimgo.reallyaweso.me",
+      "verdict": "content",
+      "root": {
+        "url": "https://rimgo.reallyaweso.me/",
+        "status": 200,
+        "ms": 377,
+        "class": "content",
+        "reason": "HTTP 200, 1874 bytes, Orange, the other rubbed out of the ear,"
+      },
+      "sample": {
+        "url": "https://rimgo.reallyaweso.me/user/imgur",
+        "status": 200,
+        "ms": 126,
+        "class": "content",
+        "reason": "HTTP 200, 701 bytes, So in the valley, the coyotes."
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "imgur.com",
+      "instance": "https://rimgo.catsarch.com",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://rimgo.catsarch.com/",
+        "status": 429,
+        "ms": 145,
+        "class": "challenge",
+        "reason": "HTTP 429, bot check page: Oh noes!"
+      },
+      "sample": {
+        "url": "https://rimgo.catsarch.com/user/imgur",
+        "status": 429,
+        "ms": 34,
+        "class": "challenge",
+        "reason": "HTTP 429, bot check page: Oh noes!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "imgur.com",
+      "instance": "https://rimgo.canine.tools",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://rimgo.canine.tools/",
+        "status": 200,
+        "ms": 126,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Checking if wolf..."
+      },
+      "sample": {
+        "url": "https://rimgo.canine.tools/user/imgur",
+        "status": 200,
+        "ms": 30,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Checking if wolf..."
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "imgur.com",
+      "instance": "https://r.opnxng.com",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://r.opnxng.com/",
+        "status": 200,
+        "ms": 497,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "sample": {
+        "url": "https://r.opnxng.com/user/imgur",
+        "status": 200,
+        "ms": 149,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "imgur.com",
+      "instance": "https://imgur.artemislena.eu",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://imgur.artemislena.eu/",
+        "status": 200,
+        "ms": 519,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "sample": {
+        "url": "https://imgur.artemislena.eu/user/imgur",
+        "status": 200,
+        "ms": 136,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "stackoverflow.com",
+      "instance": "https://overflow.hostux.net",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://overflow.hostux.net/",
+        "status": 200,
+        "ms": 339,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "sample": {
+        "url": "https://overflow.hostux.net/questions/11227809/why-is-processing-a-sorted-array-faster-than-processing-an-unsorted-array",
+        "status": 200,
+        "ms": 113,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "wikipedia.org",
+      "instance": "https://wikiless.tiekoetter.com",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://wikiless.tiekoetter.com/",
+        "status": 200,
+        "ms": 701,
+        "class": "content",
+        "reason": "HTTP 200, 130900 bytes, Wikipedia, the free encyclopedia"
+      },
+      "sample": {
+        "url": "https://wikiless.tiekoetter.com/wiki/Privacy?lang=en",
+        "status": 200,
+        "ms": 211,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "wikipedia.org",
+      "instance": "https://wikiless.rawbit.ninja",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://wikiless.rawbit.ninja/",
+        "status": 403,
+        "ms": 155,
+        "class": "challenge",
+        "reason": "HTTP 403, bot check page: Just a moment..."
+      },
+      "sample": {
+        "url": "https://wikiless.rawbit.ninja/wiki/Privacy?lang=en",
+        "status": 403,
+        "ms": 98,
+        "class": "challenge",
+        "reason": "HTTP 403, bot check page: Just a moment..."
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "tumblr.com",
+      "instance": "https://priviblur.canine.tools",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://priviblur.canine.tools/",
+        "status": 200,
+        "ms": 132,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Checking if wolf..."
+      },
+      "sample": {
+        "url": "https://priviblur.canine.tools/staff",
+        "status": 200,
+        "ms": 29,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Checking if wolf..."
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "tumblr.com",
+      "instance": "https://tumblr.nerdvpn.de",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://tumblr.nerdvpn.de/",
+        "status": 200,
+        "ms": 288,
+        "class": "challenge",
+        "reason": "sent to a check page: /.gandalf/check"
+      },
+      "sample": {
+        "url": "https://tumblr.nerdvpn.de/staff",
+        "status": 200,
+        "ms": 291,
+        "class": "challenge",
+        "reason": "sent to a check page: /.gandalf/check"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "tumblr.com",
+      "instance": "https://priviblur.privadency.com",
+      "verdict": "challenge",
+      "root": {
+        "url": "https://priviblur.privadency.com/",
+        "status": 200,
+        "ms": 531,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "sample": {
+        "url": "https://priviblur.privadency.com/staff",
+        "status": 200,
+        "ms": 165,
+        "class": "challenge",
+        "reason": "HTTP 200, bot check page: Making sure you&#39;re not a bot!"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "twitch.tv",
+      "instance": "https://safetwitch.darkness.services",
+      "verdict": "content",
+      "root": {
+        "url": "https://safetwitch.darkness.services/",
+        "status": 200,
+        "ms": 578,
+        "class": "content",
+        "reason": "HTTP 200, 1097 bytes, SafeTwitch"
+      },
+      "sample": {
+        "url": "https://safetwitch.darkness.services/twitch",
+        "status": 200,
+        "ms": 132,
+        "class": "content",
+        "reason": "HTTP 200, 1097 bytes, SafeTwitch"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "twitch.tv",
+      "instance": "https://safetwitch.ducks.party",
+      "verdict": "content",
+      "root": {
+        "url": "https://safetwitch.ducks.party/",
+        "status": 200,
+        "ms": 396,
+        "class": "content",
+        "reason": "HTTP 200, 1090 bytes, SafeTwitch"
+      },
+      "sample": {
+        "url": "https://safetwitch.ducks.party/twitch",
+        "status": 200,
+        "ms": 115,
+        "class": "content",
+        "reason": "HTTP 200, 1090 bytes, SafeTwitch"
+      },
+      "source": "built-in"
+    },
+    {
+      "site": "twitch.tv",
+      "instance": "https://twitch.sudovanilla.org",
+      "verdict": "content",
+      "root": {
+        "url": "https://twitch.sudovanilla.org/",
+        "status": 200,
+        "ms": 221,
+        "class": "content",
+        "reason": "HTTP 200, 1090 bytes, SafeTwitch"
+      },
+      "sample": {
+        "url": "https://twitch.sudovanilla.org/twitch",
+        "status": 200,
+        "ms": 78,
+        "class": "content",
+        "reason": "HTTP 200, 1090 bytes, SafeTwitch"
+      },
+      "source": "built-in"
+    }
+  ]
+}

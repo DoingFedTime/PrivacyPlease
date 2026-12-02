@@ -7,6 +7,9 @@ from . import common as c
 def run(drv, mock, ck):
     c.wait_ready(drv)
     opts = c.options(drv)
+    c.enable_all(opts)  # three sites ship switched off; a link of every case has to redirect
+    opts.goto(opts.url)
+    c.wait_for(opts, 'return document.querySelectorAll(".site-card").length >= 12')
     sites = opts.eval('return PP.SITES.map((s) => [s.key, s.optional === true])')
 
     ck.section('Add an address to every card')

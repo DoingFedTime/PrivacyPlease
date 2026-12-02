@@ -64,7 +64,7 @@ test('the description lists every site of the table, the count and the four site
   const optional = PP.SITES.filter((s) => s.optional).map((s) => s.label);
   assert.deepEqual(optional.sort(), ['Stack Overflow', 'Tumblr', 'Twitch', 'Wikipedia']);
   assert.ok(d.includes('Wikipedia, Stack Overflow, Tumblr and Twitch each need one browser permission'));
-  assert.ok(d.includes('up to ' + ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'][Math.max(...PP.SITES.map((s) => s.instances.length))]), 'the most instances a site offers');
+  assert.ok(d.includes('up to ' + ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][Math.max(...PP.SITES.map((s) => s.instances.length))]), 'the most instances a site offers');
   assert.ok(d.includes('Google Maps, Drive and Mail'), 'Search is redirected for searches only');
   assert.equal(PP.SITES.find((s) => s.key === 'google.com').rules.every((r) => /search/.test(r.regex)), true);
 });

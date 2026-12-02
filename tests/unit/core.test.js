@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const PP = require(process.env.CORE_JS || '../../src/js/core.js');
+const { everySiteOn } = require('./lib/settings.js');
 
 const concrete = (host) => host.replace(/^\*\./, 'en.');
 
@@ -69,7 +70,7 @@ const path = require('node:path');
 const { cases } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'cases.json'), 'utf8'));
 
 test('every case in cases.json goes where it says, with the default instance', () => {
-  const settings = PP.defaultSettings();
+  const settings = everySiteOn(PP.defaultSettings());
   for (const c of cases) {
     const site = PP.SITES.find((s) => s.key === c.site);
     const want = c.to === null ? null : c.to.replace('{I}', site.instances[0]);
@@ -90,8 +91,8 @@ test('an export imports back to the same settings', () => {
   s.siteSettings['youtube.com'].enabled = false;
   s.siteSettings['reddit.com'].customInstances = ['https://red.example.org', 'https://red2.example.org/lib'];
   s.siteSettings['reddit.com'].preferredInstance = 'https://red2.example.org/lib';
-  s.siteSettings['medium.com'].preferredInstance = s.siteSettings['medium.com'].preferredInstance === PP.SITES.find((x) => x.key === 'medium.com').instances[1]
-    ? PP.SITES.find((x) => x.key === 'medium.com').instances[0] : PP.SITES.find((x) => x.key === 'medium.com').instances[1];
+  s.siteSettings['imgur.com'].preferredInstance = PP.SITES.find((x) => x.key === 'imgur.com').instances[1];
+  s.siteSettings['translate.google.com'].enabled = true;
   const file = JSON.parse(JSON.stringify(PP.exportSettings(s, '1.1.0')));
   const back = PP.importSettings(PP.defaultSettings(), file);
   assert.deepEqual(back.settings, s);
@@ -161,7 +162,7 @@ test('a LibRedirect file with nothing we handle is refused', () => {
 // ---- the way back ----
 
 test('the original of a redirected address redirects to that same address again', () => {
-  const settings = PP.defaultSettings();
+  const settings = everySiteOn(PP.defaultSettings());
   for (const c of cases) {
     if (c.to === null) continue;
     const site = PP.SITES.find((s) => s.key === c.site);
@@ -203,7 +204,7 @@ test('the way back always ends on a host the extension acts on', () => {
 test('every service accepts a custom instance and sends its links there', () => {
   const custom = (key) => 'https://my.' + key.replace(/\./g, '-') + '.example.org';
   const change = {};
-  for (const s of PP.SITES) change[s.key] = { customInstances: [custom(s.key)], preferredInstance: custom(s.key) };
+  for (const s of PP.SITES) change[s.key] = { enabled: true, customInstances: [custom(s.key)], preferredInstance: custom(s.key) };
   const settings = PP.applyChange(PP.defaultSettings(), { sites: change });
   for (const c of cases) {
     if (c.to === null) continue;

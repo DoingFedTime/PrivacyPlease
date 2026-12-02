@@ -1,6 +1,6 @@
 Privacy Please opens links to YouTube, Twitter and X, Reddit, Google Search and a few other sites on open-source front ends instead. Click a link as usual and the front end shows that page.
 
-Pick the instance per site in Options; some sites offer up to six. You can switch any site off, or all of them at once.
+Pick the instance per site in Options; some sites offer up to nine. You can switch any site off, or all of them at once.
 
 - 13 sites, each with its own switch: YouTube, YouTube Music, Twitter, X, Reddit, Google Translate, Google Search, Medium, Imgur, Stack Overflow, Wikipedia, Tumblr and Twitch
 - Removes tracking parameters (utm_*, fbclid, gclid and similar) from the links it redirects; you can switch that off
@@ -17,6 +17,8 @@ Site access: the extension has access to the sites in its list so the redirect c
 Only the page you open is redirected. Embedded players, images and other parts of a page are left alone, and so are Google Maps, Drive and Mail.
 
 Wikipedia, Stack Overflow, Tumblr and Twitch each need one browser permission. You give it with a button on that site's card in Options. Until then, links to those sites open normally.
+
+YouTube Music, Google Translate and Stack Overflow are switched off when you install. No public instance of their front ends worked when this version was released. Add your own instance on the site's card, then switch the site on.
 
 Public instances come and go, and some put a bot check in front of their pages. If one does, pick another instance in Options or add your own.
 

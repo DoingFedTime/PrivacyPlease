@@ -18,6 +18,7 @@ def load():
 def run(drv, mock, ck):
     c.wait_ready(drv)
     opts = c.options(drv)
+    c.enable_all(opts)
     defaults = opts.eval('return Object.fromEntries(PP.SITES.map((s) => [s.key, s.instances[0]]))')
     fixture = load()
     waiting = opts.eval('return Object.entries((await (globalThis.browser || chrome).runtime.sendMessage({ action: "getSettings" })).result.sites).filter(([k, s]) => s.needsPermission).map(([k]) => k)')

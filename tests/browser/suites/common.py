@@ -106,6 +106,21 @@ def applied(tab, site, enabled, instance=None, master=None):
       return true;''')
 
 
+def enable_all(tab):
+    """Switches every site on through the message the pages send. The defaults ship the sites that have no public instance
+    (YouTube Music, Google Translate, Stack Overflow) switched off, and a suite that walks every case in cases.json needs them on."""
+    tab.eval('''const api = globalThis.browser || chrome;
+      const now = (await api.runtime.sendMessage({ action: 'getSettings' })).result;
+      const sites = {};
+      for (const key of Object.keys(now.sites)) sites[key] = { enabled: true };
+      const r = await api.runtime.sendMessage({ action: 'saveSettings', data: { sites } });
+      if (!r.ok) throw new Error(r.error);
+      return true;''')
+    end = time.time() + 15
+    while time.time() < end and not applied(tab, 'translate.google.com', True):
+        time.sleep(0.2)
+
+
 def wait_ready(drv, site='youtube.com'):
     """Blocks until the extension has finished its first start (settings written, browser rules in place)."""
     tab = options(drv)
