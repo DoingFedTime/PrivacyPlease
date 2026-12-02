@@ -21,7 +21,7 @@ from check import Check  # noqa: E402
 from drivers import make_driver  # noqa: E402
 from mockweb import MockWeb  # noqa: E402
 
-SUITES = ['network', 'health', 'controls', 'allcontrols', 'redirects', 'wikipedia', 'optionalsites', 'backup', 'original', 'custom', 'addons', 'hostile', 'regex', 'concurrent', 'selfcheck', 'narrow', 'dead', 'targets', 'frontends']
+SUITES = ['network', 'health', 'controls', 'allcontrols', 'redirects', 'wikipedia', 'optionalsites', 'backup', 'original', 'custom', 'rules', 'addons', 'hostile', 'regex', 'concurrent', 'selfcheck', 'narrow', 'dead', 'targets', 'frontends']
 # not in the default run: needs AXE_CORE_JS (a path to axe.min.js)
 OPTIONAL = ['a11y']
 # helper add-ons a suite needs loaded next to the extension
@@ -67,6 +67,8 @@ def main():
     ap.add_argument('--browser', required=True, choices=['chromium', 'firefox'])
     ap.add_argument('--ext', required=True)
     ap.add_argument('--suite', nargs='*', default=None)
+    ap.add_argument('--headed', action='store_true',
+                    help='Chromium on the display in DISPLAY (a private Xvfb) instead of headless, so that the suites can answer its permission prompts (xdotool and ImageMagick needed)')
     ap.add_argument('--grant-optional', action='store_true',
                     help='run a copy whose optional host permissions are already granted (the state after the user agrees)')
     args = ap.parse_args()
@@ -78,7 +80,11 @@ def main():
     if args.grant_optional:
         args.ext = granted_copy(args.ext, scratch)
     extras = [Path(__file__).resolve().parent / HELPERS[n] for n in names if n in HELPERS]
-    drv = make_driver(args.browser, args.ext, mock, scratch, extras=extras)
+    if args.headed and args.browser != 'chromium':
+        raise SystemExit('--headed is for Chromium; Firefox answers its prompts headless')
+    if args.headed and not os.environ.get('DISPLAY'):
+        raise SystemExit('--headed needs DISPLAY (run it under xvfb-run)')
+    drv = make_driver(args.browser, args.ext, mock, scratch, extras=extras, headed=args.headed)
     ck = Check(f'{args.browser} {Path(args.ext).resolve().parent.name}/{Path(args.ext).name}')
     try:
         drv.start()

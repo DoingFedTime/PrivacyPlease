@@ -6,6 +6,7 @@ suite can say which hosts were contacted. A Tab has the same methods in both bro
 """
 import json
 import os
+import subprocess
 import tempfile
 import time
 import zipfile
@@ -97,11 +98,38 @@ class ChromiumDriver:
     # Suites ignore these vendor domains and nothing else.
     vendor_domains = ('google.com', 'googleapis.com', 'gstatic.com')
 
-    def __init__(self, ext_dir, mock, scratch, profile=None, extras=()):
+    # Chromium shows its permission prompt inside its own window, which only exists when the browser runs headed (on a display,
+    # for the suites a private Xvfb). Headless it never appears, and a request waits for ever.
+    PROMPT_COLOUR = b'\xd3\xe3\xfd'  # the background of the prompt's "Allow" button; nothing of the extension's pages has it
+
+    def __init__(self, ext_dir, mock, scratch, profile=None, extras=(), headed=False):
         self.ext_dir, self.mock, self.scratch = str(Path(ext_dir).resolve()), mock, scratch
         self.profile = profile
         self.extras = [str(Path(e).resolve()) for e in extras]
         self.ext_id = None
+        self.headed = headed
+
+    @property
+    def can_answer_prompt(self):
+        return self.headed
+
+    def _prompt_visible(self):
+        shot = subprocess.run(['import', '-window', 'root', '-depth', '8', 'ppm:-'], capture_output=True, check=True).stdout
+        return shot.count(self.PROMPT_COLOUR) > 300
+
+    def answer_prompt(self, allow, seconds=15):
+        """Presses Allow or Deny on the permission prompt the browser is showing. Returns False when none appeared in time."""
+        end = time.time() + seconds
+        while time.time() < end:
+            if self._prompt_visible():
+                # Deny has the focus; Tab moves it to Allow. Both buttons act on Enter.
+                keys = ['Tab', 'Return'] if allow else ['Return']
+                for key in keys:
+                    subprocess.run(['xdotool', 'key', key], check=True)
+                    time.sleep(0.15)
+                return True
+            time.sleep(0.25)
+        return False
 
     def start(self):
         from playwright.sync_api import sync_playwright
@@ -116,7 +144,7 @@ class ChromiumDriver:
             '--disable-features=DisableLoadExtensionCommandLineSwitch,OptimizationHints,MediaRouter,AutofillServerCommunication',
         ]
         self.ctx = self.pw.chromium.launch_persistent_context(
-            profile, channel='chromium', headless=True, args=args, ignore_https_errors=True,
+            profile, channel='chromium', headless=not self.headed, args=args, ignore_https_errors=True,
             ignore_default_args=['--disable-extensions'], viewport={'width': 900, 'height': 900})
         self.profile = profile
         sw = self.ctx.service_workers[0] if self.ctx.service_workers else self.ctx.wait_for_event('serviceworker', timeout=15000)
@@ -248,7 +276,9 @@ class FirefoxDriver:
     name = 'firefox'
     vendor_domains = ('mozilla.com', 'mozilla.org', 'mozilla.net', 'firefox.com')
 
-    def __init__(self, ext_dir, mock, scratch, profile=None, extras=()):
+    can_answer_prompt = True
+
+    def __init__(self, ext_dir, mock, scratch, profile=None, extras=(), headed=False):
         self.ext_dir, self.mock, self.scratch = str(Path(ext_dir).resolve()), mock, scratch
         self.extras = [str(Path(e).resolve()) for e in extras]
         self.profile_dir = profile
@@ -305,6 +335,26 @@ class FirefoxDriver:
             self.d.install_addon(extra, temporary=True)
         self.first = self.d.current_window_handle
 
+    def answer_prompt(self, allow, seconds=15):
+        """Presses Allow or Deny on the permission notification the browser is showing (the notification's own button actions).
+        Returns False when none appeared in time."""
+        end = time.time() + seconds
+        self.d.set_context('chrome')
+        try:
+            while time.time() < end:
+                done = self.d.execute_script("""
+                  const w = Services.wm.getMostRecentWindow('navigator:browser');
+                  const n = w.PopupNotifications._currentNotifications.find((x) => x.id === 'addon-webext-permissions');
+                  if (!n) return false;
+                  if (arguments[0]) n.mainAction.callback({}); else n.secondaryActions[0].callback({});
+                  return true;""", allow)
+                if done:
+                    return True
+                time.sleep(0.25)
+            return False
+        finally:
+            self.d.set_context('content')
+
     def tab(self, url=None):
         self.d.switch_to.new_window('tab')
         t = FirefoxTab(self, self.d.current_window_handle)
@@ -356,5 +406,6 @@ class FirefoxDriver:
             d.quit()
 
 
-def make_driver(browser, ext_dir, mock, scratch, profile=None, extras=()):
-    return {'chromium': ChromiumDriver, 'firefox': FirefoxDriver}[browser](ext_dir, mock, scratch, profile, extras)
+def make_driver(browser, ext_dir, mock, scratch, profile=None, extras=(), headed=False):
+    """`headed` runs Chromium on the display in DISPLAY (the suites use a private Xvfb), which is what lets a test answer its permission prompts."""
+    return {'chromium': ChromiumDriver, 'firefox': FirefoxDriver}[browser](ext_dir, mock, scratch, profile, extras, headed)

@@ -29,6 +29,11 @@ def page(host, path):
         ]
         body = ''.join(f'<p><a id="{i}" href="{u}">{i}</a></p>' for i, u in links)
         return f'<!doctype html><title>{title}</title>{body}'
+    if host == 'news.example' and path.startswith('/rules'):
+        # a link of a custom redirect, and the same site as a frame and as an image, which are not navigations and are left alone
+        links = [('wiki', 'https://fandom.com/wiki/Luke?utm_source=share&x=1'), ('other', 'https://example.org/')]
+        body = ''.join(f'<p><a id="{i}" href="{u}">{i}</a></p>' for i, u in links)
+        return f'<!doctype html><title>{title}</title>{body}<iframe id="f" src="https://fandom.com/embed"></iframe><img src="https://fandom.com/pic.png">'
     if host == 'news.example' and path.startswith('/frame'):
         return f'<!doctype html><title>{title}</title><iframe id="f" src="https://www.youtube.com/embed/abc123"></iframe>'
     return f'<!doctype html><meta charset="utf-8"><title>{title}</title><h1>{host}</h1><p>{path}</p>'
