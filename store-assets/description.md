@@ -1,3 +1,12 @@
+WHAT'S NEW IN 1.2.0
+Dead front ends are skipped automatically; if none work, the original site opens.
+• Before a front end opens, Privacy Please asks it for the page once, with no cookies. One that does not answer, shows an error or shows a bot check is skipped and the next instance is tried at once
+• While it waits, a short page says which front end it is asking, and after three seconds offers "Try another" and "Open the original"
+• New front ends: instances that no longer worked were replaced
+• New sites: Wikipedia, Stack Overflow, Tumblr, Twitch, Genius, Goodreads, Ultimate Guitar, SoundCloud, Pixiv and Tenor. Each needs one permission that you grant with a button
+• Custom redirects: send any site you name to an HTTPS address you choose, up to 50
+• Chrome no longer shows the "Block content on any page" warning
+
 Privacy Please opens links to YouTube, Twitter and X, Reddit, Google Search and a few other sites on open-source front ends instead. Click a link as usual and the front end shows that page. If a front end does not answer, Privacy Please tries the next one, and when none works it opens the original address. If you allow it to read the front ends' answers (the setup page after you install asks for it, and Options has the button), it does the same for an error page, a bot check or a parking page. Without that it can tell only whether a server answers. It says which front end it is waiting for, and after three seconds offers "Try another" and "Open the original".
 
 Pick the instance per site in Options; some sites offer up to nine. You can switch any site off, or all of them at once.
