@@ -27,10 +27,12 @@ Earlier releases: see `store-assets/release-notes.txt`.
 - A link of more than 8 KB goes to the first instance without being asked for first and without anything being remembered, so a web page cannot use the page that opens a front end to make an instance look broken with a link that no front end can answer.
 - LibRedirect settings files import the instance lists of the six new front ends.
 - `tools/check-instances.js --only <site key,...>` asks only some sites.
+- Wiki pages in `docs/wiki/` (what it is, install, use, settings, privacy and permissions, troubleshooting, development). The README opens with the icon and links to them, and links to the two videos again.
 
 ### Removed
 
 - `twitch.sudovanilla.org` from the Twitch instances: a browser check found it broken.
+- The scripts for the promo video (`media/`) and the first instance reading (`tools/results/instances-2026-11-24.json`, replaced by the one from 2026-12-02): nothing built, tested or documented used them.
 
 ### Permissions
 

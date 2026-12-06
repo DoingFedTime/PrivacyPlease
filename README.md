@@ -1,6 +1,16 @@
-# Privacy Please
+<p align="center"><img src="src/icons/icon128.png" width="96" alt=""></p>
+<h1 align="center">Privacy Please</h1>
+<p align="center">
+Open links to YouTube, Twitter and X, Reddit, Google Search and more on privacy-friendly front ends
+instead of the original sites.
+</p>
 
 A browser extension for Firefox and Chrome that sends links to YouTube, Twitter and X, Reddit, Google Search and a few other sites to open-source front ends instead of the original sites. Before it opens a front end it asks that front end for the same page, once, and it uses the next instance when one does not work. Apart from that it makes no requests of its own while you browse, has no telemetry and fetches no remote lists.
+
+**Documentation:** [Home](docs/wiki/Home.md), [Install](docs/wiki/Install.md),
+[Using Privacy Please](docs/wiki/Using.md), [Settings](docs/wiki/Settings.md),
+[Privacy and permissions](docs/wiki/Privacy-and-permissions.md),
+[Troubleshooting](docs/wiki/Troubleshooting.md) and [Development](docs/wiki/Development.md).
 
 ![Before and after using Privacy Please](docs/demo.gif)
 
@@ -61,7 +71,7 @@ Each front end has a built-in list of public instances. Pick another one per sit
 - Leaves the rest of a site alone: Google Maps, Drive and Mail stay on Google, YouTube's own `/redirect` link wrapper is not touched, Stack Overflow is redirected for question pages only.
 - "Open the original" in the popup sends a redirected tab back to the original address and leaves that tab alone until you close it.
 - "Check this page" in the popup opens a page that says what happens to the address of the current tab (or one you type) and why: which rule matches, whether a switch or a missing browser permission stops it, which instance is used and what the last check found about it. It also lists what it cannot know, such as which other extensions are installed. It contacts no server.
-- Custom redirects: your own site to address rules, up to 50, described above.
+- Custom redirects: your own site to address rules, up to 50, described under "Custom redirects" below.
 - Export and import settings as a file, including your custom redirects, and import the instance lists from a LibRedirect settings file. An import lists every address it adds and every instance in use that it changes, so a file from someone else cannot quietly send a site's links to a server you do not know.
 - Per site, the instance can be Auto (the one in use, until a check finds that it does not work, or a page opened through it fails twice in a row, and another instance works; then it moves to that one and stays there), Fixed (the one you pick; if it does not work when a link is opened, the next one is used for that link and your pick stays) or Random (one of the instances that served content in your last check, drawn once per browser session). New installs start on Auto. Settings from earlier versions keep what they had.
 - A link does not go to a front end that is known to be down, and one that fails when the link is opened is replaced by the next instance or by the original. How much of that the extension can see depends on one optional permission: see "Opening a front end" below.
@@ -154,6 +164,8 @@ This writes the two unpacked extensions to `build/chrome` and `build/firefox` an
 
 ## Development
 
+[Development](docs/wiki/Development.md) in the wiki pages has the layout of the repository, the build, the tests and the release steps.
+
 The code for both browsers is in `src/`; only the manifests differ and they are in `manifests/`. `core.js` holds the site table, the custom redirects and every redirect decision. Chrome turns it into declarativeNetRequest rules, Firefox answers each request from it.
 
 - `./build.sh` builds both extensions and reproducible zips. `./build.sh --release` first runs the release gate and builds nothing when the default instance of a site that ships switched on does not show its page in the latest browser reading (`tools/results/browser-<date>.json`, at most 14 days old). `dist/release-gate.txt` says whether the zips passed it. Only a package built with `--release` is for a store.
@@ -161,6 +173,12 @@ The code for both browsers is in `src/`; only the manifests differ and they are 
 - `tests/browser/run.py` runs the browser suites in headless Chromium or Firefox (see the top of that file for the requirements).
 - `node tools/check-instances.js` probes the instance lists (`--only genius.com,tenor.com` asks only those sites). Results are kept in `tools/results/`.
 - `npm run browser-check` (`node tools/browser-check.js`) makes the browser reading that the release gate needs, and is the step before a release. It reads the sites and instances from `src/js/core.js`, starts its own headless Chrome or Chromium (`--chrome <path>` or `CHROME_BIN` if it is not on the path) with a new temporary profile, opens each instance on the sample page of its site, one at a time and a second apart, in a context of its own with no cookies, and waits up to 25 seconds for the text of the real page. A bot check that the browser passes by itself reads "passes after a bot check"; one that needs a person reads "needs a person"; an error page or the home page reads "broken". It writes `tools/results/browser-<date>.json`, prints what the release gate says about it, and removes the profile. It needs the network, so run it outside the sandbox the browser tests use. What a real page of a new site says goes in `EXPECT` at the top of the file; the unit tests refuse a site that has no entry. A release goes: `npm run browser-check`, read the list of instances that do not load, move or replace them in `src/js/core.js` if a default is one of them, run the unit tests, then `./build.sh --release`.
+
+## Videos
+
+- [Announcement video](https://youtu.be/V5ad6y5sixU)
+- [Enabling and disabling sites and changing instances](https://youtu.be/fk00ZuawomI), recorded on
+  version 1.0. Options has more in it now.
 
 ## Licence
 
