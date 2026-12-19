@@ -3,6 +3,7 @@
 
   python3 tests/browser/upgrade.py --browser firefox --from live.xpi --to build/firefox [--save-fixture file.json]
   python3 tests/browser/upgrade.py --browser chromium --from <1.0.4 chrome folder> --to build/chrome
+  python3 tests/browser/upgrade.py --browser chromium --from <1.0.0 or 1.0.2 chrome folder> --to build/chrome --no-custom
 
 The old build is whatever the caller points at (the published Firefox 1.0.0 package, the 1.0.4 sources). The settings
 the new build starts from are written by that build's own options page, not made up by the test.
@@ -114,13 +115,18 @@ def chromium_104(args, ck, mock, scratch):
     time.sleep(1)
     tab.goto(tab.url)  # 1.0.4 answers the first request before its settings are loaded and shows an empty page; a reload fills it
     ck.ok(wait_for(tab, 'return document.querySelectorAll(".site-card").length >= 12'), 'old Options lists its sites')
-    tab.click('.add-custom-btn[data-site="medium.com"]')
-    tab.fill('.add-custom-btn[data-site="medium.com"] + div .custom-instance-input', 'https://my.scribe.example')
-    tab.click('.custom-add-btn[data-site="medium.com"]')
-    tab.eval('document.getElementById("instance-medium.com").value = "https://my.scribe.example"; document.getElementById("instance-medium.com").dispatchEvent(new Event("change"))')
+    if not args.no_custom:
+        tab.click('.add-custom-btn[data-site="medium.com"]')
+        tab.fill('.add-custom-btn[data-site="medium.com"] + div .custom-instance-input', 'https://my.scribe.example')
+        tab.click('.custom-add-btn[data-site="medium.com"]')
+        tab.eval('document.getElementById("instance-medium.com").value = "https://my.scribe.example"; document.getElementById("instance-medium.com").dispatchEvent(new Event("change"))')
     set_toggle(tab, 'youtube.com', False)
     chosen = {}
-    for site, url in [('reddit.com', 'https://safereddit.com'), ('google.com', 'https://search.disroot.org'), ('twitter.com', 'https://nitter.poast.org')]:
+    # 1.0.4 offers these; 1.0.0 and 1.0.2 have shorter lists, so there the test picks the last instance each old page offers
+    picks = [('reddit.com', 'https://safereddit.com'), ('google.com', 'https://search.disroot.org'), ('twitter.com', 'https://nitter.poast.org')]
+    if args.no_custom:
+        picks = [(site, options_urls(tab, site)[-1]) for site, _ in picks]
+    for site, url in picks:
         if choose(tab, site, url):
             chosen[site] = url
     ck.ok(len(chosen) == 3, f'the old page offers every instance the test picks ({sorted(chosen)})')
@@ -145,14 +151,17 @@ def chromium_104(args, ck, mock, scratch):
     sites = state['sites']
     ck.eq(sites['youtube.com']['enabled'], False, 'YouTube stays off')
     ck.eq(sites['youtube.com']['preferredInstance'], sites['youtube.com']['instances'][0], 'YouTube was on the old default, so it follows the new one')
+    # Chrome 1.0.0 and 1.0.2 had no Google Translate or Stack Overflow yet, so only YouTube Music was on and is switched off
+    off = ['YouTube Music'] if args.no_custom else ['YouTube Music', 'Google Translate', 'Stack Overflow']
     ck.eq([k for k in ('music.youtube.com', 'translate.google.com', 'stackoverflow.com') if sites[k]['enabled']], [], 'the sites with no public instance were on and are off now')
-    ck.eq(state['notice']['switchedOff'], ['YouTube Music', 'Google Translate', 'Stack Overflow'], 'the note says which three were switched off')
+    ck.eq(state['notice']['switchedOff'], off, f'the note says which {len(off)} were switched off')
     for site, url in chosen.items():
         kept = url in sites[site]['instances']
         want = url if kept else sites[site]['instances'][0]
         ck.eq(sites[site]['preferredInstance'], want, f'{site}: chosen instance {"kept" if kept else "replaced by the new default"}')
-    ck.eq(sites['medium.com']['customInstances'], ['https://my.scribe.example'], 'custom instance kept')
-    ck.eq(sites['medium.com']['preferredInstance'], 'https://my.scribe.example', 'custom instance still the chosen one')
+    if not args.no_custom:
+        ck.eq(sites['medium.com']['customInstances'], ['https://my.scribe.example'], 'custom instance kept')
+        ck.eq(sites['medium.com']['preferredInstance'], 'https://my.scribe.example', 'custom instance still the chosen one')
     return new, tab, state
 
 
@@ -162,6 +171,7 @@ def main():
     ap.add_argument('--from', dest='old', required=True)
     ap.add_argument('--to', dest='new', required=True)
     ap.add_argument('--save-fixture')
+    ap.add_argument('--no-custom', action='store_true', help='Chromium: the old build has no way to add an instance of one\'s own (1.0.0 and 1.0.2), so the test adds none')
     ap.add_argument('--extra', nargs='*', default=['notice'], help='extra checks to run on the upgraded profile (module names in suites/)')
     args = ap.parse_args()
     scratch = os.environ.get('TMPDIR') or tempfile.gettempdir()

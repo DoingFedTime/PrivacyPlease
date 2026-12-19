@@ -192,6 +192,37 @@ test('Chrome 1.0.x: its own defaults count as never touched, a typed-in address 
   assert.equal(refresh({ 'google.com': { preferredInstance: 'https://searx.be' } }).settings.siteSettings['google.com'].preferredInstance, 'https://paulgo.io');
 });
 
+test('Chrome 1.0.2: an instance that its menu offered and that is gone is replaced and recorded, not kept as an address of the person\'s own', () => {
+  const saved = (key, url) => ({ extensionEnabled: true, siteSettings: { [key]: { enabled: true, preferredInstance: url, instances: [url], customInstances: [] } } });
+  for (const [key, url, label] of [['youtube.com', 'https://vid.puffyan.us', 'YouTube'], ['youtube.com', 'https://invidious.projectsegfau.lt', 'YouTube'],
+    ['google.com', 'https://duckduckgo.com', 'Google Search'], ['google.com', 'https://search.brave.com', 'Google Search'], ['twitter.com', 'https://nitter.lacontrevoie.fr', 'Twitter'],
+    ['medium.com', 'https://libmedium.batsense.net', 'Medium']]) {
+    const r = M.fromLegacy(saved(key, url), 'chrome');
+    const cfg = r.settings.siteSettings[key];
+    assert.deepEqual(cfg.customInstances, [], url + ' is not an address of their own');
+    assert.equal(cfg.preferredInstance, fresh(key), url + ' follows the new default');
+    assert.ok(r.replaced.some((x) => x.label === label && x.from === url), url + ' is recorded as replaced');
+  }
+  const typed = M.fromLegacy(saved('google.com', 'https://search.mine.example'), 'chrome');
+  assert.deepEqual(typed.settings.siteSettings['google.com'].customInstances, ['https://search.mine.example'], 'an address typed in is still kept');
+});
+
+test('Chrome 1.0.2 (the version on the store): its YouTube Music default beatbump.ml counts as never touched, so the site is switched off like on 1.0.4', () => {
+  const saved = (music) => ({
+    extensionEnabled: true,
+    siteSettings: {
+      'youtube.com': { enabled: true, preferredInstance: 'https://yewtu.be', instances: ['https://yewtu.be'], customInstances: [] },
+      'music.youtube.com': { enabled: true, preferredInstance: music, instances: [music, 'https://music.youtube.com'], customInstances: [] }
+    }
+  });
+  const untouched = M.fromLegacy(saved('https://beatbump.ml'), 'chrome');
+  assert.equal(untouched.settings.siteSettings['music.youtube.com'].enabled, false);
+  assert.deepEqual(untouched.switchedOff, ['YouTube Music']);
+  assert.equal(untouched.settings.siteSettings['music.youtube.com'].preferredInstance, fresh('music.youtube.com'));
+  const picked = M.fromLegacy(saved('https://music.youtube.com'), 'chrome');
+  assert.equal(picked.settings.siteSettings['music.youtube.com'].enabled, true, 'another choice counts as set up');
+});
+
 test('1.0.x with the master switch off: the sites are still switched off, and nothing is reported as switched off', () => {
   const r = M.fromLegacy({ extensionEnabled: false, redirectSettings: { 'translate.google.com': { enabled: true, preferredInstance: 'https://lingva.ml' } } }, 'firefox');
   assert.equal(r.settings.siteSettings['translate.google.com'].enabled, false);

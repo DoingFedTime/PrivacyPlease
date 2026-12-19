@@ -43,7 +43,16 @@
     'https://simplytranslate.org', 'https://st.adast.dk', 'https://tb.opnxng.com', 'https://teddit.ggc-project.de',
     'https://teddit.net', 'https://tok.adminforge.de', 'https://tok.artemislena.eu',
     'https://translate.plausibility.cloud', 'https://translate.projectsegfau.lt', 'https://tumblr.nerdvpn.de',
-    'https://xcancel.com', 'https://yewtu.be'
+    'https://xcancel.com', 'https://yewtu.be',
+    // Offered by Chrome 1.0.0 to 1.0.4 and by the 1.0.x sources on GitHub, and not in the lists above
+    'https://bibliogram.art', 'https://duckduckgo.com', 'https://invidious.io', 'https://invidious.projectsegfau.lt',
+    'https://libmedium.batsense.net', 'https://libreddit.projectsegfau.lt', 'https://libremdb.pussthecat.org',
+    'https://nitter.lacontrevoie.fr', 'https://proxitok.pabloferreiro.es', 'https://proxitok.privacy.com.de',
+    'https://quetre.tokhmi.xyz', 'https://r.darrennathanael.com', 'https://red.artemislena.eu', 'https://red.ngn.tf',
+    'https://reddit.owo.si', 'https://redlib.baczek.me', 'https://redlib.ducks.party', 'https://redlib.kittywi.re',
+    'https://redlib.nadeko.net', 'https://redlib.privacy.com.de', 'https://redlib.private.coffee', 'https://redlib.r4fo.com',
+    'https://redlib.seasi.dev', 'https://scribe.r4fo.com', 'https://search.brave.com', 'https://tiktok.wpme.pl',
+    'https://tok.habedieeh.re', 'https://vid.puffyan.us'
   ]);
 
   // Services that 1.0.x redirected and that have no working privacy front end now. Chrome 1.0.x never offered Facebook.
@@ -64,7 +73,9 @@
   // The instance each earlier version used for a site until somebody chose another one, for the sites whose default changed or
   // that now ship switched off. A stored choice that equals it is what the person was given, not what they picked: a version
   // saves every site's choice when anything is saved, so the two look the same in storage. `current` is the 1.1.x builds that
-  // kept their settings in storage.local; `firefox` is 1.0.x on Firefox (its own defaults), `chrome` is 1.0.x on Chrome.
+  // kept their settings in storage.local; `firefox` is 1.0.x on Firefox (its own defaults), `chrome` is 1.0.x on Chrome. A site whose
+  // default changed between 1.0.x builds lists each of them (an array): Chrome 1.0.2, the one on the store, gave YouTube Music
+  // beatbump.ml, and 1.0.4 beatbump.io.
   const DEFAULTS_BEFORE = {
     current: {
       'youtube.com': 'https://yewtu.be', 'music.youtube.com': 'https://beatbump.io', 'reddit.com': 'https://redlib.thepixora.com',
@@ -75,7 +86,7 @@
       'youtube.com': 'https://yewtu.be', 'music.youtube.com': 'https://beatbump.ml', 'translate.google.com': 'https://lingva.ml'
     },
     chrome: {
-      'youtube.com': 'https://yewtu.be', 'music.youtube.com': 'https://beatbump.io', 'translate.google.com': 'https://lingva.ml',
+      'youtube.com': 'https://yewtu.be', 'music.youtube.com': ['https://beatbump.ml', 'https://beatbump.io'], 'translate.google.com': 'https://lingva.ml',
       'stackoverflow.com': 'https://code.whatever.social'
     }
   };
@@ -100,8 +111,9 @@
       if (!isObject(prev)) continue;
       const cfg = settings.siteSettings[site.key];
       const asked = PP.normalizeInstance(prev.preferredInstance);
-      const given = !asked || asked === before[site.key];
-      if (asked && asked === before[site.key] && cfg.preferredInstance === asked && !cfg.deadInstances.includes(site.instances[0])) cfg.preferredInstance = site.instances[0];
+      const was = [].concat(before[site.key] || []);
+      const given = !asked || was.includes(asked);
+      if (asked && was.includes(asked) && cfg.preferredInstance === asked && !cfg.deadInstances.includes(site.instances[0])) cfg.preferredInstance = site.instances[0];
       if (asked && asked !== cfg.preferredInstance) replaced.push({ label: site.label, from: asked, to: cfg.preferredInstance });
       if (site.noPublicInstance && prev.enabled === true && given && !cfg.customInstances.length && !cfg.deadInstances.length && (prev.mode === undefined || prev.mode === 'fixed')) {
         cfg.enabled = false;

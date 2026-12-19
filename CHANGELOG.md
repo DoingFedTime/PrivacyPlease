@@ -36,6 +36,11 @@ Earlier releases: see `store-assets/release-notes.txt`.
 
 - Instances that a reading in a browser on 2026-12-19 found gone or refusing: `tabs.adast.dk` (it was the Ultimate Guitar default, and its address no longer resolves), `redlib.thepixora.com` (the same), `redlib.catsarch.com` (Reddit refuses it, so its page is an error), `searx.tsmdt.de` (its search page shows no results) and `inv.nadeko.net` (behind a check of its own, and after that an Invidious error page for the sample video). Ultimate Guitar now starts on `tabs.utilibre.org`, and Imgur on `rimgo.catsarch.com`: `rimgo.reallyaweso.me` did not answer a browser in three readings in a row and is last in the list.
 
+### Fixed
+
+- Updating from Chrome 1.0.2, the version on the store: YouTube Music, whose default there was `beatbump.ml`, now counts as never touched and is switched off with the note, like on 1.0.4. Before, it stayed on and was moved to an instance that shows a bot check.
+- Updating from Chrome 1.0.x: an instance the old menu offered that is gone now (`vid.puffyan.us`, `duckduckgo.com`, `search.brave.com` and 25 more that the 1.0.x lists held) is replaced by the new default and named in the note. Before, it was kept as an address of the person's own, because only the lists of 1.0.4 were known.
+
 ### Permissions
 
 - Chrome's `use_dynamic_url` for the web accessible page was tried to hide the extension from web pages and is not used. It works within a session (the `failover` and `redirects` suites pass with it), but the address changes with every browser session while the redirect rules the browser keeps still hold the last one, so a link opened before the worker rewrites them would be sent to a dead address (measured: the address of the first session opens a blank page in the second). Firefox already gives every profile a random address.
@@ -48,5 +53,6 @@ Earlier releases: see `store-assets/release-notes.txt`.
 - Unit tests for parsing, validation, the overlap and loop checks, both browsers' rules, export and import, and the background.
 - Unit tests for the order of instances, the memory of what failed, how a probe is judged, the page's address, the background's part and the release gate. A browser suite (`failover`) with a dead, a slow, a bot-check, an error-answering and a looping instance, all instances dead, a Fixed pick that is dead, and the popup, in both browsers and with access to the front ends allowed and not.
 - A browser suite for custom redirects in both browsers, and a headed Chromium mode that answers the real permission prompt.
+- The update test takes `--no-custom` for Chrome 1.0.2, which has no way to add an address of one's own.
 - A browser suite (`setup`) for the setup page and the permission requests behind its buttons, and a check in the update test (`notice`) of the popup note after a real update.
 - Unit tests for the back-off (blips, repeated failures, recovery, every instance in back-off) and for when the setup page and the popup note appear.
