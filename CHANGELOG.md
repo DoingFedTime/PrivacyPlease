@@ -53,6 +53,6 @@ Earlier releases: see `store-assets/release-notes.txt`.
 - Unit tests for parsing, validation, the overlap and loop checks, both browsers' rules, export and import, and the background.
 - Unit tests for the order of instances, the memory of what failed, how a probe is judged, the page's address, the background's part and the release gate. A browser suite (`failover`) with a dead, a slow, a bot-check, an error-answering and a looping instance, all instances dead, a Fixed pick that is dead, and the popup, in both browsers and with access to the front ends allowed and not.
 - A browser suite for custom redirects in both browsers, and a headed Chromium mode that answers the real permission prompt.
-- The update test takes `--no-custom` for Chrome 1.0.2, which has no way to add an address of one's own.
+- A browser suite (`customfailover`) for custom redirects whose target is dead, slow or answers with an error, and for the update test with Chrome 1.0.2 (`--no-custom`).
 - A browser suite (`setup`) for the setup page and the permission requests behind its buttons, and a check in the update test (`notice`) of the popup note after a real update.
 - Unit tests for the back-off (blips, repeated failures, recovery, every instance in back-off) and for when the setup page and the popup note appear.
