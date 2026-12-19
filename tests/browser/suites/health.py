@@ -65,7 +65,7 @@ def run(drv, mock, ck):
     c.auto_grant(drv)
     opts = c.options(drv)
     yt = opts.eval('return PP.SITES.find((s) => s.key === "youtube.com").instances')
-    a, b, cc, d, e = yt
+    a, b, cc, d = yt
     patterns = view(opts)['sites']['youtube.com']['checkPatterns']
     ck.eq(sorted(patterns), sorted(u + '/*' for u in yt), 'the card knows which servers a check needs')
     granted = opts.eval(f'return await (globalThis.browser || chrome).permissions.contains({{ origins: {json.dumps(patterns)} }})')
@@ -89,7 +89,7 @@ def run(drv, mock, ck):
         press_check(opts, site_button('youtube.com'))
         shown = c.wait_for(opts, 'return /not granted/.test(document.getElementById("message").textContent)', 15)
         ck.ok(shown, 'a click asks, and a refusal is reported: ' + opts.eval('return document.getElementById("message").textContent'))
-        ck.eq([sorted(o) for o in opts.eval('return window.__asked')], [sorted(patterns)], 'it asked for the five servers of the site and no others')
+        ck.eq([sorted(o) for o in opts.eval('return window.__asked')], [sorted(patterns)], f'it asked for the {len(patterns)} servers of the site and no others')
         time.sleep(2)
         ck.eq(mock.hosts(drv.vendor_domains), [], 'no server was contacted')
         ck.eq(opts.count('.health-badge.up, .health-badge.down, .health-badge.warn'), 0, 'and no result is shown')
@@ -109,7 +109,6 @@ def run(drv, mock, ck):
     mock.behave(host_of(b), status(502, '502 Bad Gateway'))
     mock.behave(host_of(cc), challenge())
     mock.behave(host_of(d), status(530, 'Error 1016 Origin DNS error | Cloudflare'))
-    mock.behave(host_of(e), status(502, '502 Bad Gateway'))
 
     ck.section('One site: home page and one sample page, a second apart, nothing else')
     mock.clear()
@@ -118,15 +117,15 @@ def run(drv, mock, ck):
     ck.ok(wait_done(opts), 'the page reports the result')
     took = time.time() - t0
     reqs = instance_requests(mock, drv)
-    ck.eq(sorted({r['host'] for r in reqs}), sorted(host_of(u) for u in yt), 'only the five YouTube instances were contacted')
+    ck.eq(sorted({r['host'] for r in reqs}), sorted(host_of(u) for u in yt), 'only the YouTube instances were contacted')
     ck.eq(sorted((r['host'], r['path']) for r in reqs),
-          sorted([(host_of(a), '/'), (host_of(a), SAMPLE), (host_of(b), '/'), (host_of(cc), '/'), (host_of(d), '/'), (host_of(e), '/')]),
+          sorted([(host_of(a), '/'), (host_of(a), SAMPLE), (host_of(b), '/'), (host_of(cc), '/'), (host_of(d), '/')]),
           'the home page of each, and the sample page only of the one that served content')
     ck.ok(all(r['method'] == 'GET' for r in reqs), 'plain GET requests')
     times = sorted(r['t'] for r in reqs)
     gaps = [round(y - x, 2) for x, y in zip(times, times[1:])]
     ck.ok(all(g >= 0.85 for g in gaps), f'one request a second (gaps seen by the server: {gaps})')
-    ck.ok(took >= 5 * 0.85, f'the check took {took:.1f} s for six requests')
+    ck.ok(took >= 4 * 0.85, f'the check took {took:.1f} s for five requests')
 
     ck.section('The result says what each instance is')
     h = view(opts)['health']
