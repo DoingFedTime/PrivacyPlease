@@ -70,7 +70,10 @@ h1 {
   gap: 8px;
 }
 
-button {
+button, a.button {
+  display: inline-block;
+  box-sizing: border-box;
+  text-decoration: none;
   min-width: 24px;
   min-height: 24px;
   padding: 8px 14px;
@@ -82,11 +85,11 @@ button {
   font-size: 14px;
 }
 
-button:hover {
+button:hover, a.button:hover {
   background-color: #1f618d;
 }
 
-button:focus-visible {
+button:focus-visible, a.button:focus-visible {
   outline: 2px solid #1f618d;
   outline-offset: 2px;
 }

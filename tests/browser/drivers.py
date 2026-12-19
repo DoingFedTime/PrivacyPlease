@@ -151,6 +151,10 @@ class ChromiumDriver:
         self.ext_id = sw.url.split('/')[2]
         self.origin = f'chrome-extension://{self.ext_id}'
 
+    def on_every_page(self, js):
+        """Runs `js` at the start of every page that opens from now on, in every tab (a test stand-in for a part of the browser that cannot be made to fail)."""
+        self.ctx.add_init_script(script=js)
+
     def tab(self, url=None):
         t = ChromiumTab(self, self.ctx.new_page())
         if url:

@@ -69,6 +69,24 @@ def wait_state(tab, state, seconds=8):
     return last
 
 
+def exits_of(tab):
+    """The ways out that the page shows when it cannot do its job."""
+    try:
+        return tab.eval('''const shown = (id) => !document.getElementById(id).hidden;
+          return { box: shown('exits'), original: shown('exit-original'), href: document.getElementById('exit-original').getAttribute('href'),
+                   back: shown('exit-back'), fresh: shown('exit-new'), text: document.getElementById('problem').textContent };''')
+    except Exception:  # the tab moved on while the page was asked
+        return None
+
+
+# What a page of the extension sees when the background does not answer (the stand-in is on only while the test has set the flag): the tab of
+# an extension that was updated or reloaded while a page waited, or a background that failed. Only the page that opens a front end is touched.
+BREAK_BACKGROUND = '''if (location.pathname.endsWith('/html/go.html') && localStorage.getItem('ppTestBreak') === '1') {
+  const api = globalThis.browser || globalThis.chrome;
+  api.runtime.sendMessage = () => Promise.reject(new Error('Could not establish connection. Receiving end does not exist.'));
+}'''
+
+
 def open_tab(drv, opts, url):
     """A tab opened the way a link opens one, with the id the popup needs."""
     tab_id = opts.eval(f'return (await (globalThis.browser || chrome).tabs.create({{ url: {json.dumps(url)} }})).id')
@@ -116,13 +134,57 @@ def run(drv, mock, ck):
     nothing.pause(0.5)
     got = state_of(nothing)
     ck.ok(got and got['state'] == 'problem', 'opened without an address it says so and goes nowhere: ' + json.dumps(got))
+    got = exits_of(nothing)
+    ck.ok(got and got['box'] and got['back'] and got['fresh'] and not got['original'], 'with no address it offers the previous page and a new tab, and no link to an original: ' + json.dumps(got))
+    ck.ok(bool(got) and 'does not know where this link was meant to go' in got['text'], 'and says why: ' + json.dumps(got))
     nothing.close()
     for hostile in ('javascript:alert(1)', 'https://example.org/', 'chrome-extension://abc/x.html', 'file:///etc/passwd'):
         tab = drv.tab(drv.origin + '/html/go.html?o=' + hostile)
         tab.pause(0.8)
         got = state_of(tab)
         ck.ok(got and got['state'] == 'problem' and tab.url.startswith(drv.origin), f'an address that is not one of a listed site is not opened from there: {hostile}')
+        got = exits_of(tab)
+        ck.ok(got and got['box'] and got['back'] and got['fresh'] and not got['original'], f'it offers the previous page and a new tab instead: {hostile}')
+        if hostile == 'https://example.org/':
+            tab.pause(4.2)
+            ck.ok(tab.url.startswith(drv.origin), 'and nothing moves the tab by itself')
         tab.close()
+
+    ck.section('The page cannot do its job: it always shows a way out')
+    framed = opts.eval('''const f = document.createElement('iframe');
+      f.src = __SRC__; document.body.appendChild(f);
+      await new Promise((resolve) => { f.onload = resolve; });
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const d = f.contentDocument; const shown = (id) => !d.getElementById(id).hidden;
+      const out = { state: d.body.dataset.state, box: shown('exits'), original: shown('exit-original'), fresh: shown('exit-new'), text: d.getElementById('problem').textContent };
+      f.remove(); return out;'''.replace('__SRC__', json.dumps('../html/go.html?o=' + YT)))
+    ck.ok(framed['state'] == 'problem' and framed['box'] and framed['fresh'] and not framed['original'], 'inside another page it does not run and offers a new tab, not the original: ' + json.dumps(framed))
+    if not hasattr(drv, 'on_every_page'):
+        # Firefox does not run a script of the test in an extension page, so nothing can make the background fail from outside there; the
+        # same states are run against a stand-in for the page in tests/unit/go-page.test.js
+        print('  note: this browser cannot be made to lose its background from a test; the states that need that are in tests/unit/go-page.test.js')
+    else:
+        drv.on_every_page(BREAK_BACKGROUND)
+        opts.eval("localStorage.setItem('ppTestBreak', '1'); return true")
+        tab = drv.tab()
+        try:
+            tab.goto(YT)
+        except Exception:
+            pass
+        end = time.time() + 20
+        got = None
+        while time.time() < end:
+            got = exits_of(tab)
+            if got and 'not opened again by itself' in got['text']:
+                break
+            tab.pause(0.3)
+        ck.ok(got and got['box'] and got['original'] and got['href'] == YT, 'the background does not answer: the link to the original is on the screen: ' + json.dumps(got))
+        got = got or {'text': '', 'back': False, 'fresh': False}
+        ck.ok('could not look up' in got['text'], 'with the reason: ' + got['text'])
+        ck.ok('not opened again by itself' in got['text'], 'the tab went to the original by itself once, the browser sent it back, and it stays: ' + got['text'])
+        ck.ok(got['back'] and got['fresh'], 'and then the previous page and a new tab are offered too')
+        tab.close()
+        opts.eval("localStorage.removeItem('ppTestBreak'); return true")
 
     def part(tier):
         reset(opts, mock)

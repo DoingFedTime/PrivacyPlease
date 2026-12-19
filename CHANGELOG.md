@@ -29,6 +29,8 @@ Earlier releases: see `store-assets/release-notes.txt`.
 - `tools/check-instances.js --only <site key,...>` asks only some sites.
 - Wiki pages in `docs/wiki/` (what it is, install, use, settings, privacy and permissions, troubleshooting, development). The README opens with the icon and links to them, and links to the two videos again.
 
+- The page that opens a front end always shows a way out when it cannot do its job (the extension does not answer it, it was opened with no address or with an address that is not one of a listed site, or it sits inside another page). With the original address known and one of a listed site, the link "Open the original now" is on the screen at once and the tab goes there by itself after a few seconds; if the browser sends the tab straight back, it is not sent again by itself. Without a known original address it says why and offers the previous page and a new tab.
+
 ### Removed
 
 - `twitch.sudovanilla.org` from the Twitch instances: a browser check found it broken.
