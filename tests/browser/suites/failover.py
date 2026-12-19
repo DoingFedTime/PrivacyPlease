@@ -295,7 +295,7 @@ def run(drv, mock, ck):
         ck.eq(tab.url, YT, 'and stays there, with no loop')
         ck.eq(len(page_hits(mock, drv, 'www.youtube.com')), 1, 'YouTube was asked once')
         # Firefox asks a connection that was dropped again, so a count is not exact there
-        ck.eq([len(page_hits(mock, drv, host_of(u))) > 0 for u in yt], [True] * 5, 'all five were asked (each failure is quick, so the twelve seconds were not used up), by the extension only')
+        ck.eq([len(page_hits(mock, drv, host_of(u))) > 0 for u in yt], [True] * len(yt), 'all of them were asked (each failure is quick, so the twelve seconds were not used up), by the extension only')
         h = stored_health(opts)
         ck.ok(all((h.get(u) or {}).get('fails') == 1 for u in yt), 'each is remembered as down once, with its own short back-off, and none as down for longer because the others failed too')
         mock.clear()

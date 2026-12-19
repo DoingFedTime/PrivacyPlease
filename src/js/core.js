@@ -92,7 +92,7 @@
       hosts: ['youtube.com', 'www.youtube.com', 'm.youtube.com'],
       track: '^https?://(?:www\\.|m\\.)?youtube\\.com/',
       trackParams: ['si', 'feature', 'pp'],
-      instances: ['https://invidious.tiekoetter.com', 'https://inv.nadeko.net', 'https://yewtu.be', 'https://yt.chocolatemoo53.com', 'https://invidious.nerdvpn.de'],
+      instances: ['https://invidious.tiekoetter.com', 'https://yewtu.be', 'https://yt.chocolatemoo53.com', 'https://invidious.nerdvpn.de'],
       rules: [
         // YouTube's own "you are leaving YouTube" link wrapper has no Invidious equivalent.
         { allow: true, regex: '^https?://(?:www\\.|m\\.)?youtube\\.com/redirect(?:[/?#].*)?$' },
@@ -134,8 +134,7 @@
       track: '^https?://(?:www\\.|old\\.|new\\.|np\\.)?reddit\\.com/',
       trackParams: ['share_id', 'ref', 'ref_source', 'rdt', 'correlation_id'],
       instances: ['https://redlib.zanity.net', 'https://redlib.reallyaweso.me', 'https://redlib.hbubli.cc', 'https://redlib.utilibre.org',
-        'https://safereddit.com', 'https://red.artemislena.eu', 'https://redlib.catsarch.com', 'https://redlib.privadency.com',
-        'https://redlib.thepixora.com'],
+        'https://safereddit.com', 'https://red.artemislena.eu', 'https://redlib.privadency.com'],
       rules: [{ regex: '^https?://(?:www\\.|old\\.|new\\.|np\\.)?reddit\\.com(/.*)$', to: '{I}\\1' }]
     },
     {
@@ -156,7 +155,7 @@
       trackTail: '\\?',
       trackParams: [],
       instances: ['https://paulgo.io', 'https://sear.lurx.net', 'https://search.unredacted.org', 'https://search.inetol.net',
-        'https://searx.tsmdt.de', 'https://search.einfachzocken.eu', 'https://search.rhscz.eu', 'https://search.disroot.org', 'https://searx.be'],
+        'https://search.einfachzocken.eu', 'https://search.rhscz.eu', 'https://search.disroot.org', 'https://searx.be'],
       // Searches only. Maps, Drive, Mail, the home page and everything else stay on Google.
       rules: [{ regex: '^https?://(?:www\\.)?google\\.com/search\\?(?:[^#]*&)?q=([^&#]*)[^#]*', to: '{I}/search?q=\\1' }]
     },
@@ -175,7 +174,7 @@
       hosts: ['imgur.com', 'www.imgur.com'],
       track: '^https?://(?:www\\.)?imgur\\.com/',
       trackParams: [],
-      instances: ['https://rimgo.reallyaweso.me', 'https://rimgo.catsarch.com', 'https://rimgo.canine.tools', 'https://r.opnxng.com', 'https://imgur.artemislena.eu'],
+      instances: ['https://rimgo.catsarch.com', 'https://rimgo.canine.tools', 'https://r.opnxng.com', 'https://imgur.artemislena.eu', 'https://rimgo.reallyaweso.me'],
       rules: [{ regex: '^https?://(?:www\\.)?imgur\\.com(/.*)$', to: '{I}\\1' }]
     },
     {
@@ -267,7 +266,7 @@
       optional: true,
       track: '^https?://(?:www\\.|tabs\\.)?ultimate-guitar\\.com/',
       trackParams: [],
-      instances: ['https://tabs.adast.dk', 'https://freetar.habedieeh.re', 'https://tabs.utilibre.org', 'https://freetar.de'],
+      instances: ['https://tabs.utilibre.org', 'https://freetar.habedieeh.re', 'https://freetar.de'],
       // Chords, tabs, bass, drums and ukulele pages; Pro, Power and Official tabs, videos and the rest stay on Ultimate Guitar.
       rules: [
         { regex: '^https?://(?:www\\.|tabs\\.)?ultimate-guitar\\.com(/tab/[^/?#]+/[^/?#]+-(?:chords|tabs|bass|drums|ukulele)-[0-9]+)/?(?:[?#].*)?$', to: '{I}\\1' },

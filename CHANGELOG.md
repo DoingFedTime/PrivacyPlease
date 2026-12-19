@@ -34,6 +34,8 @@ Earlier releases: see `store-assets/release-notes.txt`.
 - `twitch.sudovanilla.org` from the Twitch instances: a browser check found it broken.
 - The scripts for the promo video (`media/`) and the first instance reading (`tools/results/instances-2026-11-24.json`, replaced by the one from 2026-12-02): nothing built, tested or documented used them.
 
+- Instances that a reading in a browser on 2026-12-19 found gone or refusing: `tabs.adast.dk` (it was the Ultimate Guitar default, and its address no longer resolves), `redlib.thepixora.com` (the same), `redlib.catsarch.com` (Reddit refuses it, so its page is an error), `searx.tsmdt.de` (its search page shows no results) and `inv.nadeko.net` (behind a check of its own, and after that an Invidious error page for the sample video). Ultimate Guitar now starts on `tabs.utilibre.org`, and Imgur on `rimgo.catsarch.com`: `rimgo.reallyaweso.me` did not answer a browser in three readings in a row and is last in the list.
+
 ### Permissions
 
 - Chrome's `use_dynamic_url` for the web accessible page was tried to hide the extension from web pages and is not used. It works within a session (the `failover` and `redirects` suites pass with it), but the address changes with every browser session while the redirect rules the browser keeps still hold the last one, so a link opened before the worker rewrites them would be sent to a dead address (measured: the address of the first session opens a blank page in the second). Firefox already gives every profile a random address.

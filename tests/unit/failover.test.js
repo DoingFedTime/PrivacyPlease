@@ -88,18 +88,18 @@ test('the instance in use is tried first, then those that served content, then t
   const s = defaults();
   const health = { [YT[1]]: entry('content'), [YT[3]]: entry('challenge', NOW, { auto: true }) };
   const { order } = F.order(site('youtube.com'), cfgOf(s), health, NOW);
-  assert.deepEqual(order, [YT[0], YT[1], YT[3], YT[2], YT[4]]);
+  assert.deepEqual(order, [YT[0], YT[1], YT[3], YT[2]]);
 });
 
 test('an instance that failed a moment ago is tried after the others, not left out, and is in its normal place once its back-off is over', () => {
   const s = defaults();
   const health = { [YT[0]]: use('down', NOW - 10000, { fails: 1 }), [YT[2]]: entry('down', NOW - 5000, { fails: 1 }) };
   const first = F.order(site('youtube.com'), cfgOf(s), health, NOW);
-  assert.deepEqual(first.order, [YT[1], YT[3], YT[4], YT[0], YT[2]], 'the one whose back-off ends first comes first of the late ones');
+  assert.deepEqual(first.order, [YT[1], YT[3], YT[0], YT[2]], 'the one whose back-off ends first comes first of the late ones');
   assert.deepEqual(first.left, [YT[0], YT[2]]);
   const later = F.order(site('youtube.com'), cfgOf(s), health, NOW + 40000);
   assert.deepEqual(later.left, []);
-  assert.deepEqual(later.order, [YT[0], YT[1], YT[3], YT[4], YT[2]], 'the chosen one is first again; the other that failed, known to have failed, after the unknown ones');
+  assert.deepEqual(later.order, [YT[0], YT[1], YT[3], YT[2]], 'the chosen one is first again; the other that failed, known to have failed, after the unknown ones');
 });
 
 test('the back-off of one instance grows with every failure in a row, 30 seconds, 2 minutes, 8 minutes, then half an hour at most', () => {
@@ -175,11 +175,11 @@ test('a Fixed pick that is not known to fail is first even when others are known
   const { order } = F.order(site('youtube.com'), cfgOf(s), health, NOW);
   assert.equal(order[0], YT[2]);
   assert.ok(!order.includes(YT[1]));
-  assert.deepEqual(order, [YT[2], YT[0], YT[3], YT[4]]);
+  assert.deepEqual(order, [YT[2], YT[0], YT[3]]);
 });
 
 test('"try another" leaves the instances it names out', () => {
-  assert.deepEqual(F.order(site('youtube.com'), cfgOf(defaults()), {}, NOW, [YT[0], YT[1]]).order, [YT[2], YT[3], YT[4]]);
+  assert.deepEqual(F.order(site('youtube.com'), cfgOf(defaults()), {}, NOW, [YT[0], YT[1]]).order, [YT[2], YT[3]]);
 });
 
 test('an instance the user added comes after the built-in ones that are not known to fail', () => {
@@ -207,7 +207,7 @@ test('the plan puts an instance that failed a moment ago last, says so, and stil
   const s = defaults();
   const plan = F.plan(VIDEO, s, activeOf(s), { [YT[0]]: use('down', NOW - 12000, { fails: 1 }) }, NOW);
   assert.equal(plan.candidates[0].instance, YT[1]);
-  assert.deepEqual(plan.candidates.map((c) => [c.instance, c.late]), [[YT[1], false], [YT[2], false], [YT[3], false], [YT[4], false], [YT[0], true]]);
+  assert.deepEqual(plan.candidates.map((c) => [c.instance, c.late]), [[YT[1], false], [YT[2], false], [YT[3], false], [YT[0], true]]);
   assert.deepEqual(plan.left, [{ instance: YT[0], state: 'down', reason: 'r', ago: 12 }]);
 });
 
@@ -220,7 +220,7 @@ test('a short outage of every instance does not leave a site with nothing to try
   assert.ok(plan.candidates.every((c) => c.late && !c.fresh));
   const hard = {};
   YT.forEach((u) => { hard[u] = use('down', NOW - 1000, { fails: 4 }); });
-  assert.equal(F.plan(VIDEO, s, activeOf(s), hard, NOW).candidates.length, 5, 'even half an hour of back-off each does not keep the original from being the last thing tried');
+  assert.equal(F.plan(VIDEO, s, activeOf(s), hard, NOW).candidates.length, YT.length, 'even half an hour of back-off each does not keep the original from being the last thing tried');
   assert.equal(F.plan(VIDEO, s, activeOf(s), {}, NOW, { skip: YT }).candidates.length, 0, 'only instances the person turned down are left out');
 });
 
@@ -228,7 +228,7 @@ test('an instance that answered a moment ago and failed since is not opened at o
   const s = defaults();
   const plan = F.plan(VIDEO, s, activeOf(s), { [YT[0]]: use('down', NOW - 5000, { fails: 1 }) }, NOW, { fresh: { [YT[0]]: NOW - 60000, [YT[1]]: NOW - 60000 } });
   assert.deepEqual(plan.candidates.slice(0, 2).map((c) => [c.instance, c.fresh]), [[YT[1], true], [YT[2], false]]);
-  assert.equal(plan.candidates[4].fresh, false);
+  assert.equal(plan.candidates[3].fresh, false);
 });
 
 test('a link of more than 8 KB goes to the first instance without being probed, so a web page cannot use it to make an instance look broken', () => {
@@ -239,13 +239,13 @@ test('a link of more than 8 KB goes to the first instance without being probed, 
   assert.ok(plan.candidates[0].to.startsWith(YT[0] + '/watch?v=abc123'));
   const back = F.plan(long, s, activeOf(s), { [YT[0]]: use('down', NOW - 5000, { fails: 1 }) }, NOW);
   assert.equal(back.candidates[0].instance, YT[1], 'an instance in back-off is still passed over');
-  assert.equal(F.plan(VIDEO, s, activeOf(s), {}, NOW).candidates.length, 5, 'and an ordinary link is probed as before');
+  assert.equal(F.plan(VIDEO, s, activeOf(s), {}, NOW).candidates.length, YT.length, 'and an ordinary link is probed as before');
 });
 
 test('an instance that answered in the last five minutes is marked fresh, so the page opens it at once', () => {
   const s = defaults();
   const plan = F.plan(VIDEO, s, activeOf(s), {}, NOW, { fresh: { [YT[0]]: NOW - 4 * MIN, [YT[1]]: NOW - 6 * MIN } });
-  assert.deepEqual(plan.candidates.map((c) => c.fresh), [true, false, false, false, false]);
+  assert.deepEqual(plan.candidates.map((c) => c.fresh), [true, false, false, false]);
 });
 
 test('a Random site is tried from the instance it drew', () => {

@@ -17,7 +17,7 @@ const probe = JSON.parse(fs.readFileSync(path.join(dir, latest), 'utf8'));
 const RANK = { content: 0, 'home page only': 1, challenge: 2, moved: 3, error: 4 };
 const BROWSER_RANK = { loads: 0, 'passes after a bot check': 1, 'needs a person': 2, broken: 2 };
 // The sites whose lists are ordered by the reading in a browser: the plain probe misreads their instances today.
-const BY_BROWSER = ['youtube.com', 'reddit.com', 'google.com'];
+const BY_BROWSER = ['youtube.com', 'reddit.com', 'google.com', 'imgur.com'];
 const browserFile = fs.readdirSync(dir).filter((f) => /^browser-.*\.json$/.test(f)).sort().pop();
 const browser = new Map(JSON.parse(fs.readFileSync(path.join(dir, browserFile), 'utf8')).results.map((r) => [r.instance, r.reading]));
 

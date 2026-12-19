@@ -27,7 +27,7 @@ test('a site that ships off still takes an instance of its own, and then redirec
 
 test('the new defaults and lists', () => {
   assert.equal(fresh('youtube.com'), 'https://invidious.tiekoetter.com');
-  assert.ok(site('youtube.com').instances.includes('https://inv.nadeko.net') && site('youtube.com').instances.includes('https://yewtu.be'));
+  assert.ok(site('youtube.com').instances.includes('https://yewtu.be') && !site('youtube.com').instances.includes('https://inv.nadeko.net'), 'inv.nadeko.net shows an Invidious error page for a video and is gone');
   assert.equal(fresh('reddit.com'), 'https://redlib.zanity.net');
   for (const h of ['redlib.reallyaweso.me', 'redlib.hbubli.cc', 'redlib.utilibre.org']) assert.ok(site('reddit.com').instances.includes('https://' + h), h);
   assert.equal(fresh('google.com'), 'https://paulgo.io');

@@ -46,7 +46,7 @@ test('the page asks for a plan and gets the instances in order, with what was le
   const next = await plan(bg, VIDEO);
   assert.deepEqual(plain(next.candidates.map((x) => x.instance))[0], b);
   assert.deepEqual(plain(next.candidates.map((x) => x.instance)).slice(-1), [a], 'the one that failed is last, not gone');
-  assert.equal(next.candidates[4].late, true);
+  assert.equal(next.candidates[next.candidates.length - 1].late, true);
   assert.equal(next.left[0].instance, a);
   assert.equal(next.left[0].reason, 'did not answer');
   assert.equal(await plan(bg, 'https://example.org/'), null);

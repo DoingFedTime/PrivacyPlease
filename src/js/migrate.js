@@ -69,7 +69,7 @@
     current: {
       'youtube.com': 'https://yewtu.be', 'music.youtube.com': 'https://beatbump.io', 'reddit.com': 'https://redlib.thepixora.com',
       'translate.google.com': 'https://lingva.ml', 'google.com': 'https://searx.be', 'medium.com': 'https://scribe.nixnet.services',
-      'stackoverflow.com': 'https://overflow.hostux.net'
+      'stackoverflow.com': 'https://overflow.hostux.net', 'imgur.com': 'https://rimgo.reallyaweso.me'
     },
     firefox: {
       'youtube.com': 'https://yewtu.be', 'music.youtube.com': 'https://beatbump.ml', 'translate.google.com': 'https://lingva.ml'

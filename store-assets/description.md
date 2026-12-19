@@ -9,7 +9,7 @@ Dead front ends are skipped automatically; if none work, the original site opens
 
 Privacy Please opens links to YouTube, Twitter and X, Reddit, Google Search and a few other sites on open-source front ends instead. Click a link as usual and the front end shows that page. If a front end does not answer, Privacy Please tries the next one, and when none works it opens the original address. If you allow it to read the front ends' answers (the setup page after you install asks for it, and Options has the button), it does the same for an error page, a bot check or a parking page. Without that it can tell only whether a server answers. It says which front end it is waiting for, and after three seconds offers "Try another" and "Open the original".
 
-Pick the instance per site in Options; some sites offer up to nine. You can switch any site off, or all of them at once.
+Pick the instance per site in Options; some sites offer up to eight. You can switch any site off, or all of them at once.
 
 - 19 sites, each with its own switch: YouTube, YouTube Music, Twitter, X, Reddit, Google Translate, Google Search, Medium, Imgur, Stack Overflow, Wikipedia, Tumblr, Twitch, Genius, Goodreads, Ultimate Guitar, SoundCloud, Pixiv and Tenor
 - Removes tracking parameters (utm_*, fbclid, gclid and similar) from the links it redirects; you can switch that off

@@ -31,17 +31,18 @@ const refresh = (change) => M.refreshFrontends(old111(change), 'current');
 
 // ---- 1.1.x settings ----
 
-test('1.1.x, never picked an instance: YouTube, Reddit, Google Search and Medium follow the new default, and the move is recorded', () => {
+test('1.1.x, never picked an instance: YouTube, Reddit, Google Search, Medium and Imgur follow the new default, and the move is recorded', () => {
   const r = refresh();
   const s = r.settings.siteSettings;
-  for (const key of ['youtube.com', 'reddit.com', 'google.com', 'medium.com']) assert.equal(s[key].preferredInstance, fresh(key), key);
+  for (const key of ['youtube.com', 'reddit.com', 'google.com', 'medium.com', 'imgur.com']) assert.equal(s[key].preferredInstance, fresh(key), key);
   assert.deepEqual(r.replaced, [
     { label: 'YouTube', from: 'https://yewtu.be', to: 'https://invidious.tiekoetter.com' },
     { label: 'Reddit', from: 'https://redlib.thepixora.com', to: 'https://redlib.zanity.net' },
     { label: 'Google Search', from: 'https://searx.be', to: 'https://paulgo.io' },
-    { label: 'Medium', from: 'https://scribe.nixnet.services', to: 'https://scribe.rawbit.ninja' }
+    { label: 'Medium', from: 'https://scribe.nixnet.services', to: 'https://scribe.rawbit.ninja' },
+    { label: 'Imgur', from: 'https://rimgo.reallyaweso.me', to: 'https://rimgo.catsarch.com' }
   ]);
-  for (const key of ['twitter.com', 'x.com', 'imgur.com', 'wikipedia.org', 'tumblr.com', 'twitch.tv']) assert.equal(s[key].preferredInstance, OLD_DEFAULT[key], key + ' is untouched');
+  for (const key of ['twitter.com', 'x.com', 'wikipedia.org', 'tumblr.com', 'twitch.tv']) assert.equal(s[key].preferredInstance, OLD_DEFAULT[key], key + ' is untouched');
 });
 
 test('1.1.x, picked an instance that is still offered: it stays, and nothing is recorded for it', () => {
@@ -141,7 +142,7 @@ test('the note: what was replaced and switched off is added to a note that is al
   const had = { removed: ['TikTok'], replaced: [{ label: 'Reddit', from: 'https://teddit.net', to: 'https://redlib.zanity.net' }], tracking: true };
   const note = M.refreshNotice(had, refresh());
   assert.deepEqual(note.removed, ['TikTok']);
-  assert.equal(note.replaced.length, 5);
+  assert.equal(note.replaced.length, 6);
   assert.deepEqual(note.switchedOff, OFF_LABELS);
   assert.equal(note.tracking, true);
   assert.deepEqual(M.refreshNotice(null, refresh()).removed, []);
@@ -210,12 +211,12 @@ for (const platform of ['chrome', 'firefox']) {
 
   test(platform + ': the first start of a 1.1.x build with settings brings them onto the new lists once, and keeps a note', async () => {
     const { bg, view } = await started({ local: old111() });
-    for (const key of ['youtube.com', 'reddit.com', 'google.com', 'medium.com']) assert.equal(view.sites[key].preferredInstance, fresh(key), key);
+    for (const key of ['youtube.com', 'reddit.com', 'google.com', 'medium.com', 'imgur.com']) assert.equal(view.sites[key].preferredInstance, fresh(key), key);
     for (const key of OFF) assert.equal(view.sites[key].enabled, false, key);
     assert.equal(bg.data.local.frontendRevision, M.FRONTENDS_REVISION);
     assert.equal(bg.data.local.siteSettings['youtube.com'].preferredInstance, fresh('youtube.com'), 'what is stored changed, not only what is shown');
     assert.deepEqual(plain(view.notice.switchedOff), OFF_LABELS);
-    assert.deepEqual(plain(view.notice.replaced.map((r) => r.label)), ['YouTube', 'Reddit', 'Google Search', 'Medium']);
+    assert.deepEqual(plain(view.notice.replaced.map((r) => r.label)), ['YouTube', 'Reddit', 'Google Search', 'Medium', 'Imgur']);
     assert.equal(view.notice.tracking, false);
   });
 
