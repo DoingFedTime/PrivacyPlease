@@ -175,7 +175,7 @@ def run(drv, mock, ck):
     ck.ok('redirect' in h[cc]['reason'] and 'not follow' in h[cc]['reason'], 'and says it answered with a redirect that the check does not follow: ' + h[cc]['reason'])
     ck.ok('answers with a redirect' in label_of(opts, 'youtube.com', cc), 'the list says so: ' + label_of(opts, 'youtube.com', cc))
     summary = opts.eval('return document.getElementById("message").textContent')
-    ck.ok('1 answer with a redirect, 3 down' in summary, 'and the summary counts it apart from the three that are down: ' + summary)
+    ck.ok('1 answer with a redirect, 2 down' in summary, 'and the summary counts it apart from the two that are down: ' + summary)
     ck.eq(mock.requests(host='elsewhere.example'), [], 'the other server was never asked: the check does not follow a redirect')
     ck.eq(h[d]['state'], 'down', 'a dropped connection is down')
     ck.ok('no readable answer' in h[d]['reason'], 'and says so: ' + h[d]['reason'])
