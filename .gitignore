@@ -1,9 +1,0 @@
-node_modules/
-*.zip
-*.xpi
-*.mp4
-_metadata/
-/build/
-/dist/
-__pycache__/
-/tests/out/

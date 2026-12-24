@@ -2,7 +2,7 @@
  * One source of truth for both browsers:
  *   Chrome  : buildDnrRules(settings) -> declarativeNetRequest dynamic rules (regexFilter + regexSubstitution, RE2 syntax)
  *   Firefox : computeRedirect(url, settings) -> webRequest blocking handler
- * tests/unit checks that the two agree for every rule.
+ * The unit tests check that the two agree for every rule.
  * Classic script: sets globalThis.PP in the browser, module.exports under Node. */
 (function (root) {
   'use strict';
@@ -83,7 +83,7 @@
   // A rule is { allow: true, regex } (leave the URL alone) or { regex, to } where {I} is the chosen
   // instance and \1 \2 are capture groups. Regexes must stay inside the RE2 subset (no lookahead).
   // declarativeNetRequest only replaces the part of the URL the regex matched and keeps the rest, so every
-  // redirect regex must consume the whole URL (up to a #fragment); tests/unit enforces it.
+  // redirect regex must consume the whole URL (up to a #fragment); the unit tests enforce it.
   // `sample` is one page of the kind the front end serves, which a check asks for after the home page (null: the home page only).
   const SITES = [
     {

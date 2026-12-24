@@ -1,7 +1,7 @@
 # Privacy and permissions
 
 Privacy Please does not collect, transmit or sell personal data. It has no analytics, no telemetry,
-no account and no third-party code. The store privacy text is in `store-assets/`. This page explains
+no account and no third-party code. The store listings carry the same privacy text. This page explains
 the same facts from the code and the manifests.
 
 ## What it does with a page
@@ -101,4 +101,4 @@ site's links to a server you do not know.
 
 ## Contact
 
-The support address is in `store-assets/listing.json` and in the store privacy text.
+The support address is contact@sambent.com.

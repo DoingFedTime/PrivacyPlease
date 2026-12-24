@@ -57,8 +57,7 @@ Firefox removes a temporary add-on when it closes, so load it again after a rest
 
 `dist/privacy-please-<version>-chrome.zip` and `dist/privacy-please-<version>-firefox.zip` are the
 files for the stores. Chrome installs a zip only after it is unpacked. `dist/SHA256SUMS` lists their
-hashes. A plain `./build.sh` makes a development build. Only a package built with
-`./build.sh --release` is for a store. See [Development](Development.md#release).
+hashes. The zips are reproducible: the same source gives the same bytes.
 
 ## Update and remove
 

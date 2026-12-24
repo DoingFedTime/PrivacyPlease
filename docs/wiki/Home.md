@@ -64,7 +64,6 @@ this version was released.
 | [Settings](Settings.md) | every setting, what it does and its default |
 | [Privacy and permissions](Privacy-and-permissions.md) | each permission and why, what is stored, what it contacts |
 | [Troubleshooting](Troubleshooting.md) | a link did not redirect, a front end is down, known limits |
-| [Development](Development.md) | repository layout, building, tests and releasing |
 
 ## Licence
 
