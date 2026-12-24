@@ -3,9 +3,8 @@
 # dist/privacy-please-<version>-<browser>.zip. The zips are reproducible: the same
 # tree gives the same bytes (sorted entries, fixed timestamps and modes, no extra fields), and an edit always reaches the zip.
 # Usage: ./build.sh [--release] [chrome|firefox ...]   (default: both)
-# --release first runs tools/release-gate.js, which refuses when the default instance of any site that ships switched on does not show its
-# page in the latest browser reading (tools/results/browser-<date>.json). Nothing is built when it refuses. dist/release-gate.txt says
-# whether the zips next to it passed the gate: a build without --release is a development build, not a package for a store.
+# --release first runs the maintainer's release gate, which is not part of the published source; without it the zips are the same
+# bytes, and dist/release-gate.txt records that the gate was not run.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -29,7 +28,9 @@ version="$(version_of manifests/chrome.json)"
 
 gate="release gate: not checked, a development build and not for a store"
 if [ "$release" = 1 ]; then
-  gate="$(node tools/release-gate.js)" || exit 1
+  gate_js=tools/release-gate.js
+  [ -f "$gate_js" ] || { echo "build: --release needs the maintainer's release gate, which is not in the published source; ./build.sh builds the same zips" >&2; exit 1; }
+  gate="$(node "$gate_js")" || exit 1
   echo "$gate"
 fi
 
